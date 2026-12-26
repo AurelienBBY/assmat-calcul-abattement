@@ -18,7 +18,7 @@
 {#snippet poignee(champ: keyof Creneau)}
   <span role="presentation" class={["poignee", champ, { vide: barre.c[champ] === null, tenue: tenue[champ] }]} data-bord={cles[champ]} onpointerdown={(ev) => ontirer(ev, barre, champ)} oncontextmenu={(ev) => ev.preventDefault()}></span>
 {/snippet}
-<div class={["barre", { tiree: tenue.arrivee || tenue.depart, reunion }]} style:top={`${pourcent(e, a)}%`} style:height={`${pourcent(e, b) - pourcent(e, a)}%`}>
+<div class={["barre", { tiree: tenue.arrivee || tenue.depart, reunion }]} style:left={barre.large ? `${barre.large[0] * 100}%` : undefined} style:right={barre.large ? `${(1 - barre.large[1]) * 100}%` : undefined} style:top={`${pourcent(e, a)}%`} style:height={`${pourcent(e, b) - pourcent(e, a)}%`}>
   <div class={["fond", { ilot: !reunion, gras, "sans-arrivee": arrivee === null, "sans-depart": depart === null }]}></div>
   <div class={["mots", { ilot: !reunion, gras, "sans-arrivee": arrivee === null, "sans-depart": depart === null }]}>
     <div class="textes">
