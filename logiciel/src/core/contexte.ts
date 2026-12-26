@@ -2,7 +2,7 @@ import { anneeDe, bornesMois, lundiDe } from "./calendrier.ts";
 import type { Annee, Dossier, Enfant, Jour, Mois, Suivi } from "./modele.ts";
 import type { DateIso } from "./types.ts";
 
-/** Ce que les règles ont besoin de savoir. `{ ...dossier, aujourdhui, maintenant }` convient. */
+/** Ce que les règles ont besoin de savoir. `{ ...dossier, aujourdhui, maintenant }` convient, éléments supprimés compris : ils sont écartés ici. */
 export interface Contexte extends Pick<Dossier, "enfants" | "absences" | "annees"> {
   readonly aujourdhui: DateIso;
   /** Date et heure notées dans `modifieLe` des éléments changés. */
