@@ -105,12 +105,12 @@ Les lots 4 et 5 se ressemblent : la fiche du jour appartient au lot 4, le lot 5 
 | 1. Stockage | Fait, contrôlé, corrigé |
 | 2. Calculs complets | Fait, contrôlé, corrigé |
 | 3. Composants | Fait, contrôlé, corrigé |
-| 4. Saisie semaine | Fait, contrôlé, corrections en cours |
-| 5. Tableau, jour par jour, absences | Fait, contrôlé, corrections en cours |
-| 6. Salaire, bilan, photos | Fait, contrôlé, corrections en cours |
+| 4. Saisie semaine | Fait, contrôlé, corrigé |
+| 5. Tableau, jour par jour, absences | Fait, contrôlé, corrigé |
+| 6. Salaire, bilan, photos | Fait, contrôlé, corrigé |
 | 7 à 12 | À faire |
 
-**Prochaine action** : essai du point d'arrêt A par le propriétaire, puis vague 2 (lots 4, 5, 6).
+**Prochaine action** : essai du point d'arrêt B par le propriétaire, puis vague 3 (lots 7, 8, 9).
 
 ### À ne pas oublier
 - **Lot 9** : garder tel quel le dossier rendu par la dernière reprise (`base` de `fusionner`), pour savoir ce qui a changé de quel côté. Le contrat de stockage doit l'ajouter.

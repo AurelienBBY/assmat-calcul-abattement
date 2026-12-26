@@ -31,7 +31,7 @@ test("heures lues", () => {
 });
 test("heures et durées affichées", () => {
   assert.equal(heure(510 as Minutes), "8h30"); assert.equal(heure(1020 as Minutes), "17h"); assert.equal(heure(5 as Minutes), "0h05");
-  assert.deepEqual([0, 45, 60, 65, 510, -90].map((n) => lisible(duree(n))), ["0 min", "45 min", "1 h", "1 h 05", "8 h 30", "−1 h 30"]);
+  assert.deepEqual([0, 45, 60, 65, 510, -90].map((n) => lisible(duree(n))), ["0 h", "45 min", "1 h", "1 h 05", "8 h 30", "−1 h 30"]);
 });
 test("dates et mots", () => {
   assert.equal(dateLongue("2026-12-01" as DateIso), "mardi 1er décembre");

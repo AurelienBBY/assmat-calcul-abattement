@@ -55,6 +55,7 @@
 </TitrePage>
 <div class="contenu">
   <Transition cle={`${o.cle}-${o.etape}`}>
+    <div class="pile">
     {#if !o.enfants.length && !mois.jours.length && o.etape === "presences"}
       <Carte titre="Aucun enfant enregistré">
         <p>Les enfants accueillis s'ajoutent dans les Paramètres.</p>
@@ -80,6 +81,7 @@
       </Carte>
     {:else if o.etape === "salaire"}<EtapeSalaire ouvert={o} />
     {:else}<EtapeBilan ouvert={o} />{/if}
+    </div>
   </Transition>
 </div>
 <FenetreMois ouvert={o} ouverte={choix} onfermer={() => { choix = false; }} />
@@ -97,6 +99,7 @@
   .totaux p { display: grid; grid-template-columns: auto auto; justify-content: start; align-items: center; column-gap: .75rem; }
   .totaux span { grid-column: 1 / -1; }
   .totaux b { font-size: 1.4rem; }
+  .pile { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--e-4); }
   .fige { margin-bottom: 1rem; font-weight: 700; }
   .outils { display: flex; flex-wrap: wrap; justify-content: space-between; gap: .75rem; margin-bottom: 1rem; }
 </style>

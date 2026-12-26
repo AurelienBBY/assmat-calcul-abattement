@@ -252,7 +252,7 @@ test("un texte incompris retient tout retrait, et reste attaché à son champ", 
 
 test("mois sans aucune saisie : proposé comme dans les autres vues, puis prérempli", async () => {
   const p = await saisie(null); await p.evaluate(() => { window.etat.saisie.ouvrir(2027, 4); }); await repos(p); assert.equal(await p.locator(".grille, .fiche").count(), 0);
-  await bouton(p, "Préremplir le mois").focus(); await p.keyboard.press("Enter"); await p.locator(".grille").waitFor(); await p.waitForTimeout(50); assert.match(await actif(p), /^Semaine du 1er au 2 avril/);
+  await p.getByRole("button", { name: /^Préremplir le mois/ }).focus(); await p.keyboard.press("Enter"); await p.locator(".grille").waitFor(); await p.waitForTimeout(50); assert.match(await actif(p), /^Semaine du 1er au 2 avril/);
 });
 
 test("jour oublié : un relais ou une réunion s'ajoute avec les présences habituelles, et c'est dit", async () => {
