@@ -34,14 +34,15 @@
   const resume = $derived.by(() => {
     if (!semaine) return "";
     if (semaine.aVenir) return "Semaine à venir, préremplie avec les horaires habituels.";
+    if (jours.every((j) => j.etat.genre === "ferme")) return `${semaine.relue ? "Semaine relue. " : ""}Aucun accueil cette semaine.`;
     const n = nombreDeJours(semaine.points), autres = jours.filter((j) => j.etat.genre === "modifie").length;
     const l = [n ? `${pluriel(n, "jour")} à compléter` : "", autres ? `${pluriel(autres, "jour")} ${autres > 1 ? "différents" : "différent"} de l'habitude` : ""].filter(Boolean).join(", ") || "Tout correspond aux horaires habituels";
     return `${semaine.relue ? "Semaine relue. " : ""}${l}.`;
   });
   const derniere = $derived(semaines.every((s) => s.relue || s === semaine));
 
-  $effect(() => () => tirage.fermer());
-  $effect(() => { void semaine?.lundi; return () => tirage.fermer(); });
+  const lundi = $derived(semaine?.lundi);
+  $effect(() => { void lundi; return () => tirage.fermer(); });
 
   const cibler = (q: string): boolean => { const el = vue?.querySelector<HTMLElement>(q); el?.focus({ preventScroll: true }); return Boolean(el); };
   function ouvrir(s: EtatSemaine, date?: DateIso): void {
@@ -170,7 +171,7 @@
   i{ width: 1.05rem; height: 1.05rem; border-radius: .3rem; }
   .us{ border: 2px dashed var(--doux); }
   .ma{ background: var(--papier); border: 3px solid var(--alerte); }
-  .pa{ background: repeating-linear-gradient(45deg, var(--creux) 0 4px, var(--papier) 4px 8px); border: 1px solid var(--doux); }
+  .pa{ background: repeating-linear-gradient(45deg, color-mix(in oklab, var(--encre) 16%, var(--papier)) 0 4px, var(--papier) 4px 8px); border: 1px solid var(--doux); }
   .aide{ font-weight: 600; }
   .aide.clavier, .tableau:has(:focus-visible) .aide.souris{ display: none; }
   .tableau:has(:focus-visible) .aide.clavier{ display: inline-flex; }

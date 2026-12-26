@@ -79,13 +79,12 @@
     // Au premier et au dernier jour, le bouton pressé devient inactif.
     void tick().then(() => { if (document.activeElement instanceof HTMLButtonElement && document.activeElement.disabled) titre(); });
   }
-  const PREMIER = "[data-arret] input, [data-titre]";
   function habituelle(): void {
     if (jour && jour.sansAccueil !== null) {
       const r = retirerAbsences(ouvert.etat.dossier.mois, ouvert.ctx, [date], () => crypto.randomUUID() as Id);
       ouvert.changerEnsemble({ mois: r.mois, absences: r.absences }, `${majuscule(dateLongue(date))} : accueil rétabli.`);
     } else ouvert.changer((m, ctx) => journeeHabituelle(m, ctx, date, true));
-    void foyer(PREMIER);
+    void foyer("[data-arret] input");
   }
   function sansAccueil(motif: MotifSansAccueil): void {
     ouvert.changer((m, ctx) => noterSansAccueil(m, ctx, date, motif), `${majuscule(dateLongue(date))} : ${motif === "rtt" ? MOTIFS.rtt : MOTIFS[motif].toLowerCase()}.`);

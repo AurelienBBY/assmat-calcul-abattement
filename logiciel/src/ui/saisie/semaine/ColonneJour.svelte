@@ -98,7 +98,7 @@
   @container absence (max-width: 3.4rem){ .mots{ writing-mode: vertical-rl; flex-direction: row; width: 100%; } .mots > *{ max-width: none; padding: 3px 1px; } }
   .rien{ position: absolute; inset: 0; display: grid; place-content: center; text-align: center; border-radius: .55rem; padding: .3rem; font-weight: 700; }
   .rien span{ background: var(--papier); border-radius: .35rem; padding: .1rem .4rem; }
-  .ferme .rien{ background: repeating-linear-gradient(45deg, var(--creux) 0 7px, var(--papier) 7px 14px); }
+  .ferme .rien{ background: repeating-linear-gradient(45deg, color-mix(in oklab, var(--encre) 16%, var(--papier)) 0 7px, var(--papier) 7px 14px); }
   .a-completer .rien{ color: var(--alerte); border: 2px dashed var(--alerte); }
   .a-venir .rien{ color: var(--doux); }
   .place{ position: absolute; z-index: 9; top: clamp(3.4rem, var(--haut), calc(100% - 3.4rem)); transform: translateY(-50%); }

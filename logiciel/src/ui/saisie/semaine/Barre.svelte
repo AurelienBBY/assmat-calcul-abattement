@@ -45,13 +45,14 @@
   .textes{ height: 100%; display: flex; flex-direction: column; justify-content: space-between; align-items: center; padding: .5rem 1px; line-height: 1.1; white-space: nowrap; }
   .h{ font-size: .825rem; font-weight: 600; letter-spacing: -.02em; }
   .gras .h{ font-weight: 800; }
-  .gras:not(.sans-arrivee, .sans-depart) .h{ background: var(--couleur); }
+  .h, b{ background: var(--couleur); border-radius: .25rem; }
+  .sans-arrivee .h:first-child, .sans-depart .h:last-child{ background: var(--papier); }
   b{ min-width: 0; max-width: 100%; overflow: hidden; text-overflow: ellipsis; font-size: .85rem; }
   .reunion{ z-index: 2; }
   .reunion .fond{ background: var(--encre); }
-  .reunion .mots{ color: var(--sur-encre); --couleur: transparent; }
+  .reunion .mots{ color: var(--sur-encre); --couleur: var(--encre); }
   .reunion .fond.sans-depart, .reunion .fond.sans-arrivee{ background: var(--papier); }
-  .reunion .mots.sans-depart, .reunion .mots.sans-arrivee{ color: var(--encre); }
+  .reunion .mots.sans-depart, .reunion .mots.sans-arrivee{ color: var(--encre); --couleur: var(--papier); }
   /* Beaucoup d'enfants le même jour : le texte se lit de haut en bas plutôt que d'être coupé. */
   @container barre (max-width: 2.55rem){ .h, b{ font-size: .75rem; letter-spacing: -.05em; } }
   @container barre (max-width: 2.05rem){ .textes{ writing-mode: vertical-rl; flex-direction: row; width: 100%; } .h, b{ font-size: .825rem; letter-spacing: 0; } b{ max-width: none; max-height: 100%; } }

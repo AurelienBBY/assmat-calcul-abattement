@@ -119,7 +119,7 @@
   .tete :global(label span){ padding-inline: .6rem; }
   .pied :global(.discret){ padding-inline: .35rem; }
   h3{ min-width: 0; overflow-wrap: anywhere; font-size: 1.12rem; }
-  .prenom{ flex: 1 1 8rem; max-width: 14rem; margin-left: -.35rem; }
+  .prenom{ --trait-champ: var(--encre); flex: 1 1 8rem; max-width: 14rem; margin-left: -.35rem; }
   .note{ padding: .5rem; font-weight: 700; }
   .corps{ display: grid; grid-template-columns: minmax(0, 1fr); gap: .5rem; padding: .6rem .65rem .45rem; }
   .lu{ font-weight: 800; font-size: 1.06rem; }
