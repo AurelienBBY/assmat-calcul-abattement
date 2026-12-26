@@ -1,14 +1,14 @@
 //! Ce que la fenêtre peut demander. Chaque commande reçoit des données déjà contrôlées par leur type,
 //! appelle la base et rend sa réponse ; rien d'autre.
 
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 use std::sync::{Mutex, OnceLock, PoisonError};
 
 use tauri::ipc::{InvokeBody, Request, Response};
 use tauri::State;
 
 use crate::base::modele::*;
-use crate::base::{Base, Erreur, Resultat};
+use crate::base::{noter, Base, Code, Erreur, Resultat};
 
 /// La base s'ouvre à la première demande, hors du fil de la fenêtre. Si l'ouverture échoue, la demande
 /// rend l'erreur et la suivante réessaie : l'autre fenêtre a pu être fermée entre-temps.
@@ -24,17 +24,27 @@ impl Etat {
         self.dossier.get_or_init(|| dossier);
     }
 
-    fn avec<T>(&self, f: impl FnOnce(&mut Base) -> Resultat<T>) -> Resultat<T> {
+    fn avec<T>(&self, commande: &str, f: impl FnOnce(&mut Base) -> Resultat<T>) -> Resultat<T> {
+        self.agir(commande, |base, dossier| {
+            f(match base {
+                Some(base) => base,
+                vide => vide.insert(Base::ouvrir(dossier)?),
+            })
+        })
+    }
+
+    fn agir<T>(&self, commande: &str, f: impl FnOnce(&mut Option<Base>, &Path) -> Resultat<T>) -> Resultat<T> {
         // Une panique passée n'a rien laissé à moitié : la base annule ce qui n'est pas terminé.
         let mut garde = self.base.lock().unwrap_or_else(PoisonError::into_inner);
-        let base = match &mut *garde {
-            Some(base) => base,
-            vide => {
-                let dossier = self.dossier.wait().as_ref().ok_or_else(|| Erreur::autre("dossier de données inconnu"))?;
-                vide.insert(Base::ouvrir(dossier)?)
+        let dossier = self.dossier.wait().as_ref().ok_or_else(|| Erreur::autre("dossier de données inconnu"))?;
+        let r = f(&mut garde, dossier);
+        if let Err(e) = &r {
+            // Ces deux-là font partie de l'usage normal.
+            if !matches!(e.code, Code::Introuvable | Code::PhotoRefusee) {
+                noter(dossier, &format!("{commande} : {:?}, {}", e.code, e.cause));
             }
-        };
-        f(base)
+        }
+        r
     }
 
     /// Fermeture propre : tout revient dans un seul fichier.
@@ -45,62 +55,74 @@ impl Etat {
 
 #[tauri::command(async)]
 pub fn lire_dossier(etat: State<'_, Etat>) -> Resultat<Dossier> {
-    etat.avec(|b| b.lire_dossier())
+    etat.avec("lire_dossier", |b| b.lire_dossier())
+}
+
+/// Seulement si la base a disparu : la base elle-même le vérifie.
+#[tauri::command(async)]
+pub fn repartir_de_zero(etat: State<'_, Etat>) -> Resultat<()> {
+    etat.agir("repartir_de_zero", |base, dossier| {
+        if base.is_some() {
+            return Err(Erreur::toujours_la());
+        }
+        *base = Some(Base::repartir_de_zero(dossier)?);
+        Ok(())
+    })
 }
 
 #[tauri::command(async)]
 pub fn ecrire_identite(etat: State<'_, Etat>, identite: Identite) -> Resultat<()> {
-    etat.avec(|b| b.ecrire_identite(&identite))
+    etat.avec("ecrire_identite", |b| b.ecrire_identite(&identite))
 }
 
 #[tauri::command(async)]
 pub fn ecrire_reglages(etat: State<'_, Etat>, reglages: Reglages) -> Resultat<()> {
-    etat.avec(|b| b.ecrire_reglages(&reglages))
+    etat.avec("ecrire_reglages", |b| b.ecrire_reglages(&reglages))
 }
 
 #[tauri::command(async)]
 pub fn ecrire_smic_ajoutes(etat: State<'_, Etat>, liste: Vec<SmicAjoute>) -> Resultat<()> {
-    etat.avec(|b| b.ecrire_smic_ajoutes(&liste))
+    etat.avec("ecrire_smic_ajoutes", |b| b.ecrire_smic_ajoutes(&liste))
 }
 
 #[tauri::command(async)]
 pub fn ecrire_ensemble(etat: State<'_, Etat>, ensemble: Ensemble) -> Resultat<()> {
-    etat.avec(|b| b.ecrire_ensemble(&ensemble))
+    etat.avec("ecrire_ensemble", |b| b.ecrire_ensemble(&ensemble))
 }
 
 #[tauri::command(async)]
 pub fn remplacer_dossier(etat: State<'_, Etat>, dossier: Dossier) -> Resultat<()> {
-    etat.avec(|b| b.remplacer_dossier(&dossier))
+    etat.avec("remplacer_dossier", |b| b.remplacer_dossier(&dossier))
 }
 
 /// Le corps de la demande est la photo elle-même ; ce qui la désigne est dans l'en-tête « x-photo ».
 #[tauri::command(async)]
 pub fn ecrire_photo(etat: State<'_, Etat>, demande: Request<'_>) -> Resultat<InfoPhoto> {
     let reference = demande.headers().get("x-photo").ok_or_else(|| Erreur::refusee("en-tête absent"))?;
-    let reference: ReferencePhoto = serde_json::from_slice(reference.as_bytes()).map_err(Erreur::refusee)?;
+    let reference: ReferencePhoto = serde_json::from_slice(reference.as_bytes()).map_err(|_| Erreur::refusee("en-tête illisible"))?;
     let secours: Vec<u8>;
     let contenu = match demande.body() {
         InvokeBody::Raw(octets) => octets,
         // Voie de secours de Tauri quand la page ne peut pas envoyer d'octets bruts.
         InvokeBody::Json(v) => {
-            secours = serde_json::from_value(v.clone()).map_err(Erreur::refusee)?;
+            secours = serde_json::from_value(v.clone()).map_err(|_| Erreur::refusee("photo illisible"))?;
             &secours
         }
     };
-    etat.avec(|b| b.ecrire_photo(reference, contenu))
+    etat.avec("ecrire_photo", |b| b.ecrire_photo(reference, contenu))
 }
 
 #[tauri::command(async)]
 pub fn lire_photo(etat: State<'_, Etat>, annee: NumeroAnnee, mois: NumeroMois, face: Face) -> Resultat<Response> {
-    etat.avec(|b| b.lire_photo(annee, mois, face)).map(Response::new)
+    etat.avec("lire_photo", |b| b.lire_photo(annee, mois, face)).map(Response::new)
 }
 
 #[tauri::command(async)]
 pub fn supprimer_photo(etat: State<'_, Etat>, annee: NumeroAnnee, mois: NumeroMois, face: Face) -> Resultat<()> {
-    etat.avec(|b| b.supprimer_photo(annee, mois, face))
+    etat.avec("supprimer_photo", |b| b.supprimer_photo(annee, mois, face))
 }
 
 #[tauri::command(async)]
 pub fn lister_photos(etat: State<'_, Etat>) -> Resultat<Vec<InfoPhoto>> {
-    etat.avec(|b| b.lister_photos())
+    etat.avec("lister_photos", |b| b.lister_photos())
 }

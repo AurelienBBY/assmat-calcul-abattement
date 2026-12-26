@@ -270,6 +270,7 @@ pub struct Jour {
     pub date: DateIso,
     #[serde(deserialize_with = "requis")]
     pub sans_accueil: Option<MotifSansAccueil>,
+    pub confirme: bool,
     pub presences: Vec<Presence>,
     pub reunions: Vec<Creneau>,
 }
@@ -295,10 +296,19 @@ pub struct Mois {
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
 pub struct Rtt {
+    pub actif: bool,
     #[serde(deserialize_with = "requis")]
     pub jours: Option<NombreJours>,
     pub du: DateIso,
     pub au: DateIso,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
+pub struct MontantsDeclares {
+    pub recu: Centimes,
+    pub abattement: Centimes,
+    pub reste_imposable: Centimes,
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
@@ -311,6 +321,8 @@ pub struct Annee {
     pub smic_impose: Option<MontantSmic>,
     #[serde(deserialize_with = "requis")]
     pub rtt: Option<Rtt>,
+    #[serde(deserialize_with = "requis")]
+    pub montants_declares: Option<MontantsDeclares>,
     pub modifie_le: Horodatage,
     #[serde(deserialize_with = "requis")]
     pub supprime_le: Option<Horodatage>,

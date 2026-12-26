@@ -82,13 +82,20 @@ CREATE TABLE annee (
   declaree              INTEGER NOT NULL CHECK (declaree IN (0, 1)),
   regle_smic            TEXT NOT NULL CHECK (regle_smic IN ('janvier', 'jour')),
   smic_impose_centimes  INTEGER CHECK (smic_impose_centimes > 0),
+  rtt_actif             INTEGER CHECK (rtt_actif IN (0, 1)), -- NULL : jamais réglé ; 0 : pas de RTT cette année-là
   rtt_jours             REAL CHECK (rtt_jours BETWEEN 0 AND 366),
-  rtt_du                TEXT CHECK (date(rtt_du) IS rtt_du), -- NULL : pas de RTT
+  rtt_du                TEXT CHECK (date(rtt_du) IS rtt_du),
   rtt_au                TEXT CHECK (date(rtt_au) IS rtt_au),
+  -- Montants au moment de la déclaration : ils font foi. NULL : pas déclarés.
+  declare_recu_centimes            INTEGER CHECK (declare_recu_centimes >= 0),
+  declare_abattement_centimes      INTEGER CHECK (declare_abattement_centimes >= 0),
+  declare_reste_imposable_centimes INTEGER CHECK (declare_reste_imposable_centimes >= 0),
   modifie_le            TEXT NOT NULL,
   supprime_le           TEXT,
-  CHECK ((rtt_du IS NULL) = (rtt_au IS NULL)),
-  CHECK (rtt_jours IS NULL OR rtt_du IS NOT NULL)
+  CHECK ((rtt_actif IS NULL) = (rtt_du IS NULL) AND (rtt_actif IS NULL) = (rtt_au IS NULL)),
+  CHECK (rtt_jours IS NULL OR rtt_actif IS NOT NULL),
+  CHECK ((declare_recu_centimes IS NULL) = (declare_abattement_centimes IS NULL)
+    AND (declare_recu_centimes IS NULL) = (declare_reste_imposable_centimes IS NULL))
 ) STRICT;
 
 CREATE TABLE mois (
@@ -119,6 +126,7 @@ CREATE TABLE jour (
   mois          INTEGER NOT NULL,
   rang          INTEGER NOT NULL,
   sans_accueil  TEXT CHECK (sans_accueil IN ('conges', 'arret', 'formation', 'rtt', 'autre', 'inconnu')),
+  confirme      INTEGER NOT NULL CHECK (confirme IN (0, 1)), -- heures notées sur le moment
   UNIQUE (annee, mois, rang),
   FOREIGN KEY (annee, mois) REFERENCES mois (annee, mois) ON DELETE CASCADE,
   CHECK (substr(date, 1, 7) = printf('%04d-%02d', annee, mois))
@@ -164,6 +172,7 @@ CREATE TABLE photo (
   face       TEXT NOT NULL CHECK (face IN ('recto', 'verso')),
   type       TEXT NOT NULL CHECK (type IN ('image/jpeg', 'image/png')),
   modifie_le TEXT NOT NULL,
+  empreinte_sha256 TEXT NOT NULL CHECK (length(empreinte_sha256) = 64), -- pour reconnaître une photo altérée
   contenu    BLOB NOT NULL CHECK (length(contenu) <= 12582912),
   PRIMARY KEY (annee, mois, face)
 ) STRICT;
