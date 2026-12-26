@@ -38,7 +38,7 @@
   .dessin{ position: absolute; right: max(1.2rem, calc((100% - var(--largeur)) / 2)); bottom: 0; height: 100%; pointer-events: none; }
   h1{ font-size: var(--t-page); line-height: 1; overflow-wrap: break-word; }
   h1:focus:not(:focus-visible){ outline: none; }
-  .salut{ display: grid; gap: .1rem; }
+  .salut{ display: grid; grid-template-columns: minmax(0, 1fr); gap: .1rem; }
   .salut b{ font-family: var(--police-titre); font-size: 1.4rem; line-height: 1.2; }
   .suite{ display: grid; justify-items: start; gap: .95rem; }
 

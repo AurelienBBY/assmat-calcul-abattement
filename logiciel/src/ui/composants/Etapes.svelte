@@ -44,7 +44,7 @@
   li{ flex: 1; position: relative; min-width: 0; }
   li + li::before{ content: ""; position: absolute; left: -.95rem; top: 50%; width: .53rem; height: .53rem; border: solid var(--encre); border-width: 3px 3px 0 0; transform: translateY(-50%) rotate(45deg); }
   button{ position: relative; width: 100%; height: 100%; min-height: 3.53rem; padding: .4rem .8rem; border: 0; border-radius: var(--r-moyen); background: rgb(255 255 255 / .34); color: var(--encre); text-align: left; display: flex; align-items: center; gap: .65rem; transition: background-color .18s, box-shadow .18s; }
-  button:hover{ background: rgb(255 255 255 / .6); }
+  button:hover:not([aria-current]){ background: rgb(255 255 255 / .6); }
   [aria-current]{ background: var(--papier); }
   [aria-current]:not(:focus-visible){ box-shadow: 0 0 0 3px var(--encre); }
   button::before{ content: ""; position: absolute; inset: 0; border-radius: inherit; z-index: -1; }
@@ -62,5 +62,5 @@
     button{ flex-direction: column; justify-content: center; gap: .2rem; padding: .5rem .25rem; text-align: center; }
     .rang{ width: 1.6rem; height: 1.6rem; }
   }
-  @media (forced-colors: active){ button{ border: 1px solid; } [aria-current]{ forced-color-adjust: none; background: Highlight; color: HighlightText; } }
+  @media (forced-colors: active){ button{ border: 1px solid; } [aria-current]{ forced-color-adjust: none; background: Highlight; color: HighlightText; } [aria-current] .alerte{ color: inherit; } }
 </style>

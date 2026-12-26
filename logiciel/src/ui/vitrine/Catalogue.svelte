@@ -18,6 +18,9 @@
   let repas = $state(true), releve = $state(false);
   let mois = $state(9);
   let fenetre = $state<"" | "simple" | "etapes">(""), etape = $state(1);
+  /** Copie de travail de la fenêtre : rien n'est écrit avant « Enregistrer ». */
+  let brouillon = $state.raw<{ net: Centimes | null; reunion: Minutes | null }>({ net: null, reunion: null });
+  let reunion = $state<Minutes | null>(null);
 </script>
 
 <Carte titre="Boutons">
@@ -71,13 +74,15 @@
   {#snippet etiquette()}<Etiquette etat="info" texte="Mise à jour disponible" />{/snippet}
   <p>Contenu affiché une fois la partie ouverte.</p>
   <ChampTexte etiquette="Champ dans la partie repliée" valeur="" onchange={() => {}} />
+  <ChampMontant etiquette="Montant dans la partie repliée" valeur={null} onchange={() => {}} />
 </Repliable>
 
 <Carte titre="Fenêtre et message">
   {#snippet actions()}<Bouton genre="discret" onclick={() => annoncer({ texte: "Copie enregistrée." })}>Message simple</Bouton>{/snippet}
   <div class="rangee">
-    <Bouton onclick={() => { fenetre = "simple"; }}>Ouvrir une fenêtre</Bouton>
+    <Bouton onclick={() => { brouillon = { net, reunion }; fenetre = "simple"; }}>Ouvrir une fenêtre</Bouton>
     <Bouton onclick={() => { etape = 1; fenetre = "etapes"; }}>Fenêtre en deux étapes</Bouton>
+    <Bouton onclick={() => annoncer({ texte: "Non enregistré. Le disque est plein.", genre: "erreur" })}>Message d'erreur</Bouton>
     <Bouton onclick={() => { const avant = arrivee; arrivee = null; annoncer({ texte: "Heure d'arrivée effacée.", action: { texte: "Annuler", faire: () => { arrivee = avant; } } }); }}>Message avec « Annuler »</Bouton>
   </div>
 </Carte>
@@ -88,9 +93,9 @@
 
 <Fenetre ouverte={fenetre === "simple"} titre="Corriger le salaire" onfermer={() => { fenetre = ""; }}>
   <p>Le montant se recopie depuis la fiche de paie.</p>
-  <ChampMontant etiquette="Net imposable" valeur={net} onchange={(v) => { net = v; }} />
-  <ChampHeure etiquette="Heure de la réunion" valeur={arrivee} onchange={(v) => { arrivee = v; }} />
-  {#snippet pied()}<Bouton onclick={() => { fenetre = ""; }}>Annuler</Bouton><Bouton genre="principal" onclick={() => { fenetre = ""; annoncer({ texte: "Salaire enregistré." }); }}>Enregistrer</Bouton>{/snippet}
+  <ChampMontant etiquette="Net imposable" valeur={brouillon.net} onchange={(v) => { brouillon = { ...brouillon, net: v }; }} />
+  <ChampHeure etiquette="Heure de la réunion" valeur={brouillon.reunion} onchange={(v) => { brouillon = { ...brouillon, reunion: v }; }} />
+  {#snippet pied()}<Bouton onclick={() => { fenetre = ""; }}>Annuler</Bouton><Bouton genre="principal" onclick={() => { ({ net, reunion } = brouillon); fenetre = ""; annoncer({ texte: "Salaire enregistré." }); }}>Enregistrer</Bouton>{/snippet}
 </Fenetre>
 
 <Fenetre ouverte={fenetre === "etapes"} titre={etape === 1 ? "Choisir un mois" : "Confirmer"} large onfermer={() => { fenetre = ""; }} onretour={etape === 2 ? () => { etape = 1; } : undefined}>

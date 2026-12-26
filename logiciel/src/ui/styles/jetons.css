@@ -60,6 +60,8 @@
   }
 }
 .ilot{ color: var(--encre); }
+/* Contraste forcé de Windows : l'anneau du clavier prend les couleurs du système, même sur un élément qui garde les siennes. */
+@media (forced-colors: active){ :root, [data-page], .ilot{ --foyer: CanvasText; --papier: Canvas; } }
 
 /* La couleur de la page glisse en même temps que le fondu. */
 html{ transition: --teinte .17s ease-out; }

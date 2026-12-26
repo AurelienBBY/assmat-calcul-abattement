@@ -2,7 +2,7 @@
   import { onMount } from "svelte";
   import type { Reglages } from "../core/modele.ts";
   import { appliquerAffichage, appliquerPage } from "./affichage.ts";
-  import { Bouton, Carte, EnTete, Fenetre, Message, Segment, Transition } from "./composants/index.ts";
+  import { Bouton, Carte, EnTete, Fenetre, Message, Segment, Transition, peutQuitter } from "./composants/index.ts";
   import type { Etat } from "./etat.svelte.ts";
   import Accueil from "./pages/Accueil.svelte";
   import Parametres from "./pages/Parametres.svelte";
@@ -20,6 +20,14 @@
     return () => clearInterval(minute);
   });
 
+  // Écran d'arrêt, puis retour : le bouton pressé a disparu, le clavier et la lecture repartent du titre.
+  let arretee = false;
+  $effect(() => {
+    if (etat.phase === "ouverture" || (etat.phase === "pret" && !arretee)) return;
+    arretee = etat.phase === "bloque";
+    document.querySelector<HTMLElement>("main h1")?.focus({ preventScroll: true });
+  });
+
   function regler(r: Partial<Reglages>): void {
     const n = { ...etat.dossier.reglages, ...r };
     void etat.enregistrer({ ...etat.dossier, reglages: n }, (s) => s.ecrireReglages(n));
@@ -27,7 +35,7 @@
 </script>
 
 {#if etat.phase === "pret"}
-  <EnTete page={etat.page} onaller={(p) => { etat.page = p; }} onsauvegarde={() => { sauvegarde = true; }} onaffichage={() => { affichage = true; }} onaide={() => { aide = true; }} />
+  <EnTete page={etat.page} onaller={(p) => { if (peutQuitter()) etat.page = p; }} onsauvegarde={() => { sauvegarde = true; }} onaffichage={() => { affichage = true; }} onaide={() => { aide = true; }} />
   <Transition cle={etat.page} page={etat.page}>
     {#if etat.page === "accueil"}<Accueil {etat} />
     {:else if etat.page === "parametres"}<Parametres {etat} />
@@ -35,7 +43,7 @@
   </Transition>
 {:else if etat.phase === "bloque" && etat.blocage}
   <main class="arret">
-    <Carte titre="Les données n'ont pas pu être ouvertes">
+    <Carte niveau={1} titre="Les données n'ont pas pu être ouvertes">
       <p role="alert">{etat.blocage.message}</p>
       <div class="choix">
         <Bouton genre="principal" onclick={() => { void etat.ouvrir(); }}>Réessayer</Bouton>
@@ -44,7 +52,7 @@
     </Carte>
   </main>
 {:else}
-  <main class="arret" aria-busy="true"><p>Ouverture…</p></main>
+  <main class="arret" aria-busy="true"><h1 class="lecteur">AB’assmat</h1><p>Ouverture…</p></main>
 {/if}
 
 <Fenetre ouverte={affichage} titre="Affichage" onfermer={() => { affichage = false; }}>

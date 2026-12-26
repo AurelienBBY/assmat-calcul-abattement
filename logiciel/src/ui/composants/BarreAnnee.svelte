@@ -37,10 +37,10 @@
   .barre span.ici{ outline: 3px solid var(--encre); outline-offset: 2px; }
   .choix{ grid-template-columns: repeat(auto-fit, minmax(4.4rem, 1fr)); }
   button{ min-height: var(--cible); min-width: 44px; padding: .2rem; border: 1px solid var(--trait-champ); border-radius: .6rem; background: var(--surface); color: var(--encre); font-weight: 700; font-size: var(--t-petit); }
-  button:hover:enabled{ background: var(--survol); }
+  button:hover:enabled:not([aria-current]){ background: var(--survol); }
   button.cloture{ background: var(--ok-fond); color: var(--ok); border-color: currentColor; }
   button.a-completer{ color: var(--alerte); border: 2px solid var(--alerte); }
   button[aria-current]{ background: var(--encre); color: var(--sur-encre); border-color: transparent; }
   button:disabled{ opacity: .45; cursor: default; }
-  @media (forced-colors: active){ .cloture, [aria-current]{ forced-color-adjust: none; background: Highlight; color: HighlightText; } }
+  @media (forced-colors: active){ span.cloture, [aria-current]{ forced-color-adjust: none; background: Highlight; color: HighlightText; } }
 </style>

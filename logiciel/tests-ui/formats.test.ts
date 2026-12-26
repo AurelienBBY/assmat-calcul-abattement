@@ -13,8 +13,8 @@ test("montants affichés", () => {
 test("montants lus", () => {
   const cas: [string, number | string][] = [
     ["1 850,40", 185040], ["1850,40", 185040], ["1850.40", 185040], ["1850,4", 185040], ["1850", 185000], ["1\u202f850,40\u00a0€", 185040], ["1.850,40", 185040], ["1.234.567,80", 123456780],
-    ["0", 0], ["0,05", 5], ["19,99", 1999], ["1 euro", 100], ["  12,5 € ", 1250], ["", "vide"], ["   ", "vide"],
-    ["1.850", "incompris"], ["1,850.40", "incompris"], ["12,345", "incompris"], ["-5", "incompris"], ["abc", "incompris"], ["12,", "incompris"], [",50", "incompris"], ["1,2,3", "incompris"], ["12 €50", "incompris"], ["€", "incompris"], ["1e3", "incompris"], ["12,5 0", "incompris"], ["1234567890", "incompris"], ["٣", "incompris"],
+    ["0", 0], ["0,05", 5], ["19,99", 1999], ["1 euro", 100], ["  12,5 € ", 1250], ["€ 12,50", 1250], ["1850,", 185000], [",50", 50], ["1 234 567,80", 123456780], ["", "vide"], ["   ", "vide"],
+    ["1.850", "incompris"], ["1,850.40", "incompris"], ["12,345", "incompris"], ["-5", "incompris"], ["abc", "incompris"], ["1,2,3", "incompris"], ["12 €50", "incompris"], ["€", "incompris"], ["1e3", "incompris"], ["12,5 0", "incompris"], ["45 50", "incompris"], ["1850 40", "incompris"], ["1 8 5", "incompris"], ["1 8500", "incompris"], ["1234 567", "incompris"], [",", "incompris"], ["€ 5 €", "incompris"], ["1234567890", "incompris"], ["٣", "incompris"],
   ];
   for (const [t, v] of cas) assert.equal(lu(lireMontant(t)), v, `« ${t} »`);
 });
@@ -23,8 +23,8 @@ test("tout montant affiché se relit au centime", () => {
 });
 test("heures lues", () => {
   const cas: [string, number | string][] = [
-    ["8h30", 510], ["830", 510], ["0830", 510], ["8:30", 510], ["8.30", 510], ["8,30", 510], ["8 h 30", 510], ["8H30", 510], ["8", 480], ["8h", 480], ["08", 480], ["17", 1020], ["1745", 1065], ["0", 0], ["23h59", 1439], ["", "vide"], [" ", "vide"],
-    ["24h", "incompris"], ["8h60", "incompris"], ["2400", "incompris"], ["8h5", "incompris"], ["860", "incompris"], ["12345", "incompris"], ["midi", "incompris"], ["-8", "incompris"], ["8h30h", "incompris"], ["h30", "incompris"],
+    ["8h30", 510], ["830", 510], ["0830", 510], ["8:30", 510], ["8.30", 510], ["8,30", 510], ["8 h 30", 510], ["8H30", 510], ["8", 480], ["8h", 480], ["08", 480], ["17", 1020], ["1745", 1065], ["0", 0], ["23h59", 1439], ["8h30min", 510], ["8 h 30 min", 510], ["", "vide"], [" ", "vide"],
+    ["24h", "incompris"], ["8h60", "incompris"], ["2400", "incompris"], ["8h5", "incompris"], ["860", "incompris"], ["12345", "incompris"], ["midi", "incompris"], ["-8", "incompris"], ["8h30h", "incompris"], ["8min", "incompris"], ["8hmin", "incompris"], ["830min", "incompris"], ["h30", "incompris"],
   ];
   for (const [t, v] of cas) assert.equal(lu(lireHeureSaisie(t)), v, `« ${t} »`);
   for (let m = 0; m < 1440; m++) assert.equal(lu(lireHeureSaisie(heure(m as Minutes))), m);

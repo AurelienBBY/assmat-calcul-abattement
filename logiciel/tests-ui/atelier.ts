@@ -28,7 +28,7 @@ function politique(): string {
   return Object.entries({ ...csp, "connect-src": "'self' ws:", "style-src-attr": "'none'" }).map(([k, v]) => `${k} ${v}`).join("; ");
 }
 
-export interface Options { largeur?: number; hauteur?: number; sombre?: boolean; reduit?: boolean; taille?: "normale" | "grande" | "tres-grande" }
+export interface Options { largeur?: number; hauteur?: number; sombre?: boolean; reduit?: boolean; taille?: "normale" | "grande" | "tres-grande"; force?: boolean; chemin?: string }
 export interface Atelier { ouvrir(o?: Options): Promise<Page> }
 
 export function atelier(): Atelier {
@@ -39,7 +39,7 @@ export function atelier(): Atelier {
     await serveur.listen();
     const lieu = serveur.httpServer?.address();
     if (!lieu || typeof lieu === "string") throw new Error("Adresse du serveur inconnue.");
-    adresse = `http://localhost:${lieu.port}/vitrine.html`;
+    adresse = `http://localhost:${lieu.port}`;
     chrome = await chromium.launch({ executablePath: navigateur() });
   });
   after(async () => {
@@ -51,14 +51,14 @@ export function atelier(): Atelier {
   return {
     async ouvrir(o = {}) {
       if (!chrome) throw new Error("Navigateur non démarré.");
-      const page = await chrome.newPage({ viewport: { width: o.largeur ?? 1280, height: o.hauteur ?? 860 }, colorScheme: o.sombre ? "dark" : "light", reducedMotion: o.reduit ? "reduce" : "no-preference", locale: "fr-FR" });
+      const page = await chrome.newPage({ viewport: { width: o.largeur ?? 1280, height: o.hauteur ?? 860 }, colorScheme: o.sombre ? "dark" : "light", reducedMotion: o.reduit ? "reduce" : "no-preference", forcedColors: o.force ? "active" : "none", locale: "fr-FR" });
       page.setDefaultTimeout(10_000);
       const erreurs: string[] = [];
       pages.push({ page, erreurs });
       page.on("pageerror", (e) => erreurs.push(String(e)));
       page.on("console", (m) => { if (m.type() === "error" || m.type() === "warning") erreurs.push(m.text()); });
-      page.on("request", (r) => { if (!r.url().startsWith(new URL(adresse).origin) && !r.url().startsWith("data:")) erreurs.push(`Ressource externe : ${r.url()}`); });
-      await page.goto(adresse);
+      page.on("request", (r) => { if (!r.url().startsWith(adresse) && !r.url().startsWith("data:")) erreurs.push(`Ressource externe : ${r.url()}`); });
+      await page.goto(adresse + (o.chemin ?? "/vitrine.html"));
       await page.getByRole("heading", { level: 1 }).waitFor();
       await page.evaluate(() => document.fonts.ready);
       if (o.taille && o.taille !== "normale") await regler(page, "Taille du texte", o.taille === "grande" ? "Grande" : "Très grande");
