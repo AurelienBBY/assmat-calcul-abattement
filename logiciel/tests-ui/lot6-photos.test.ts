@@ -12,7 +12,7 @@ const fenetre = (p: Page) => p.locator("dialog[open]"), bouton = (p: Page, nom: 
 async function fiche(o: Ici = {}): Promise<Page> { const p = await ouvrir(a, { etape: "presences", ...o }); await p.getByRole("button", { name: "Fiche de présence" }).click(); await fenetre(p).waitFor(); return p; }
 const vivantes = (p: Page) => essai<number>(p, "essai.vivantes.size");
 const messages = (p: Page) => fenetre(p).locator(".zone");
-const dit = (p: Page, t: string | RegExp) => messages(p).getByText(t).waitFor();
+const dit = (p: Page, t: string | RegExp) => messages(p).getByText(typeof t === "string" ? t.replace(/^(Recto|Verso) /, "$1 de décembre 2026 ") : t).waitFor();
 const choisir = (p: Page, face: Face, name: string, buffer: Buffer, mimeType = "image/jpeg") => fenetre(p).locator(`[data-face=${face}] input`).setInputFiles({ name, mimeType, buffer });
 const vignette = (p: Page, face: Face) => fenetre(p).locator(`[data-face=${face}] img`);
 
@@ -62,7 +62,7 @@ test("PNG et JPEG de taille raisonnable : gardés à l'identique ; grand PNG ré
 test("fichiers refusés : une phrase utile, rien d'enregistré, la photo d'avant reste", async () => {
   const p = await fiche(), bon = await image(p, 800, 600, "image/png"), refus = fenetre(p).locator("[data-face=recto] [role=alert]");
   const heic = Buffer.concat([Buffer.from([0, 0, 0, 24]), Buffer.from("ftypheic\0\0\0\0mif1heic", "latin1"), Buffer.alloc(64)]);
-  const cas: [string, Buffer, RegExp][] = [["texte.jpg", Buffer.from("bonjour, ceci n'est pas une photo"), /n'est pas une photo lisible/], ["vide.jpg", Buffer.alloc(0), /vide/], ["coupe.png", bon.subarray(0, 20), /n'est pas une photo lisible/], ["fiche.pdf", Buffer.from("%PDF-1.7\n"), /est un PDF/], ["IMG_1.HEIC", heic, /HEIC de l'iPhone.*« Le plus compatible »/]];
+  const cas: [string, Buffer, RegExp][] = [["texte.jpg", Buffer.from("bonjour, ceci n'est pas une photo"), /n'est pas une photo lisible/], ["vide.jpg", Buffer.alloc(0), /vide/], ["coupe.png", bon.subarray(0, 20), /est incomplète/], ["fiche.pdf", Buffer.from("%PDF-1.7\n"), /est un PDF/], ["IMG_1.HEIC", heic, /HEIC de l'iPhone.*« Le plus compatible »/]];
   for (const avant of [false, true]) {
     if (avant) { await choisir(p, "recto", "bon.png", bon, "image/png"); await vignette(p, "recto").waitFor(); }
     for (const [nom, b, phrase] of cas) { await choisir(p, "recto", nom, b, "image/jpeg"); await refus.getByText(phrase).waitFor(); assert.equal((await gardee(p, "recto"))?.octets, avant ? bon.length : undefined, nom); }
@@ -136,7 +136,7 @@ test("adresses blob : toutes libérées", async () => {
   for (const f of ["recto", "verso"] as const) { await choisir(p, f, "a.jpg", await image(p, 2000, 900, "image/jpeg", 6)); await vignette(p, f).waitFor(); }
   await assertBientot(async () => await vivantes(p) === 2, "une par photo");
   for (let i = 0; i < 3; i++) { const t = (await gardee(p, "recto"))?.l; await bouton(p, "Pivoter : Recto").click(); await assertBientot(async () => (await gardee(p, "recto"))?.l !== t, "tour"); }
-  await choisir(p, "recto", "faux.jpg", Buffer.from("\xff\xd8\xffrien", "latin1")); await fenetre(p).getByText(/n'est pas une photo lisible/).waitFor();
+  await choisir(p, "recto", "faux.jpg", Buffer.from("\xff\xd8\xffrien", "latin1")); await fenetre(p).getByText(/est incomplète/).waitFor();
   await assertBientot(async () => await vivantes(p) === 2, "après rotations et refus");
   await bouton(p, "Supprimer : Verso").click(); await dit(p, "Verso supprimé."); await assertBientot(async () => await vivantes(p) === 1, "après suppression");
   await p.keyboard.press("Escape"); await assertBientot(async () => await vivantes(p) === 0, "fenêtre fermée");

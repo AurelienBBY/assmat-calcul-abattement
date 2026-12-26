@@ -19,10 +19,44 @@ function formatDe(o: Uint8Array): Format | "heic" | "pdf" | null {
   if (commence(o, "ftyp", 4) && ["heic", "heix", "hevc", "hevx", "heim", "heis", "mif1", "msf1"].some((m) => commence(o, m, 8))) return "heic";
   return commence(o, "%PDF") ? "pdf" : null;
 }
-/** Bloc EXIF : il porte le sens de la photo, et parfois le lieu de la prise de vue. La photo est alors redessinée sans lui. */
-function aExif(o: Uint8Array): boolean {
-  for (let i = 0; i < Math.min(o.length, 65_536) - 6; i++) if (o[i] === 0x45 && commence(o, "Exif\0", i)) return true;
-  return false;
+/**
+ * Parcourt le fichier de bout en bout. « coupe » : la fin manque, l'image serait grise en bas. « plus » : il contient autre chose que
+ * l'image (sens et lieu de la prise de vue, commentaire, vignette…) ; la photo est alors redessinée pour ne garder qu'elle.
+ */
+type Examen = "net" | "plus" | "coupe";
+function examinerJpeg(o: Uint8Array): Examen {
+  let i = 2, plus = false, image = false;
+  while (i < o.length) {
+    const suivant = o.indexOf(0xff, i);
+    if (suivant < 0) return "coupe";
+    if (suivant > i && !image) plus = true;
+    i = suivant + 1;
+    const m = o[i] ?? 0xff;
+    if (m === 0xff) continue; // remplissage
+    i++;
+    if (m === 0 || (m >= 0xd0 && m <= 0xd7)) continue; // dans les données de l'image
+    if (m === 0xd9) return !image ? "coupe" : plus || i < o.length ? "plus" : "net";
+    const taille = ((o[i] ?? 0) << 8) | (o[i + 1] ?? 0);
+    if (taille < 2 || i + taille > o.length) return "coupe";
+    // Tables, dimensions et début d'image ; en-tête JFIF sans vignette ; profil de couleurs ; Adobe, nécessaire aux couleurs.
+    const utile = m === 0xda || m === 0xdb || m === 0xdd || (m >= 0xc0 && m <= 0xcf) || (m === 0xe0 && taille === 16 && commence(o, "JFIF\0", i + 2)) || (m === 0xe2 && commence(o, "ICC_PROFILE\0", i + 2)) || (m === 0xee && taille === 14 && commence(o, "Adobe", i + 2));
+    if (!utile) plus = true;
+    image = m === 0xda || image;
+    i += taille;
+  }
+  return "coupe";
+}
+const BLOCS_PNG = ["IHDR", "PLTE", "IDAT", "tRNS", "gAMA", "cHRM", "iCCP", "sRGB", "sBIT", "bKGD", "pHYs"];
+function examinerPng(o: Uint8Array): Examen {
+  const v = new DataView(o.buffer, o.byteOffset, o.byteLength); let plus = false;
+  for (let i = 8; i + 12 <= o.length;) {
+    const suite = i + 12 + v.getUint32(i);
+    if (suite > o.length) return "coupe";
+    if (commence(o, "IEND", i + 4)) return plus || suite < o.length ? "plus" : "net";
+    if (!BLOCS_PNG.some((b) => commence(o, b, i + 4))) plus = true;
+    i = suite;
+  }
+  return "coupe";
 }
 
 async function ouvrir(o: Uint8Array, type: string, refus: string): Promise<HTMLImageElement> {
@@ -52,7 +86,9 @@ async function dessiner(img: HTMLImageElement, type: Format, qualite: number, qu
 const HEIC = "Cette photo est au format HEIC de l'iPhone, que cet ordinateur ne lit pas. Sur l'iPhone : Réglages, Appareil photo, Formats, « Le plus compatible ». Puis reprendre la photo.";
 const ILLISIBLE = "Ce fichier n'est pas une photo lisible. Choisir une photo JPEG ou PNG.";
 
-/** Photo choisie → contenu à enregistrer. Une petite photo sans bloc EXIF est gardée telle quelle. */
+const COUPEE = "Cette photo est incomplète : la fin du fichier manque. La copier de nouveau, puis recommencer.";
+
+/** Photo choisie → contenu à enregistrer. Une petite photo sans rien d'autre que son image est gardée telle quelle. */
 export async function preparer(fichier: Blob): Promise<Uint8Array> {
   if (!fichier.size) throw new PhotoRefusee("Ce fichier est vide. Choisir une photo JPEG ou PNG.");
   if (fichier.size > FICHIER_MAX) throw new PhotoRefusee("Ce fichier est trop lourd. Choisir une photo de moins de 60 Mo.");
@@ -61,8 +97,10 @@ export async function preparer(fichier: Blob): Promise<Uint8Array> {
   const format = formatDe(o);
   if (format === "pdf") throw new PhotoRefusee("Ce fichier est un PDF. Choisir une photo JPEG ou PNG de la fiche.");
   if (format === null) throw new PhotoRefusee(ILLISIBLE);
+  const examen = format === "heic" ? "plus" : format === "image/png" ? examinerPng(o) : examinerJpeg(o);
+  if (examen === "coupe") throw new PhotoRefusee(COUPEE);
   const heic = format === "heic", img = await ouvrir(o, heic ? "image/heic" : format, heic ? HEIC : ILLISIBLE);
   const grande = Math.max(img.naturalWidth, img.naturalHeight) > COTE_MAX || o.length > PHOTO_MAX;
-  return heic || grande || aExif(o) ? dessiner(img, "image/jpeg", QUALITE) : o;
+  return grande || examen === "plus" ? dessiner(img, "image/jpeg", QUALITE) : o;
 }
 export const pivoter = async (o: Uint8Array, type: Format): Promise<Uint8Array> => dessiner(await ouvrir(o, type, "Cette photo n'a pas pu être lue."), type, QUALITE_ROTATION, true);

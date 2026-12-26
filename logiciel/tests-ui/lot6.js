@@ -15,9 +15,10 @@ URL.createObjectURL = (b) => { const u = creer(b); vivantes.add(u); return u; };
 URL.revokeObjectURL = (u) => { vivantes.delete(u); liberer(u); };
 
 const jour = new URLSearchParams(location.search).get("date") ?? "2027-01-05", vrai = stockageMemoire(dossierExemple(jour));
-/** `pannes` : noms des commandes qui échoueront une fois. */
-const essai = { pannes: [], vivantes, vrai, etat: null };
+/** `pannes` : noms des commandes qui échoueront une fois ; `retards` : attente en ms avant chaque écriture de ce nom. */
+const essai = { pannes: [], retards: {}, vivantes, vrai, etat: null };
 const stockage = Object.fromEntries(Object.entries(vrai).map(([nom, f]) => [nom, async (...a) => {
+  if (essai.retards[nom]) await new Promise((r) => { setTimeout(r, essai.retards[nom]); });
   const i = essai.pannes.indexOf(nom);
   if (i >= 0) { essai.pannes.splice(i, 1); throw new ErreurStockage("disque-plein", "Le disque est plein."); }
   return f(...a);
