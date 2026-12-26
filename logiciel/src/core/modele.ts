@@ -25,12 +25,14 @@ export interface Enfant extends Suivi {
 }
 
 export type QuiEstLa = { readonly type: "enfant"; readonly enfant: Id } | { readonly type: "relais"; readonly prenom: string; readonly ancienId: string | null };
+/** « inconnu » : absence notée sans motif. Le motif n'a aucun effet sur l'abattement. */
+export type MotifEnfant = "malade" | "conges" | "autre" | "inconnu";
 export type Presence = { readonly qui: QuiEstLa } & (
-  | { readonly absent: true; readonly motif: string }
+  | { readonly absent: true; readonly motif: MotifEnfant }
   | { readonly absent: false; readonly creneaux: readonly Creneau[] }
 );
 
-export type MotifSansAccueil = "conges" | "arret" | "rtt" | "autre" | "inconnu";
+export type MotifSansAccueil = "conges" | "arret" | "formation" | "rtt" | "autre" | "inconnu";
 export interface Jour {
   readonly date: DateIso;
   /** Non nul : aucun accueil ce jour-là. */
@@ -47,6 +49,8 @@ export interface Mois extends Suivi {
   readonly netImposable: Centimes | null;
   readonly indemnites: Centimes | null;
   readonly presencesValidees: boolean;
+  /** Lundis des semaines déjà relues. */
+  readonly semainesRelues: readonly DateIso[];
   readonly cloture: boolean;
   readonly jours: readonly Jour[];
 }
@@ -59,7 +63,27 @@ export interface Annee extends Suivi {
   readonly regleSmic: RegleSmic;
   /** SMIC saisi à la main dans l'ancien outil, s'il y en avait un. */
   readonly smicImpose: Centimes | null;
+  /** Droit à RTT de l'année et période d'utilisation ; null = pas de RTT. */
+  readonly rtt: { readonly jours: number | null; readonly du: DateIso; readonly au: DateIso } | null;
 }
+
+/** Absence de l'assistante maternelle sur plusieurs jours (la crèche fermée = congés). */
+export interface AbsencePrevue extends Suivi {
+  readonly id: Id;
+  readonly du: DateIso;
+  readonly au: DateIso;
+  readonly motif: Exclude<MotifSansAccueil, "inconnu">;
+}
+
+export interface SmicAjoute { readonly du: DateIso; readonly montant: Centimes }
+
+export interface Reglages {
+  readonly tailleTexte: "normale" | "grande" | "tres-grande";
+  readonly animations: boolean;
+  readonly vueSaisie: "semaine" | "tableau" | "jour";
+  readonly chercherMisesAJour: boolean;
+}
+export const REGLAGES_DEPART: Reglages = { tailleTexte: "normale", animations: true, vueSaisie: "semaine", chercherMisesAJour: true };
 
 export interface Dossier {
   readonly version: number;
@@ -67,6 +91,14 @@ export interface Dossier {
   readonly nom: string;
   readonly employeur: string;
   readonly enfants: readonly Enfant[];
+  readonly absences: readonly AbsencePrevue[];
+  /** Montants ajoutés ou corrigés à la main ; ils passent avant le barème fourni. */
+  readonly smicAjoutes: readonly SmicAjoute[];
+  readonly reglages: Reglages;
   readonly annees: readonly Annee[];
   readonly mois: readonly Mois[];
 }
+
+export const dossierVide = (): Dossier => ({ version: VERSION_DONNEES, prenom: "", nom: "", employeur: "", enfants: [], absences: [], smicAjoutes: [], reglages: REGLAGES_DEPART, annees: [], mois: [] });
+/** « 2026-12 » : clé d'un mois partout dans le logiciel. */
+export const cleMois = (annee: number, mois: number): string => `${annee}-${String(mois).padStart(2, "0")}`;

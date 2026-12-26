@@ -1,0 +1,57 @@
+/**
+ * Contrat entre les écrans et l'ordinateur. Les écrans ne connaissent que cette interface.
+ * Deux réalisations, soumises aux mêmes tests : `memoire.ts` (construction des écrans, tests) et
+ * `tauri.ts` (SQLite, par les commandes Rust).
+ *
+ * Règles communes
+ * - Chaque écriture est complète ou n'a pas lieu. La promesse se termine quand c'est sur le disque.
+ * - Rien n'est arrondi, complété ni corrigé : ce qui est lu est identique à ce qui a été écrit.
+ * - `modifieLe` est fixé par l'appelant. Supprimer = écrire avec `supprimeLe` non nul ; les éléments supprimés sont rendus par `lireDossier`.
+ * - Une erreur est toujours une `ErreurStockage`, avec un message affichable tel quel.
+ */
+import type { AbsencePrevue, Annee, Dossier, Enfant, Mois, Reglages, SmicAjoute } from "../core/modele.ts";
+
+export type CodeErreur =
+  | "fichier-abime"      // la base est illisible : ne jamais l'écraser
+  | "version-recente"    // données écrites par une version plus récente du logiciel
+  | "deja-ouvert"        // une autre fenêtre du logiciel tient la base
+  | "disque-plein"
+  | "photo-refusee"      // ni JPEG ni PNG, ou trop lourde
+  | "introuvable"
+  | "autre";
+
+export class ErreurStockage extends Error {
+  readonly code: CodeErreur;
+  constructor(code: CodeErreur, message: string) { super(message); this.name = "ErreurStockage"; this.code = code; }
+}
+
+export interface Identite { readonly prenom: string; readonly nom: string; readonly employeur: string }
+export type Face = "recto" | "verso";
+export interface InfoPhoto { readonly annee: number; readonly mois: number; readonly face: Face; readonly type: "image/jpeg" | "image/png"; readonly octets: number; readonly modifieLe: string }
+/** Au-delà, la photo est refusée (l'écran la réduit avant l'envoi). */
+export const PHOTO_MAX = 12 * 1024 * 1024;
+
+export interface Stockage {
+  lireDossier(): Promise<Dossier>;
+  ecrireIdentite(i: Identite): Promise<void>;
+  ecrireReglages(r: Reglages): Promise<void>;
+  /** Remplace toute la liste. */
+  ecrireSmicAjoutes(l: readonly SmicAjoute[]): Promise<void>;
+  /** Ajoute l'enfant, ou remplace celui qui a le même identifiant. */
+  ecrireEnfant(e: Enfant): Promise<void>;
+  ecrireAbsence(a: AbsencePrevue): Promise<void>;
+  ecrireAnnee(a: Annee): Promise<void>;
+  /** Remplace le mois entier, jours compris. */
+  ecrireMois(m: Mois): Promise<void>;
+  /** Plusieurs écritures en une seule fois : tout ou rien (exemple : une absence et les mois qu'elle change). */
+  ecrireEnsemble(l: { readonly enfants?: readonly Enfant[]; readonly absences?: readonly AbsencePrevue[]; readonly annees?: readonly Annee[]; readonly mois?: readonly Mois[] }): Promise<void>;
+  /** Remplace toutes les données (reprise, restauration). Les photos ne changent pas. */
+  remplacerDossier(d: Dossier): Promise<void>;
+
+  /** Remplace la photo de cette face, s'il y en a une. Le contenu est vérifié, pas seulement son nom. */
+  ecrirePhoto(annee: number, mois: number, face: Face, contenu: Uint8Array, modifieLe: string): Promise<InfoPhoto>;
+  /** Erreur « introuvable » si elle n'existe pas. */
+  lirePhoto(annee: number, mois: number, face: Face): Promise<Uint8Array>;
+  supprimerPhoto(annee: number, mois: number, face: Face): Promise<void>;
+  listerPhotos(): Promise<readonly InfoPhoto[]>;
+}

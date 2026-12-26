@@ -1,0 +1,123 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <title>AB’assmat, essai de styles</title>
+  <meta name="claude:search" content="Version d'essai d'un logiciel de suivi pour assistantes maternelles, avec horaires à tirer à la souris, saisie semaine par semaine, déclaration expliquée, dossier de contrôle, PDF. Données fictives." />
+
+  <!-- Écran (préfixe = ordre de chargement) ; 80-proto.css : documents imprimés -->
+  <link rel="stylesheet" href="app/styles/00-vars-base.css" />
+  <link rel="stylesheet" href="app/styles/10-shell.css" />
+  <link rel="stylesheet" href="app/styles/20-calendar.css" />
+  <link rel="stylesheet" href="app/styles/30-month-side.css" />
+  <link rel="stylesheet" href="app/styles/35-photos-review.css" />
+  <link rel="stylesheet" href="app/styles/40-today.css" />
+  <link rel="stylesheet" href="app/styles/50-sheet.css" />
+  <link rel="stylesheet" href="app/styles/60-profile-year.css" />
+  <link rel="stylesheet" href="app/styles/70-onboarding.css" />
+  <link rel="stylesheet" href="app/styles/80-proto.css" />
+  <link rel="stylesheet" href="app/styles/90-skins.css" />
+
+  <link rel="icon" href="app/assets/icon.svg" type="image/svg+xml" />
+</head>
+<body>
+
+  <!-- En-tête : nom, 4 onglets (ordinateur), copie de secours, aide -->
+  <div class="demo"><span>Maquette · données fictives · on est le 5 janvier 2027</span><button type="button" id="demo-first">Première ouverture</button><button type="button" id="demo-open">Ouvrir une copie</button><button type="button" id="demo-reset">Recommencer</button></div>
+  <header class="top">
+    <span class="brand"><img src="app/assets/icon.svg" alt="" width="30" height="30" />AB’assmat</span>
+    <nav class="tabs" aria-label="Sections">
+<button type="button" data-tab="home"><svg class="i" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m3 11 9-8 9 8"/><path d="M5 10v10h14V10M10 20v-6h4v6"/></svg><span>Accueil</span></button>
+<button type="button" data-tab="month"><svg class="i" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 20h4L19 9l-4-4L4 16z"/><path d="m13 7 4 4"/></svg><span>Saisie</span></button>
+<button type="button" data-tab="years"><svg class="i" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="17" rx="2"/><path d="M3 9h18M8 2v4M16 2v4M8 14h3M8 17h6"/></svg><span>Années</span></button>
+<button type="button" data-tab="settings"><svg class="i" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 7h10M18 7h2M4 17h2M10 17h10"/><circle cx="16" cy="7" r="2"/><circle cx="8" cy="17" r="2"/></svg><span>Paramètres</span></button>
+</nav>
+    <div class="top-actions">
+      <button type="button" class="help-btn" id="backup-pill" aria-label="Sauvegarde" title="Sauvegarde">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 3h11l4 4v13a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1z"/><path d="M8 3v5h7V3M8 21v-7h8v7"/></svg>
+      </button>
+      <button type="button" class="help-btn" id="size-btn" aria-label="Affichage : taille du texte, animations" title="Affichage">Aa</button>
+      <button type="button" class="help-btn" id="help-btn" aria-label="Aide : visite guidée et questions fréquentes" title="Aide">?</button>
+    </div>
+  </header>
+
+  <!-- Onglet affiché (app/ctrl/*.js) -->
+  <main id="main"></main>
+
+  <p class="footer-note">Aide au calcul, à partir des présences saisies.</p>
+
+  <!-- 4 onglets en bas de l'écran (iPhone) -->
+  <nav class="bottomtabs" aria-label="Sections">
+<button type="button" data-tab="home"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m3 11 9-8 9 8"/><path d="M5 10v10h14V10M10 20v-6h4v6"/></svg><span>Accueil</span></button>
+<button type="button" data-tab="month"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 20h4L19 9l-4-4L4 16z"/><path d="m13 7 4 4"/></svg><span>Saisie</span></button>
+<button type="button" data-tab="years"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="17" rx="2"/><path d="M3 9h18M8 2v4M16 2v4M8 14h3M8 17h6"/></svg><span>Années</span></button>
+<button type="button" data-tab="settings"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 7h10M18 7h2M4 17h2M10 17h10"/><circle cx="16" cy="7" r="2"/><circle cx="8" cy="17" r="2"/></svg><span>Paramètres</span></button>
+</nav>
+  <!-- Invisibles mais présents (pas display:none) : l'iPhone relaie mal le choix d'un champ caché. -->
+  <input id="photo-file" type="file" accept="image/*" class="sr-only" tabindex="-1" aria-hidden="true" />
+
+  <!-- Modules : l'ordre des <script> fait office de système de modules -->
+  <script src="demo/clock.js"></script>
+  <script src="app/config.js"></script>
+  <script src="app/lib/utils.js"></script>
+  <script src="app/lib/calc.js"></script>
+  <script src="app/lib/overtime.js"></script>
+
+  <script src="app/lib/storage/core.js"></script>
+  <script src="app/lib/storage/month.js"></script>
+  <script src="app/lib/storage/profile.js"></script>
+  <script src="app/lib/storage/year-settings.js"></script>
+  <script src="app/lib/storage/declared.js"></script>
+  <script src="app/lib/image.js"></script>
+
+  <script src="app/lib/compute/children.js"></script>
+  <script src="app/lib/compute/year-recap.js"></script>
+  <script src="app/lib/compute/prefill.js"></script>
+  <script src="app/lib/compute/month-view.js"></script>
+  <script src="app/lib/compute/balance.js"></script>
+  <script src="app/lib/compute/punch.js"></script>
+  <script src="app/lib/storage/fiches.js"></script>
+
+  <!-- Rendu (DOM uniquement, jamais de calcul) -->
+  <script src="app/lib/render/dom.js"></script>
+  <script src="app/lib/render/format.js"></script>
+  <script src="app/lib/render/hint.js"></script>
+  <script src="app/lib/render/sheet.js"></script>
+  <script src="app/lib/render/photo-viewer.js"></script>
+  <script src="app/lib/render/calendar.js"></script>
+  <script src="app/lib/render/month-panel.js"></script>
+  <script src="app/lib/render/sheet-grid.js"></script>
+  <script src="app/lib/render/fiche-card.js"></script>
+  <script src="app/lib/render/day-kid.js"></script>
+  <script src="app/lib/render/overtime-view.js"></script>
+  <script src="app/lib/render/day-sheet.js"></script>
+  <script src="app/lib/render/profile-child.js"></script>
+  <script src="app/lib/render/profile.js"></script>
+  <script src="app/lib/render/year-view.js"></script>
+
+  <!-- Écrans : état, données, gestes -->
+  <script src="app/ctrl/ctx.js"></script>
+  <script src="app/ctrl/shell.js"></script>
+  <script src="app/ctrl/backup.js"></script>
+  <script src="app/ctrl/updates.js"></script>
+  <script src="app/ctrl/photos.js"></script>
+  <script src="app/ctrl/day.js"></script>
+  <script src="app/ctrl/month-calendar.js"></script>
+  <script src="app/ctrl/home.js"></script>
+  <script src="app/ctrl/years.js"></script>
+  <script src="app/ctrl/closures.js"></script>
+  <script src="app/ctrl/month.js"></script>
+  <script src="app/ctrl/relais.js"></script>
+  <script src="app/ctrl/profile.js"></script>
+  <script src="app/ctrl/profile-edit.js"></script>
+  <script src="demo/fiche.js"></script>
+  <script src="demo/seed.js"></script>
+  <script src="app/ctrl/evo.js"></script>
+  <script src="app/ctrl/tour.js"></script>
+  <script src="app/ctrl/faq.js"></script>
+  <script src="app/ctrl/setup.js"></script>
+  <script src="app/app.js"></script>
+  <script src="app/ctrl/skins.js"></script>
+</body>
+</html>

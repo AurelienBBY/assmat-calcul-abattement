@@ -4,3 +4,7 @@ dist/
 # Données réelles : jamais dans le dépôt (il est public)
 abattement-assmat-*.json
 donnees-reelles/
+
+target/
+src-tauri/gen/
+test-results/

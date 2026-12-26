@@ -5,7 +5,7 @@
  */
 import { abattementMois, totalAnnee, type TotalAnnee } from "../core/abattement.ts";
 import { eurosEnCentimes, lireDate, lireHeure, type Centimes, type Id } from "../core/types.ts";
-import { VERSION_DONNEES, type Annee, type Creneau, type Dossier, type Enfant, type Jour, type Mois, type Presence, type Semaine } from "../core/modele.ts";
+import { REGLAGES_DEPART, VERSION_DONNEES, type Annee, type Creneau, type Dossier, type Enfant, type Jour, type Mois, type MotifEnfant, type Presence, type Semaine } from "../core/modele.ts";
 
 type Objet = Readonly<Record<string, unknown>>;
 const objet = (v: unknown): Objet | null => (typeof v === "object" && v !== null && !Array.isArray(v) ? (v as Objet) : null);
@@ -67,6 +67,8 @@ export function reprendre(fichiers: readonly { readonly nom: string; readonly te
   const creneaux = (v: unknown, ou: string): Creneau[] => (Array.isArray(v) ? v : []).map((x) => creneau(x, ou)).filter((x): x is Creneau => x !== null);
   const suivi = (o: Objet | null) => ({ modifieLe: texte(o?.["updatedAt"]) || options.maintenant, supprimeLe: null });
 
+  const motif = (t: string, ou: string): MotifEnfant => { if (t === "") return "inconnu"; if (t === "malade" || t === "conges" || t === "autre") return t; dire(ou, `Motif d'absence « ${t} » non reconnu, noté « autre ».`); return "autre"; };
+
   // --- Enfants
   const enfants = new Map<string, Enfant>();
   const creer = (ancienId: string, base: Partial<Enfant>): Enfant => {
@@ -89,7 +91,7 @@ export function reprendre(fichiers: readonly { readonly nom: string; readonly te
     const r = objet(o["settings"]), smic = Number(r?.["smic"]), declaree = options.anneesDeclarees.includes(annee);
     const impose = r?.["smic"] != null && Number.isFinite(smic) && smic > 0 ? eurosEnCentimes(smic) : null;
     if (impose !== null) dire(`Année ${annee}`, "SMIC saisi à la main dans l'ancien outil : conservé pour toute l'année.");
-    annees.push({ annee, declaree, regleSmic: declaree ? "janvier" : "jour", smicImpose: impose, ...suivi(r) });
+    annees.push({ annee, declaree, regleSmic: declaree ? "janvier" : "jour", smicImpose: impose, rtt: null, ...suivi(r) });
     const liste = objet(o["months"]) ?? {};
     if (typeof o["monthsCount"] === "number" && o["monthsCount"] !== Object.keys(liste).length) dire(nom, `Le fichier annonce ${o["monthsCount"]} mois et en contient ${Object.keys(liste).length}.`);
     for (const [k, v] of Object.entries(liste)) {
@@ -110,7 +112,7 @@ export function reprendre(fichiers: readonly { readonly nom: string; readonly te
             if (!e) { e = creer(id, { prenom: `Enfant ${id.slice(1)}` }); dire("Enfants", `L'enfant ${id} a des présences mais n'est plus dans le profil : repris sous le nom « ${e.prenom} ».`); }
             qui = { type: "enfant", enfant: e.id };
           }
-          presences.push(p["absent"] === true ? { qui, absent: true, motif: texte(p["motif"]) } : { qui, absent: false, creneaux: creneaux(p["slots"], iso) });
+          presences.push(p["absent"] === true ? { qui, absent: true, motif: motif(texte(p["motif"]), iso) } : { qui, absent: false, creneaux: creneaux(p["slots"], iso) });
         }
         jours.push({ date, sansAccueil: j["off"] === true ? "inconnu" : null, presences, reunions: creneaux(j["meetings"], iso) });
       }
@@ -118,13 +120,13 @@ export function reprendre(fichiers: readonly { readonly nom: string; readonly te
       if (!Number.isFinite(net) || !Number.isFinite(irf) || net < 0 || irf < 0) dire(ouMois, "Montant de salaire illisible : à ressaisir.");
       const montant = (x: number, zeroOk: boolean) => (Number.isFinite(x) && (x > 0 || (x === 0 && zeroOk)) ? eurosEnCentimes(x) : null);
       // L'ancien outil note 0 aussi bien pour « rien » que pour « pas saisi » : le doute n'est levé que si le mois est terminé.
-      mois.push({ annee, mois: n + 1, netImposable: montant(net, clos), indemnites: montant(irf, clos), presencesValidees: m["verified"] === true, cloture: clos, jours, ...suivi(m) });
+      mois.push({ annee, mois: n + 1, netImposable: montant(net, clos), indemnites: montant(irf, clos), presencesValidees: m["verified"] === true, semainesRelues: [], cloture: clos, jours, ...suivi(m) });
     }
   }
   mois.sort((a, b) => a.annee - b.annee || a.mois - b.mois); annees.sort((a, b) => a.annee - b.annee);
 
   const tous = [...enfants.values()];
-  const dossier: Dossier = { version: VERSION_DONNEES, prenom: texte(profil?.["firstName"]).trim(), nom: texte(profil?.["lastName"]).trim(), employeur: texte(profil?.["employer"]).trim(), enfants: tous, annees, mois };
+  const dossier: Dossier = { version: VERSION_DONNEES, prenom: texte(profil?.["firstName"]).trim(), nom: texte(profil?.["lastName"]).trim(), employeur: texte(profil?.["employer"]).trim(), enfants: tous, absences: [], smicAjoutes: [], reglages: REGLAGES_DEPART, annees, mois };
   // L'ancien outil ne connaît ni le SMIC du jour ni le salaire majoré : le contrôle se fait avec ses propres règles.
   const avant = (a: Annee): Annee => ({ ...a, regleSmic: "janvier" }), sansMajoration = tous.map((e) => ({ ...e, salaireMajore: [] }));
   return { dossier, photos, compteRendu: {
