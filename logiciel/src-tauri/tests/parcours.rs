@@ -85,7 +85,7 @@ fn json(r: InvokeResponseBody) -> Value {
 #[test]
 fn la_vraie_base_repond_comme_la_memoire() {
     let jeu: Jeu = serde_json::from_str(include_str!("jeux/parcours.json")).unwrap();
-    assert!(jeu.parcours.len() >= 14);
+    assert!(jeu.parcours.len() >= 18);
     for p in jeu.parcours {
         let dossier = tempfile::tempdir().unwrap();
         let logiciel = Logiciel::demarrer(dossier.path().into());
@@ -97,7 +97,11 @@ fn la_vraie_base_repond_comme_la_memoire() {
                 _ => InvokeBody::Json(donnees.clone()),
             };
             match (logiciel.demander(&e.commande, corps, e.entete.as_deref()), &e.erreur, e.reponse) {
-                (Err(recue), Some(attendue), None) => assert_eq!(&recue["code"], attendue, "{ou}"),
+                (Err(recue), Some(attendue), None) => {
+                    // Un simple texte : refus de Tauri à la réception, que tauri.ts traduit par « autre ».
+                    let code = if recue.is_string() { "autre" } else { recue["code"].as_str().unwrap() };
+                    assert_eq!(code, attendue, "{ou} : {recue}");
+                }
                 (Ok(InvokeResponseBody::Raw(recue)), None, Some(r)) => {
                     assert!(photo(&jeu.valeurs[r]).unwrap() == recue, "{ou} : photo différente");
                 }
@@ -157,8 +161,12 @@ fn apres_deja_ouvert_la_demande_suivante_reessaie() {
 fn seules_les_commandes_prevues_sont_permises() {
     let texte = |nom: &str| std::fs::read_to_string(Path::new(env!("CARGO_MANIFEST_DIR")).join(nom)).unwrap();
     let droits: Value = serde_json::from_str(&texte("capabilities/principale.json")).unwrap();
-    let mut permises: Vec<_> = droits["permissions"].as_array().unwrap().iter().map(|p| p.as_str().unwrap().to_owned()).collect();
-    permises.retain(|p| !p.starts_with("core:"));
+    let permises: Vec<_> = droits["permissions"].as_array().unwrap().iter().map(|p| p.as_str().unwrap().to_owned()).collect();
+    let (du_cadre, permises): (Vec<_>, Vec<_>) = permises.into_iter().partition(|p| p.starts_with("core:"));
+    assert_eq!(
+        du_cadre,
+        ["core:event:default", "core:window:allow-set-title", "core:window:allow-close", "core:window:allow-destroy"]
+    );
     let prevues: Vec<_> = texte("build.rs")
         .lines()
         .filter_map(|l| l.trim().strip_prefix('"')?.strip_suffix("\",").map(|c| format!("allow-{}", c.replace('_', "-"))))
@@ -166,7 +174,54 @@ fn seules_les_commandes_prevues_sont_permises() {
     assert_eq!(permises, prevues);
     let dossier = tempfile::tempdir().unwrap();
     let logiciel = Logiciel::demarrer(dossier.path().into());
-    for commande in ["effacer_tout", "plugin:path|resolve_directory"] {
+    for commande in ["plugin:window|close", "plugin:window|destroy"] {
+        let corps = InvokeBody::Json(json!({ "label": "main" }));
+        logiciel.demander(commande, corps, None).unwrap();
+    }
+    for commande in ["effacer_tout", "plugin:window|hide", "plugin:path|resolve_directory"] {
         assert!(logiciel.demander(commande, InvokeBody::default(), None).is_err());
     }
+}
+
+#[test]
+fn base_disparue_puis_depart_de_zero_demande() {
+    let dossier = tempfile::tempdir().unwrap();
+    std::fs::write(dossier.path().join("donnees.temoin"), "").unwrap();
+    let logiciel = Logiciel::demarrer(dossier.path().into());
+    let code = |c| logiciel.demander(c, InvokeBody::default(), None).err().map(|e| e["code"].clone());
+    assert_eq!(code("lire_dossier"), Some(json!("donnees-disparues")));
+    assert_eq!(code("lire_dossier"), Some(json!("donnees-disparues")));
+    assert_eq!(code("repartir_de_zero"), None);
+    assert_eq!(code("lire_dossier"), None);
+    assert_eq!(code("repartir_de_zero"), Some(json!("autre")));
+}
+
+#[test]
+fn journal_technique_sans_donnee_ni_chemin_et_borne() {
+    let dossier = tempfile::tempdir().unwrap();
+    let logiciel = Logiciel::demarrer(dossier.path().into());
+    let mois = |date: &str| {
+        json!({ "ensemble": { "mois": [{ "annee": 2026, "mois": 2, "netImposable": 98765, "indemnites": null, "presencesValidees": false, "semainesRelues": [], "cloture": false, "modifieLe": "x", "supprimeLe": null,
+            "jours": [{ "date": date, "sansAccueil": null, "confirme": false, "reunions": [], "presences": [{ "qui": { "type": "enfant", "enfant": "Capucine" }, "absent": true, "motif": "malade" }] }] }] } })
+    };
+    for date in ["2026-02-02", "2025-07-14"] {
+        logiciel.demander("ecrire_ensemble", InvokeBody::Json(mois(date)), None).unwrap_err();
+    }
+    let absente = json!({ "annee": 2026, "mois": 1, "face": "recto" });
+    logiciel.demander("lire_photo", InvokeBody::Json(absente), None).unwrap_err();
+    let chemin = dossier.path().join("journal-technique.txt");
+    let journal = std::fs::read_to_string(&chemin).unwrap();
+    assert_eq!(journal.lines().count(), 2, "{journal}");
+    assert!(journal.contains("ecrire_ensemble : Autre, SQLite 787"), "{journal}");
+    for secret in ["Capucine", "98765", "2025-07-14", "2026-02-02", dossier.path().to_str().unwrap()] {
+        assert!(!journal.contains(secret), "{secret} dans : {journal}");
+    }
+    for _ in 0..1000 {
+        abassmat_lib::base::noter(dossier.path(), &"é".repeat(2000));
+    }
+    let total: u64 = ["journal-technique.txt", "journal-technique-ancien.txt"]
+        .iter()
+        .map(|f| std::fs::metadata(dossier.path().join(f)).unwrap().len())
+        .sum();
+    assert!(total < 140 * 1024, "{total}");
 }

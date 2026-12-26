@@ -16,9 +16,9 @@ function traduire(brut: unknown): ErreurStockage {
   return e;
 }
 
-/** En JSON, NaN, l'infini et `undefined` deviendraient « vide » sans prévenir. */
+/** En JSON, NaN, l'infini et `undefined` deviendraient « vide » sans prévenir ; un demi-caractère isolé rendrait toute la demande illisible. */
 function verifier(x: unknown): void {
-  if (x === undefined || (typeof x === "number" && !Number.isFinite(x))) throw new ErreurStockage("autre", "Ces données ne sont pas valables. Rien n'a été enregistré.");
+  if (x === undefined || (typeof x === "number" && !Number.isFinite(x)) || (typeof x === "string" && /\p{Surrogate}/u.test(x))) throw new ErreurStockage("autre", "Ces données ne sont pas valables. Rien n'a été enregistré.");
   if (typeof x === "object" && x !== null) for (const v of Object.values(x)) verifier(v);
 }
 
