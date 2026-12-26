@@ -9,7 +9,7 @@
   import EnConstruction from "./pages/EnConstruction.svelte";
 
   const { etat }: { etat: Etat } = $props();
-  let affichage = $state(false), sauvegarde = $state(false), aide = $state(false);
+  let affichage = $state(false), sauvegarde = $state(false), aide = $state(false), zero = $state(false);
   const reglages = $derived(etat.dossier.reglages);
 
   $effect.pre(() => { appliquerPage(etat.page); });
@@ -37,7 +37,10 @@
   <main class="arret">
     <Carte titre="Les données n'ont pas pu être ouvertes">
       <p role="alert">{etat.blocage.message}</p>
-      <Bouton genre="principal" onclick={() => { void etat.ouvrir(); }}>Réessayer</Bouton>
+      <div class="choix">
+        <Bouton genre="principal" onclick={() => { void etat.ouvrir(); }}>Réessayer</Bouton>
+        {#if etat.blocage.code === "donnees-disparues"}<Bouton onclick={() => { zero = true; }}>Repartir de zéro</Bouton>{/if}
+      </div>
     </Carte>
   </main>
 {:else}
@@ -57,8 +60,16 @@
 <Fenetre ouverte={aide} titre="Aide" onfermer={() => { aide = false; }}>
   <p>L'aide n'est pas encore disponible dans cette version.</p>
 </Fenetre>
+<Fenetre ouverte={zero} titre="Repartir de zéro ?" onfermer={() => { zero = false; }}>
+  <p>Le logiciel s'ouvrira sans aucune saisie. Si les anciennes données sont retrouvées plus tard, elles ne seront pas ajoutées toutes seules.</p>
+  {#snippet pied()}
+    <Bouton onclick={() => { zero = false; }}>Annuler</Bouton>
+    <Bouton genre="principal" onclick={() => { zero = false; void etat.repartirDeZero(); }}>Repartir de zéro</Bouton>
+  {/snippet}
+</Fenetre>
 <Message message={etat.message} onfini={() => { etat.message = null; }} />
 
 <style>
   .arret { min-height: 100vh; display: grid; place-content: center; padding: 1.5rem; }
+  .choix { display: flex; flex-wrap: wrap; gap: .75rem; margin-top: 1rem; }
 </style>

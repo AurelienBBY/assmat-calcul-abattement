@@ -17,6 +17,8 @@ const enErreur = (e: unknown): ErreurStockage => (e instanceof ErreurStockage ? 
 export class Etat {
   readonly #stockage: Stockage;
   #file: Promise<void> = Promise.resolve();
+  /** Change à chaque échec : les écritures préparées avant, sur des données qui n'ont pas été gardées, sont abandonnées. */
+  #generation = 0;
   dossier = $state.raw<Dossier>(dossierVide());
   photos = $state.raw<readonly InfoPhoto[]>([]);
   phase = $state<"ouverture" | "pret" | "bloque">("ouverture");
@@ -32,7 +34,18 @@ export class Etat {
 
   async ouvrir(): Promise<void> {
     this.phase = "ouverture";
+    await this.#file;
     try { await this.#relire(); this.blocage = null; this.phase = "pret"; } catch (e) { this.blocage = enErreur(e); this.phase = "bloque"; }
+  }
+  /** Quand la base a disparu, et seulement sur demande. */
+  async repartirDeZero(): Promise<void> {
+    try { await this.#stockage.repartirDeZero(); } catch (e) { this.blocage = enErreur(e); return; }
+    await this.ouvrir();
+  }
+  /** Avant de fermer : le champ en cours est validé, puis on attend la fin des enregistrements. */
+  async terminer(): Promise<void> {
+    if (document.activeElement instanceof HTMLElement) document.activeElement.blur();
+    await this.#file;
   }
   async #relire(): Promise<void> {
     const [d, p] = [await this.#stockage.lireDossier(), await this.#stockage.listerPhotos()];
@@ -45,9 +58,12 @@ export class Etat {
    */
   enregistrer(apres: Dossier, ecrire: (s: Stockage) => Promise<void>): Promise<boolean> {
     this.dossier = apres;
+    const generation = this.#generation;
     const tour = this.#file.then(async () => {
+      if (generation !== this.#generation) return false;
       try { await ecrire(this.#stockage); return true; } catch (e) {
-        this.message = { texte: `Non enregistré. ${enErreur(e).message}` };
+        this.#generation++;
+        this.message = { texte: `Non enregistré. ${enErreur(e).message}`, genre: "erreur" };
         try { await this.#relire(); } catch (e2) { this.blocage = enErreur(e2); this.phase = "bloque"; }
         return false;
       }
