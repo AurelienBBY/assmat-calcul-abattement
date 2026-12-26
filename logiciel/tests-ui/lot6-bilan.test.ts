@@ -29,9 +29,12 @@ test("montants : formes acceptées, 0, vide, incompris, enregistrés en quittant
   await champ(p, NET).fill("1.850"); await bouton(p, /voir le bilan/).click();
   assert.equal(await essai(p, "o.etape"), "salaire"); assert.equal(await auFoyer(p), NET); assert.equal(await disque(p, "netImposable"), 1200);
   await p.getByText("Montant non compris").waitFor(); await p.keyboard.press("Escape");
-  // Plus que ce que le stockage accepte : dit ici, sans tentative.
+  // Plus que ce que le stockage accepte : retenu comme un texte incompris, sans tentative d'écriture.
   await champ(p, NET).fill("123456789"); await champ(p, NET).blur();
-  await p.getByText(/montant trop élevé, non enregistré/).waitFor(); assert.equal(await disque(p, "netImposable"), 1200); assert.equal(await champ(p, NET).inputValue(), "12,00");
+  await p.getByText(/Montant trop élevé, non enregistré/).waitFor(); assert.equal(await disque(p, "netImposable"), 1200); assert.equal(await champ(p, NET).inputValue(), "123456789");
+  await bouton(p, /voir le bilan/).click(); assert.equal(await essai(p, "o.etape"), "salaire"); assert.equal(await auFoyer(p), NET);
+  await p.getByRole("button", { name: "Mois précédent" }).click(); assert.equal(await essai(p, "o.cle"), "2026-12");
+  await bouton(p, `Annuler la frappe : ${NET}`).click(); assert.equal(await champ(p, NET).inputValue(), "12,00");
   assert.equal(await p.getByRole("alert").innerText(), "");
   await p.close();
 });
@@ -177,7 +180,7 @@ test("calcul : moins de 8 h, salaire majoré, règle du SMIC de janvier", async 
 test("SMIC manquant ou à vérifier : dit, aucun montant inventé", async () => {
   const p = await aller({ annee: 2027, mois: 1, etape: "bilan" });
   await p.getByText("SMIC 2027 à vérifier.").waitFor(); assert.ok(net(await p.locator(".avis").innerText()).includes("12,51 €")); assert.match(await p.locator(".abattement").innerText(), /Abattement provisoire/);
-  await bouton(p, "Ouvrir les Paramètres").click(); assert.equal(await essai(p, "etat.page"), "parametres");
+  await bouton(p, "Ouvrir les Paramètres").first().click(); assert.equal(await essai(p, "etat.page"), "parametres");
   // 2022 : avant le premier montant connu.
   await essai(p, "(etat.dossier = { ...etat.dossier, mois: [...etat.dossier.mois, { ...etat.dossier.mois.find((m) => m.annee === 2026 && m.mois === 3), annee: 2022, cloture: false, jours: [{ date: '2022-03-01', sansAccueil: null, confirme: false, reunions: [], presences: [{ qui: { type: 'enfant', enfant: 'exemple-2' }, absent: false, creneaux: [{ arrivee: 480, depart: 1000 }] }] }] }] }, o.ouvrir(2022, 3, 'bilan'), etat.page = 'saisie', null)");
   await p.getByText("SMIC non connu.").waitFor(); assert.equal(await part(p, 1), "non calculé"); assert.match(await part(p, 2), /pas encore connu/);
