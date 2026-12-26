@@ -4,6 +4,7 @@
  * sont recalculés avec l'ancienne règle pour prouver que la reprise est exacte.
  */
 import { abattementMois, totalAnnee, type TotalAnnee } from "../core/abattement.ts";
+import { bareme } from "../core/smic.ts";
 import { eurosEnCentimes, lireDate, lireHeure, type Centimes, type Id } from "../core/types.ts";
 import { REGLAGES_DEPART, VERSION_DONNEES, type Annee, type Creneau, type Dossier, type Enfant, type Jour, type Mois, type MotifEnfant, type Presence, type Semaine } from "../core/modele.ts";
 
@@ -128,11 +129,11 @@ export function reprendre(fichiers: readonly { readonly nom: string; readonly te
   const tous = [...enfants.values()];
   const dossier: Dossier = { version: VERSION_DONNEES, prenom: texte(profil?.["firstName"]).trim(), nom: texte(profil?.["lastName"]).trim(), employeur: texte(profil?.["employer"]).trim(), enfants: tous, absences: [], smicAjoutes: [], reglages: REGLAGES_DEPART, annees, mois };
   // L'ancien outil ne connaît ni le SMIC du jour ni le salaire majoré : le contrôle se fait avec ses propres règles.
-  const avant = (a: Annee): Annee => ({ ...a, regleSmic: "janvier" }), sansMajoration = tous.map((e) => ({ ...e, salaireMajore: [] }));
+  const avant = (a: Annee): Annee => ({ ...a, regleSmic: "janvier" }), sansMajoration = tous.map((e) => ({ ...e, salaireMajore: [] })), fourni = bareme(dossier.smicAjoutes);
   return { dossier, photos, compteRendu: {
     enfants: tous.length, photos: photos.length, avertissements,
-    mois: mois.map((m) => { const a = annees.find((x) => x.annee === m.annee)!; return { annee: m.annee, mois: m.mois, jours: m.jours.length, abattementAncien: abattementMois(m, avant(a), sansMajoration), abattementNouveau: abattementMois(m, a, tous) }; }),
-    annees: annees.map((a) => ({ annee: a.annee, ancien: totalAnnee(mois, avant(a), sansMajoration), nouveau: totalAnnee(mois, a, tous) }))
+    mois: mois.map((m) => { const a = annees.find((x) => x.annee === m.annee)!; return { annee: m.annee, mois: m.mois, jours: m.jours.length, abattementAncien: abattementMois(m, avant(a), sansMajoration, fourni), abattementNouveau: abattementMois(m, a, tous, fourni) }; }),
+    annees: annees.map((a) => ({ annee: a.annee, ancien: totalAnnee(mois, avant(a), sansMajoration, fourni), nouveau: totalAnnee(mois, a, tous, fourni) }))
   } };
 }
 

@@ -34,3 +34,8 @@ export function lireDate(texte: string): DateIso | null {
   const d = new Date(Date.UTC(Number(m[1]), Number(m[2]) - 1, Number(m[3])));
   return d.toISOString().slice(0, 10) === texte ? (texte as DateIso) : null; // refuse le 31 février
 }
+
+/** Montant en euros entiers, comme sur la déclaration d'impôts. */
+export type Euros = Marque<number, "Euros">;
+/** Arrondi à l'euro le plus proche, 50 centimes vers le haut. */
+export const arrondirEuro = (c: Centimes): Euros => Math.floor((c + 50) / 100) as Euros;

@@ -2,7 +2,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { abattementEnfant, duree } from "../src/core/abattement.ts";
 import { heuresSup } from "../src/core/heures-sup.ts";
-import { SMIC, smicLe } from "../src/core/smic.ts";
+import { bareme, SMIC, smicLe } from "../src/core/smic.ts";
 import { centimes, lireDate, lireHeure, type DateIso, type Minutes } from "../src/core/types.ts";
 import type { Creneau, Jour } from "../src/core/modele.ts";
 import { ancien, hasard } from "./ancien.ts";
@@ -42,7 +42,7 @@ test("un horaire incomplet n'est jamais calculé en silence", () => {
 });
 test("salaire majoré : 4 fois le SMIC", () => { assert.equal(abattementEnfant(480, centimes(1251), 4), 5004); assert.equal(abattementEnfant(420, centimes(1251), 4), 4379); });
 test("SMIC : la bonne valeur la veille et le jour du changement, rien avant 2023", () => {
-  assert.equal(smicLe("2026-05-31" as DateIso), 1202); assert.equal(smicLe("2026-06-01" as DateIso), 1231); assert.equal(smicLe("2026-12-01" as DateIso), 1251); assert.equal(smicLe("2022-12-31" as DateIso), null);
+  assert.equal(smicLe("2026-05-31" as DateIso, bareme([])), 1202); assert.equal(smicLe("2026-06-01" as DateIso, bareme([])), 1231); assert.equal(smicLe("2026-12-01" as DateIso, bareme([])), 1251); assert.equal(smicLe("2022-12-31" as DateIso, bareme([])), null);
 });
 test("dates et heures impossibles refusées", () => { assert.equal(lireDate("2026-02-30"), null); assert.equal(lireDate("2028-02-29"), "2028-02-29"); assert.equal(lireHeure("24:00"), null); assert.equal(lireHeure("8h30"), null); });
 test("un montant à virgule n'entre pas dans les calculs", () => { assert.throws(() => centimes(12.5)); });
