@@ -48,7 +48,12 @@ export function presencesHabituelles(date: DateIso, enfants: readonly Enfant[], 
 /** Absence prévue ce jour-là ; si deux se recouvrent, la dernière commencée. */
 export const absenceLe = (absences: readonly AbsencePrevue[], date: DateIso): AbsencePrevue | null =>
   vivants(absences).filter((a) => a.du <= date && date <= a.au).sort((a, b) => (a.du < b.du ? 1 : -1))[0] ?? null;
-export const jourSansAccueil = (date: DateIso, motif: NonNullable<Jour["sansAccueil"]>): Jour => ({ date, sansAccueil: motif, presences: [], reunions: [] });
+export const jourSansAccueil = (date: DateIso, motif: NonNullable<Jour["sansAccueil"]>): Jour => ({ date, sansAccueil: motif, confirme: false, presences: [], reunions: [] });
+/**
+ * Un jour sans personne n'est gardé que si un enfant était attendu : c'est alors un fait noté (« personne ce jour-là »),
+ * à ne pas confondre avec un oubli.
+ */
+export const jourOuRien = (j: Jour, enfants: readonly Enfant[]): Jour | null => (j.sansAccueil !== null || j.presences.length || j.reunions.length || presencesHabituelles(j.date, enfants).length ? j : null);
 
 // --- Changer les horaires ou les dates d'un enfant
 
@@ -77,25 +82,33 @@ export function changerDates(e: Enfant, premierJour: DateIso | null, dernierJour
 
 /**
  * Reporte un changement d'enfant sur les mois déjà remplis. `ctx.enfants` contient l'enfant APRÈS le changement.
- * Seuls bougent les jours encore habituels des mois ouverts. Rend uniquement les mois changés.
+ * Seuls bougent les jours encore habituels et pas confirmés des mois ouverts. Rend uniquement les mois changés.
+ * Nouvel enfant : `avant` = le même, sans horaires.
  */
 export function reporterEnfant(mois: readonly Mois[], ctx: Contexte, avant: Enfant): Mois[] {
   const apres = enfantParId(ctx.enfants, avant.id); if (!apres) throw new ModificationRefusee("introuvable");
+  if (apres.supprimeLe !== null) return []; // ses présences restent
   return vivants(mois).flatMap((m) => {
     if (verrou(m, ctx.annees) || !m.jours.length) return []; // un mois vide sera prérempli avec les nouveaux horaires
-    const b = bornesMois(m.annee, m.mois), jours = new Map(m.jours.map((j) => [j.date, j])), nouveaux = new Map<DateIso, Jour>();
+    const b = bornesMois(m.annee, m.mois), jours = new Map(m.jours.map((j) => [j.date, j])), nouveaux = new Map<DateIso, Jour | null>();
     for (const date of joursOuvres(b.premier, b.dernier)) {
-      const vieux = liste(horaireHabituel(avant, date)), neufs = apres.supprimeLe === null ? liste(horaireHabituel(apres, date)) : [], jour = jours.get(date);
-      if (jour?.sansAccueil || memesCreneaux(vieux, neufs)) continue;
+      const vieux = liste(horaireHabituel(avant, date)), neufs = liste(horaireHabituel(apres, date)), jour = jours.get(date);
+      if (jour?.sansAccueil || jour?.confirme || memesCreneaux(vieux, neufs)) continue;
       const notee = jour?.presences.find((p) => p.qui.type === "enfant" && p.qui.enfant === avant.id), autres = jour?.presences.filter((p) => p !== notee) ?? [];
       if (notee ? notee.absent || !memesCreneaux(notee.creneaux, vieux) : vieux.length > 0) continue; // noté à la main, ou retiré ce jour-là
       const absence = jour ? null : absenceLe(ctx.absences, date);
       nouveaux.set(date, absence ? jourSansAccueil(date, absence.motif)
-        : { date, sansAccueil: null, reunions: jour?.reunions ?? [], presences: neufs.length ? (notee ? (jour?.presences ?? []).map((p) => (p === notee ? presenceDe(avant.id, neufs) : p)) : ranger([...autres, presenceDe(avant.id, neufs)], ctx.enfants)) : autres });
+        : jourOuRien({ date, sansAccueil: null, confirme: false, reunions: jour?.reunions ?? [], presences: neufs.length ? (notee ? (jour?.presences ?? []).map((p) => (p === notee ? presenceDe(avant.id, neufs) : p)) : ranger([...autres, presenceDe(avant.id, neufs)], ctx.enfants)) : autres }, ctx.enfants));
     }
     const change = remplacerJours(m, ctx, nouveaux);
     return change === m ? [] : [change];
   });
+}
+
+/** Refusé si l'enfant a des présences, même passées : indiquer plutôt son dernier jour (`changerDates`). */
+export function supprimerEnfant(e: Enfant, mois: readonly Mois[], maintenant: string): Enfant {
+  if (vivants(mois).some((m) => m.jours.some((j) => j.presences.some((p) => p.qui.type === "enfant" && p.qui.enfant === e.id)))) throw new ModificationRefusee("enfant-avec-presences");
+  return { ...e, modifieLe: maintenant, supprimeLe: maintenant };
 }
 
 /** Mois verrouillés où l'enfant est noté présent après cette date : choisir un dernier jour plus tardif, ou rouvrir. */

@@ -11,7 +11,7 @@ const { ABMAT, CONFIG } = ancien();
 const hm = (m: number) => `${String(Math.floor(m / 60)).padStart(2, "0")}:${String(m % 60).padStart(2, "0")}`;
 const c = (a: number | null, b: number | null): Creneau => ({ arrivee: a as Minutes | null, depart: b as Minutes | null });
 
-test("abattement : 6 300 combinaisons comparées à l'ancien outil", () => {
+test("abattement : chaque durée et chaque SMIC comparés à l'ancien outil", () => {
   const ecarts: string[] = []; let n = 0;
   for (const s of SMIC) for (let min = 1; min <= 900; min++) {
     const forfait = CONFIG.computeForfaitJourFromSmic(s.montant / 100, 3), vieux = Math.round(ABMAT.calc.computeChildDay({ slots: [{ in: "06:00", out: hm(360 + min) }] }, forfait).abatt * 100), neuf = abattementEnfant(min, s.montant);
@@ -30,7 +30,7 @@ test("heures supplémentaires : identiques sur 20 000 journées tirées au hasar
     const kids = Array.from({ length: Math.floor(r() * 5) }, () => (r() < .1 ? null : Array.from({ length: r() < .15 ? 2 : 1 }, slot))), meets = Array.from({ length: r() < .25 ? 1 + Math.floor(r() * 2) : 0 }, slot);
     const t = (x: readonly [number, number | null]) => ({ in: hm(x[0]), out: x[1] === null ? "" : hm(x[1]) });
     const v = ABMAT.overtime.computeDay({ off: false, children: Object.fromEntries(kids.map((k, j) => [`c${j + 1}`, k ? { absent: false, slots: k.map(t) } : { absent: true, slots: [] }])), meetings: meets.map(t) });
-    const jour: Jour = { date: "2026-01-05" as DateIso, sansAccueil: null, reunions: meets.map((x) => c(x[0], x[1])), presences: kids.map((k, j) => { const qui = { type: "relais", prenom: String(j), ancienId: null } as const; return k ? { qui, absent: false, creneaux: k.map((x) => c(x[0], x[1])) } : { qui, absent: true, motif: "inconnu" }; }) };
+    const jour: Jour = { date: "2026-01-05" as DateIso, sansAccueil: null, confirme: false, reunions: meets.map((x) => c(x[0], x[1])), presences: kids.map((k, j) => { const qui = { type: "relais", prenom: String(j), ancienId: null } as const; return k ? { qui, absent: false, creneaux: k.map((x) => c(x[0], x[1])) } : { qui, absent: true, motif: "inconnu" }; }) };
     const n = heuresSup(jour);
     if (v.status === "ok") assert.deepEqual(n, { etat: "ok", totalMinutes: v.totalMin, duesMinutes: v.dueMin }, JSON.stringify(jour));
     else assert.equal(n.etat, v.status === "invalid" ? "incomplet" : "aucune");

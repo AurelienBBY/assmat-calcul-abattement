@@ -1,12 +1,13 @@
 /** Absences de l'assistante maternelle, et périodes d'absence d'un enfant ou d'accueil relais. */
 import { anneeDe, dateDe, joursOuvres, moisDe } from "./calendrier.ts";
-import { enfantParId, estDeclaree, jourDu, reglagesAnnee, remplacerJours, verrou, vivants, type Contexte } from "./contexte.ts";
-import { absenceLe, jourSansAccueil, presencesHabituelles } from "./horaires.ts";
+import { estDeclaree, identique, jourDu, moisVide, reglagesAnnee, remplacerJours, verrou, vivants, type Contexte } from "./contexte.ts";
+import { absenceLe, jourOuRien, jourSansAccueil, presencesHabituelles } from "./horaires.ts";
+import { preremplir } from "./mois.ts";
 import { rttUtilisable } from "./rtt.ts";
-import type { AbsencePrevue, Annee, Creneau, Jour, Mois, MotifEnfant, MotifSansAccueil } from "./modele.ts";
+import type { AbsencePrevue, Annee, Creneau, Jour, Mois, MotifEnfant, MotifSansAccueil, Presence } from "./modele.ts";
 import type { DateIso, Id } from "./types.ts";
 
-export type RefusPeriode = "dates-inversees" | "aucun-jour-ouvre" | "deja-absente" | "rtt-indisponible" | "horaire-invalide" | "prenom-manquant" | "periode-trop-longue" | "aucun-jour-concerne";
+export type RefusPeriode = "dates-inversees" | "aucun-jour-ouvre" | "deja-absente" | "rtt-indisponible" | "horaire-invalide" | "prenom-manquant" | "periode-trop-longue" | "aucun-jour-concerne" | "deja-note";
 export type Refus = { readonly etat: "refuse"; readonly raison: RefusPeriode } | { readonly etat: "refuse"; readonly raison: "verrouille"; readonly date: DateIso; readonly verrou: "annee-declaree" | "mois-cloture" };
 const refus = (raison: RefusPeriode): Refus => ({ etat: "refuse", raison });
 
@@ -20,16 +21,21 @@ function motifLe(mois: readonly Mois[], absences: readonly AbsencePrevue[], date
   const m = moisDeLaDate(mois, date);
   return m?.jours.length ? jourDu(m, date)?.sansAccueil ?? null : absenceLe(absences, date)?.motif ?? null;
 }
-/** Applique `f` à chaque date, mois rempli par mois rempli. Rend seulement les mois changés. */
+/** Applique `f` à chaque date ; undefined laisse le jour tel quel. Rend seulement les mois changés. */
 function changerMois(mois: readonly Mois[], ctx: Contexte, dates: readonly DateIso[], f: (m: Mois, date: DateIso) => Jour | null | undefined): Mois[] {
   return vivants(mois).flatMap((m) => {
-    if (!m.jours.length) return [];
     const nouveaux = new Map<DateIso, Jour | null>();
     for (const d of dates) if (anneeDe(d) === m.annee && moisDe(d) === m.mois) { const j = f(m, d); if (j !== undefined) nouveaux.set(d, j); }
     if (!nouveaux.size) return [];
     const change = remplacerJours(m, ctx, nouveaux);
     return change === m ? [] : [change];
   });
+}
+/** Les mois, avec ceux de la période encore vides préremplis : une période posée à l'avance n'est jamais oubliée. */
+function preparer(mois: readonly Mois[], ctx: Contexte, dates: readonly DateIso[]): Mois[] {
+  const l = vivants(mois);
+  for (const d of dates) if (!moisDeLaDate(l, d)) l.push(moisVide(anneeDe(d), moisDe(d), ctx.maintenant));
+  return l.map((m) => (dates.some((d) => anneeDe(d) === m.annee && moisDe(d) === m.mois) ? preremplir(m, ctx) : m));
 }
 function periode(mois: readonly Mois[], ctx: Contexte, du: DateIso, au: DateIso): { readonly etat: "ok"; readonly dates: DateIso[] } | Refus {
   if (au < du) return refus("dates-inversees");
@@ -41,14 +47,16 @@ function periode(mois: readonly Mois[], ctx: Contexte, du: DateIso, au: DateIso)
 /**
  * Enregistre une absence. Les mois déjà remplis changent tout de suite, les autres au moment du préremplissage.
  * À écrire ensemble : l'absence et les mois rendus. `dates` : jours ouvrés de la période.
+ * `saisiesEffacees` : jours modifiés à la main ou confirmés dont les présences seraient perdues. S'il y en a, demander avant d'écrire.
  */
-export function poserAbsence(mois: readonly Mois[], ctx: Contexte, a: AbsencePrevue): { readonly etat: "posee"; readonly absence: AbsencePrevue; readonly mois: readonly Mois[]; readonly dates: readonly DateIso[] } | Refus {
+export function poserAbsence(mois: readonly Mois[], ctx: Contexte, a: AbsencePrevue): { readonly etat: "posee"; readonly absence: AbsencePrevue; readonly mois: readonly Mois[]; readonly dates: readonly DateIso[]; readonly saisiesEffacees: readonly DateIso[] } | Refus {
   const p = periode(mois, ctx, a.du, a.au); if (p.etat === "refuse") return p;
   if (p.dates.some((d) => motifLe(mois, ctx.absences, d) !== null)) return refus("deja-absente");
   if (a.motif === "rtt" && !p.dates.every((d) => rttUtilisable(reglagesAnnee(ctx.annees, anneeDe(d), ctx.maintenant), d))) return refus("rtt-indisponible");
   // Un jour où personne n'était attendu reste vide.
-  const change = changerMois(mois, ctx, p.dates, (m, d) => (jourDu(m, d) || presencesHabituelles(d, ctx.enfants).length ? jourSansAccueil(d, a.motif) : undefined));
-  return { etat: "posee", absence: { ...a, modifieLe: ctx.maintenant }, mois: change, dates: p.dates };
+  const change = changerMois(mois, ctx, p.dates, (m, d) => (m.jours.length && (jourDu(m, d) || presencesHabituelles(d, ctx.enfants).length) ? jourSansAccueil(d, a.motif) : undefined));
+  const saisiesEffacees = p.dates.filter((d) => { const m = moisDeLaDate(mois, d), j = m && jourDu(m, d); return j && (j.confirme || j.reunions.length > 0 || !identique(j.presences, presencesHabituelles(d, ctx.enfants))); });
+  return { etat: "posee", absence: { ...a, modifieLe: ctx.maintenant }, mois: change, dates: p.dates, saisiesEffacees };
 }
 
 /**
@@ -69,7 +77,7 @@ export function retirerAbsences(mois: readonly Mois[], ctx: Contexte, dates: rea
     if (!morceaux.length) return [{ ...a, modifieLe: ctx.maintenant, supprimeLe: ctx.maintenant }];
     return morceaux.map((x, i) => ({ ...a, ...x, id: i ? nouvelId() : a.id, modifieLe: ctx.maintenant }));
   });
-  const change = changerMois(mois, ctx, libres, (m, d) => (jourDu(m, d)?.sansAccueil ? { date: d, sansAccueil: null, presences: presencesHabituelles(d, ctx.enfants), reunions: [] } : undefined));
+  const change = changerMois(mois, ctx, libres, (m, d) => (jourDu(m, d)?.sansAccueil ? jourOuRien({ date: d, sansAccueil: null, confirme: false, presences: presencesHabituelles(d, ctx.enfants), reunions: [] }, ctx.enfants) : undefined));
   return { absences, mois: change, gardees: dates.filter((d) => !ote.has(d)) };
 }
 
@@ -95,38 +103,38 @@ export function totauxAbsences(mois: readonly Mois[], ctx: Contexte, annee: numb
 }
 /** null : pas de RTT cette année. `restants` : null si le nombre de jours n'est pas réglé, négatif si trop ont été posés. */
 export function bilanRtt(mois: readonly Mois[], ctx: Contexte, annee: number): { readonly droit: NonNullable<Annee["rtt"]>; readonly poses: number; readonly restants: number | null } | null {
-  const droit = reglagesAnnee(ctx.annees, annee, ctx.maintenant).rtt; if (!droit) return null;
+  const droit = reglagesAnnee(ctx.annees, annee, ctx.maintenant).rtt; if (!droit?.actif) return null;
   const poses = totauxAbsences(mois, ctx, annee).rtt;
   return { droit, poses, restants: droit.jours === null ? null : droit.jours - poses };
 }
 
 // --- Périodes d'un enfant ou d'un relais
-/** Absence d'un enfant : seuls changent les jours où il est noté. Aucun effet sur un mois pas encore rempli. */
+/** Absence d'un enfant : seuls changent les jours où il est noté. */
 export function poserAbsenceEnfant(mois: readonly Mois[], ctx: Contexte, x: { readonly enfant: Id; readonly du: DateIso; readonly au: DateIso; readonly motif: MotifEnfant }): { readonly etat: "posee"; readonly mois: readonly Mois[]; readonly jours: number } | Refus {
   const p = periode(mois, ctx, x.du, x.au); if (p.etat === "refuse") return p;
-  if (!enfantParId(ctx.enfants, x.enfant)) return refus("aucun-jour-concerne");
-  let jours = 0;
-  const change = changerMois(mois, ctx, p.dates, (m, d) => {
-    const j = jourDu(m, d); if (!j?.presences.some((q) => q.qui.type === "enfant" && q.qui.enfant === x.enfant)) return undefined;
+  const lui = (q: Presence) => q.qui.type === "enfant" && q.qui.enfant === x.enfant; let jours = 0;
+  const change = changerMois(preparer(mois, ctx, p.dates), ctx, p.dates, (m, d) => {
+    const j = jourDu(m, d); if (!j?.presences.some(lui)) return undefined;
     jours++;
-    return { ...j, presences: j.presences.map((q) => (q.qui.type === "enfant" && q.qui.enfant === x.enfant ? { qui: q.qui, absent: true, motif: x.motif } : q)) };
+    return { ...j, presences: j.presences.map((q) => (lui(q) ? { qui: q.qui, absent: true, motif: x.motif } : q)) };
   });
   return jours ? { etat: "posee", mois: change, jours } : refus("aucun-jour-concerne");
 }
 
 /** Au-delà, il s'agit d'un enfant à ajouter à la liste. */
 export const RELAIS_JOURS_MAX = 130;
-/** Accueil relais sur une période. `exclus` : jours sans accueil, laissés tels quels. `aPreremplir` : jours d'un mois encore vide, à préremplir avant de recommencer. */
-export function poserRelais(mois: readonly Mois[], ctx: Contexte, x: { readonly prenom: string; readonly du: DateIso; readonly au: DateIso; readonly creneau: Creneau }): { readonly etat: "pose"; readonly mois: readonly Mois[]; readonly jours: number; readonly exclus: number; readonly aPreremplir: number } | Refus {
-  const p = periode(mois, ctx, x.du, x.au); if (p.etat === "refuse") return p;
+/** Accueil relais sur une période. `exclus` : jours sans accueil ; `dejaNotes` : jours où ce prénom est déjà noté en relais. Les deux restent tels quels. */
+export function poserRelais(mois: readonly Mois[], ctx: Contexte, x: { readonly prenom: string; readonly du: DateIso; readonly au: DateIso; readonly creneau: Creneau }): { readonly etat: "pose"; readonly mois: readonly Mois[]; readonly jours: number; readonly exclus: number; readonly dejaNotes: number } | Refus {
+  const p = periode(mois, ctx, x.du, x.au), prenom = x.prenom.trim(); if (p.etat === "refuse") return p;
+  if (!prenom) return refus("prenom-manquant");
   if (x.creneau.arrivee === null || x.creneau.depart === null || x.creneau.depart <= x.creneau.arrivee) return refus("horaire-invalide");
-  if (!x.prenom.trim()) return refus("prenom-manquant");
   if (p.dates.length > RELAIS_JOURS_MAX) return refus("periode-trop-longue");
-  let jours = 0; const aPreremplir = p.dates.filter((d) => !moisDeLaDate(mois, d)?.jours.length).length;
-  const change = changerMois(mois, ctx, p.dates, (m, d) => {
+  let jours = 0, dejaNotes = 0;
+  const change = changerMois(preparer(mois, ctx, p.dates), ctx, p.dates, (m, d) => {
     const j = jourDu(m, d); if (j?.sansAccueil) return undefined;
+    if (j?.presences.some((q) => q.qui.type === "relais" && q.qui.prenom.trim().toLowerCase() === prenom.toLowerCase())) { dejaNotes++; return undefined; }
     jours++;
-    return { date: d, sansAccueil: null, reunions: j?.reunions ?? [], presences: [...(j?.presences ?? presencesHabituelles(d, ctx.enfants)), { qui: { type: "relais", prenom: x.prenom.trim(), ancienId: null }, absent: false, creneaux: [x.creneau] }] };
+    return { date: d, sansAccueil: null, confirme: j?.confirme ?? false, reunions: j?.reunions ?? [], presences: [...(j?.presences ?? presencesHabituelles(d, ctx.enfants)), { qui: { type: "relais", prenom, ancienId: null }, absent: false, creneaux: [x.creneau] }] };
   });
-  return jours ? { etat: "pose", mois: change, jours, exclus: p.dates.length - jours - aPreremplir, aPreremplir } : refus("aucun-jour-concerne");
+  return jours ? { etat: "pose", mois: change, jours, exclus: p.dates.length - jours - dejaNotes, dejaNotes } : refus(dejaNotes ? "deja-note" : "aucun-jour-concerne");
 }

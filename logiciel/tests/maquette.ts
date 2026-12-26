@@ -33,7 +33,7 @@ const slot = (c: Creneau) => ({ in: hm(c.arrivee), out: hm(c.depart) });
 const MOTIFS: Record<string, string> = { arret: "maladie" };
 export const jourAncien = (j: Jour): any => {
   let r = 0;
-  return { off: j.sansAccueil !== null, meetings: j.reunions.map(slot), children: Object.fromEntries(j.presences.map((p) => { const id = p.qui.type === "enfant" ? p.qui.enfant : `r${++r}`; return [id, { absent: p.absent, motif: p.absent ? { inconnu: "", malade: "malade", conges: "conges", autre: "autre" }[p.motif] : "", slots: p.absent ? [] : p.creneaux.map(slot), punched: false, ...(p.qui.type === "relais" ? { relais: true, name: p.qui.prenom } : {}) }]; })) };
+  return { off: j.sansAccueil !== null, meetings: j.reunions.map(slot), children: Object.fromEntries(j.presences.map((p) => { const id = p.qui.type === "enfant" ? p.qui.enfant : `r${++r}`; return [id, { absent: p.absent, motif: p.absent ? { inconnu: "", malade: "malade", conges: "conges", autre: "autre" }[p.motif] : "", slots: p.absent ? [] : p.creneaux.map(slot), punched: j.confirme, ...(p.qui.type === "relais" ? { relais: true, name: p.qui.prenom } : {}) }]; })) };
 };
 /** Profil au format commun à la maquette et à l'ancien outil. */
 export const profilAncien = (enfants: readonly Enfant[]): any => ({ version: 2, firstName: "", lastName: "", employer: "", children: enfants.map((e) => ({ id: e.id, name: e.prenom, from: e.premierJour, to: e.dernierJour, majoFrom: e.salaireMajore[0]?.du ?? null, majoTo: e.salaireMajore[0]?.au ?? null, mealsFrom: e.repasFournis[0]?.du ?? null, mealsTo: e.repasFournis[0]?.au ?? null,
@@ -44,7 +44,7 @@ export function verser(q: ReturnType<typeof maquette>, d: Dossier, aujourdhui: D
   const { A, ABMAT: { storage: S } } = q; q.vider(); A.todayIso = () => aujourdhui;
   S.saveProfile(profilAncien(d.enfants));
   for (const m of d.mois) S.saveMonth(S.monthKey(m.annee, m.mois - 1), moisAncien(m));
-  for (const a of d.annees) { if (a.declaree) S.setYearDeclared(a.annee, true); if (a.rtt) A.absences.setRtt(String(a.annee), { on: true, days: a.rtt.jours, from: a.rtt.du, to: a.rtt.au }); }
+  for (const a of d.annees) { if (a.declaree) S.setYearDeclared(a.annee, true); if (a.rtt) A.absences.setRtt(String(a.annee), { on: a.rtt.actif, days: a.rtt.jours, from: a.rtt.du, to: a.rtt.au }); }
   A.absences.load({ list: d.absences.map((a) => ({ type: MOTIFS[a.motif] ?? a.motif, from: a.du, to: a.au })), days: Object.fromEntries(d.mois.flatMap((m) => m.jours.flatMap((j) => (j.sansAccueil ? [[j.date, MOTIFS[j.sansAccueil] ?? j.sansAccueil]] : [])))) });
 }
 export const motifNouveau = (t: string): MotifSansAccueil => (t === "maladie" ? "arret" : (t as MotifSansAccueil));
@@ -58,12 +58,12 @@ const QUAND = "2026-01-01T00:00:00.000Z";
 const suivi = { modifieLe: QUAND, supprimeLe: null };
 export const semaine = (a: string, b: string): Enfant["horaires"][number]["semaine"] => [c(a, b), c(a, b), c(a, b), c(a, b), c(a, b)];
 export const enfant = (id: string, x: Partial<Enfant> = {}): Enfant => ({ id: ID(id), prenom: id, premierJour: null, dernierJour: null, horaires: [{ du: null, semaine: semaine("08:00", "17:00") }], salaireMajore: [], repasFournis: [], ancienId: null, ...suivi, ...x });
-export const annee = (n: number, x: Partial<Annee> = {}): Annee => ({ annee: n, declaree: false, regleSmic: "jour", smicImpose: null, rtt: null, ...suivi, ...x });
+export const annee = (n: number, x: Partial<Annee> = {}): Annee => ({ annee: n, declaree: false, regleSmic: "jour", smicImpose: null, rtt: null, montantsDeclares: null, ...suivi, ...x });
 export const absence = (id: string, du: string, au: string, motif: AbsencePrevue["motif"] = "conges"): AbsencePrevue => ({ id: ID(id), du: D(du), au: D(au), motif, ...suivi });
 export const mois = (a: number, m: number, x: Partial<Mois> = {}): Mois => ({ annee: a, mois: m, netImposable: null, indemnites: null, presencesValidees: false, semainesRelues: [], cloture: false, jours: [], ...suivi, ...x });
 export const present = (id: string, ...creneaux: Creneau[]): Presence => ({ qui: { type: "enfant", enfant: ID(id) }, absent: false, creneaux });
 export const relais = (prenom: string, ...creneaux: Creneau[]): Presence => ({ qui: { type: "relais", prenom, ancienId: null }, absent: false, creneaux });
-export const jour = (date: string, presences: Presence[] = [], x: Partial<Jour> = {}): Jour => ({ date: D(date), sansAccueil: null, presences, reunions: [], ...x });
+export const jour = (date: string, presences: Presence[] = [], x: Partial<Jour> = {}): Jour => ({ date: D(date), sansAccueil: null, confirme: false, presences, reunions: [], ...x });
 export const contexte = (x: Partial<Dossier> = {}, aujourdhui = "2027-03-01") => ({ ...dossierVide(), ...x, aujourdhui: D(aujourdhui), maintenant: "2027-03-01T10:00:00.000Z" });
 
 /** Gèle tout le contenu : une modification sur place lève alors une erreur. */
