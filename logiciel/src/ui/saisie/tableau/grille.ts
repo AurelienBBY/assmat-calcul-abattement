@@ -6,11 +6,12 @@ import { ferieLe, jourSemaine } from "../../../core/calendrier.ts";
 import { enfantParId, jourDu, type Contexte } from "../../../core/contexte.ts";
 import { horairesARevoir, type PointHoraire } from "../../../core/controles.ts";
 import { heuresSup } from "../../../core/heures-sup.ts";
-import { estAccueilli, horaireHabituel, presencesHabituelles } from "../../../core/horaires.ts";
+import { creneauVide, estAccueilli, horaireHabituel, presencesHabituelles } from "../../../core/horaires.ts";
 import { ajouterEnfant, ajouterRelais, changerHeure, noterAbsent, noterPresent, retirerPresence, type Cible } from "../../../core/jour.ts";
 import type { Creneau, Enfant, Jour, Mois, MotifEnfant, MotifSansAccueil, Presence } from "../../../core/modele.ts";
 import type { DateIso, Id, Minutes } from "../../../core/types.ts";
 import { dateLongue, heure, lireHeureSaisie, majuscule, type Lecture } from "../../formats.ts";
+import { couleurEnfant } from "../jour/outils.ts";
 import type { Modification } from "../ouvert.svelte.ts";
 
 // ---------------------------------------------------------------- Codes de la fiche papier
@@ -44,7 +45,7 @@ export function raison(texte: string, maternelle: boolean): string {
 }
 
 // ---------------------------------------------------------------- Lignes et colonnes
-export interface Ligne { readonly cle: string; readonly nom: string; readonly enfant: Id | null; /** Couleur `--enfant-N`. */ readonly teinte: number }
+export interface Ligne { readonly cle: string; readonly nom: string; readonly enfant: Id | null; readonly couleur: string }
 export type Cellule =
   | { readonly genre: "simple"; readonly arrivee: Minutes | null; readonly depart: Minutes | null; readonly motif: MotifEnfant | null; readonly modifie: Champs; readonly manque: Champs }
   /** Plusieurs horaires : la case n'en montrerait qu'un, elle ouvre donc la fiche du jour. */
@@ -71,6 +72,8 @@ const COURTS = ["lun", "mar", "mer", "jeu", "ven", "sam", "dim"] as const;
 export const jourCourt = (d: DateIso): string => COURTS[jourSemaine(d)] ?? "";
 export const texteCreneau = (c: Creneau): string => `${c.arrivee === null ? "?" : heure(c.arrivee)}–${c.depart === null ? "?" : heure(c.depart)}`;
 
+/** Un horaire ajouté puis laissé vide ne compte pas, sauf s'il est seul. */
+const remplis = (l: readonly Creneau[]): readonly Creneau[] => { const r = l.filter((c) => !creneauVide(c)); return r.length ? r : l.slice(0, 1); };
 const cleDe = (p: Presence): string => (p.qui.type === "enfant" ? p.qui.enfant : `relais:${p.qui.prenom.trim().toLowerCase()}`);
 
 /** Lignes de tout le mois, pour qu'elles ne changent pas d'une moitié à l'autre. `gardes` : relais vidés de leur dernier jour pendant la saisie. */
@@ -79,8 +82,8 @@ export function lignes(mois: Mois, dates: readonly DateIso[], enfants: readonly 
   for (const j of mois.jours) for (const p of j.presences) { notes.add(cleDe(p)); if (p.qui.type === "relais" && !relais.has(cleDe(p))) relais.set(cleDe(p), p.qui.prenom.trim() || "Sans prénom"); }
   const semaine = dates.filter((d) => jourSemaine(d) < 5);
   return [
-    ...enfants.flatMap((e, i) => (notes.has(e.id) || (e.supprimeLe === null && semaine.some((d) => estAccueilli(e, d))) ? [{ cle: e.id, nom: e.prenom, enfant: e.id, teinte: i % 4 }] : [])),
-    ...[...relais].sort(([, a], [, b]) => a.localeCompare(b, "fr")).map(([cle, nom]) => ({ cle, nom, enfant: null, teinte: 4 }))
+    ...enfants.flatMap((e) => (notes.has(e.id) || (e.supprimeLe === null && semaine.some((d) => estAccueilli(e, d))) ? [{ cle: e.id, nom: e.prenom, enfant: e.id, couleur: couleurEnfant(enfants, e.id) }] : [])),
+    ...[...relais].sort(([, a], [, b]) => a.localeCompare(b, "fr")).map(([cle, nom]) => ({ cle, nom, enfant: null, couleur: "var(--enfant-4)" }))
   ];
 }
 
@@ -95,13 +98,13 @@ export function colonne(date: DateIso, j: Jour | null, ctx: Pick<Contexte, "enfa
   const points = passe ? horairesARevoir(j) : [], cellules = base.cellules;
   for (const [rang, p] of j.presences.entries()) {
     const cle = cleDe(p), point = points.find((x) => x.ou === "presence" && x.rang === rang), deja = cellules.get(cle);
-    const horaires = p.absent ? [MOTIFS_ENFANT[p.motif].nom] : p.creneaux.map(texteCreneau);
+    const horaires = p.absent ? [MOTIFS_ENFANT[p.motif].nom] : remplis(p.creneaux).map(texteCreneau);
     // Deux relais du même prénom le même jour partagent une ligne : la fiche les montre tous.
     if (deja) cellules.set(cle, { genre: "fiche", horaires: [...(deja.genre === "fiche" ? deja.horaires : [deja.motif ? MOTIFS_ENFANT[deja.motif].nom : texteCreneau(deja)]), ...horaires], manque: Boolean(point) || (deja.genre === "fiche" ? deja.manque : deja.manque.arrivee || deja.manque.depart) });
     else if (p.absent) cellules.set(cle, { ...VIDE, motif: p.motif });
-    else if (p.creneaux.length > 1) cellules.set(cle, { genre: "fiche", horaires, manque: Boolean(point) });
+    else if (remplis(p.creneaux).length > 1) cellules.set(cle, { genre: "fiche", horaires, manque: Boolean(point) });
     else {
-      const c = p.creneaux[0] ?? { arrivee: null, depart: null }, e = p.qui.type === "enfant" ? enfantParId(ctx.enfants, p.qui.enfant) : null, h = e && horaireHabituel(e, date);
+      const c = remplis(p.creneaux)[0] ?? { arrivee: null, depart: null }, e = p.qui.type === "enfant" ? enfantParId(ctx.enfants, p.qui.enfant) : null, h = e && horaireHabituel(e, date);
       cellules.set(cle, { genre: "simple", arrivee: c.arrivee, depart: c.depart, motif: null,
         modifie: e ? { arrivee: c.arrivee !== (h?.arrivee ?? null), depart: c.depart !== (h?.depart ?? null) } : NON,
         manque: { arrivee: point?.defaut === "arrivee-manquante" || point?.defaut === "horaire-vide", depart: point !== undefined && point.defaut !== "arrivee-manquante" } });
@@ -143,9 +146,10 @@ export const ecrireCase = (l: Ligne, date: DateIso, champ: keyof Creneau, v: Val
   if (!cible) return mois;
   if (typeof v === "string") return noterAbsent(m, ctx, date, cible, v);
   const p = jourDu(m, date)?.presences.find((x) => cleDe(x) === l.cle), autre = champ === "arrivee" ? "depart" : "arrivee";
+  const c = p && !p.absent ? remplis(p.creneaux)[0] : undefined, rang = c && p && !p.absent ? p.creneaux.indexOf(c) : 0;
   if (v === null && p?.absent) return noterPresent(m, ctx, date, cible);
-  if (v === null && p && !p.absent && (p.creneaux[0]?.[autre] ?? null) === null) return retirerPresence(m, ctx, date, cible);
-  return changerHeure(m, ctx, date, cible, 0, champ, v);
+  if (v === null && p && !p.absent && (c?.[autre] ?? null) === null) return retirerPresence(m, ctx, date, cible);
+  return changerHeure(m, ctx, date, cible, rang, champ, v);
 };
 
 // ---------------------------------------------------------------- Mots

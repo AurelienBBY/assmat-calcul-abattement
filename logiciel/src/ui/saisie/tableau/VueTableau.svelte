@@ -6,18 +6,20 @@
   import { identique } from "../../../core/contexte.ts";
   import { journeeHabituelle, noterSansAccueil } from "../../../core/jour.ts";
   import type { Creneau, MotifSansAccueil } from "../../../core/modele.ts";
-  import { moisEnCours, pointsACompleter, type Point } from "../../../core/mois.ts";
+  import { pointsACompleter, type Point } from "../../../core/mois.ts";
   import { rttUtilisable } from "../../../core/rtt.ts";
   import type { DateIso, Id, Minutes } from "../../../core/types.ts";
   import { Fenetre, Icone, Segment, peutQuitter } from "../../composants/index.ts";
-  import { dateLongue, heure, moisAnnee, type Lecture } from "../../formats.ts";
+  import { dateLongue, de, heure, moisAnnee, type Lecture } from "../../formats.ts";
   import FicheJour from "../jour/FicheJour.svelte";
   import type { MoisOuvert } from "../ouvert.svelte.ts";
+  import { secondClic } from "./clic.ts";
   import CaseSaisie from "./CaseSaisie.svelte";
   import { figer } from "./figer.svelte.ts";
   import FinPresences from "./FinPresences.svelte";
   import { celluleDe, creerColonnes, ecrireCase, etatEnMots, jourCourt, lignes as lignesDe, lireCase, lireCode, MOTIFS, MOTIFS_ENFANT, raison, textePoint, titreJour, type Cellule, type Colonne, type Ligne, type Valeur } from "./grille.ts";
   import MoisVide from "./MoisVide.svelte";
+  import ViderMois from "./ViderMois.svelte";
 
   const { ouvert }: { ouvert: MoisOuvert } = $props();
   type Plage = "debut" | "fin" | "mois";
@@ -27,7 +29,8 @@
 
   const mois = $derived(ouvert.mois), enfants = $derived(ouvert.etat.dossier.enfants), aujourdhui = $derived(ouvert.ctx.aujourdhui), verrou = $derived(ouvert.verrou);
   const dates = $derived(datesDuMois(ouvert.annee, ouvert.numero));
-  const limite = $derived(moisEnCours({ annee: ouvert.annee, mois: ouvert.numero }, aujourdhui) ? aujourdhui : null);
+  /** Même borne que l'en-tête : la journée en cours et les suivantes ne sont pas des oublis. */
+  const limite = $derived(aujourdhui);
   const points = $derived(verrou ? [] : pointsACompleter(mois, enfants, limite));
   const liste = figer(() => points);
   const moitie = (d: DateIso): Plage => (Number(d.slice(8)) <= 15 ? "debut" : "fin");
@@ -155,7 +158,7 @@
   <!-- svelte-ignore a11y_no_noninteractive_element_interactions (déplacements entre les cases, qui sont de vrais champs) -->
   <div class="defile">
     <table class={["nombre", { entier }]} bind:this={table} onkeydown={clavier} onfocusin={entrer} aria-describedby={verrou ? undefined : `${id}-aide`}>
-      <caption class="lecteur">Présences de {moisAnnee(ouvert.annee, ouvert.numero)}, {entier ? "mois entier" : plage === "debut" ? "du 1er au 15" : `du 16 au ${dates.length}`}</caption>
+      <caption class="lecteur">Présences {de(moisAnnee(ouvert.annee, ouvert.numero))}, {entier ? "mois entier" : plage === "debut" ? "du 1er au 15" : `du 16 au ${dates.length}`}</caption>
       <colgroup><col class="l-nom" /><col class="l-champ" />{#each colonnes as c (c.date)}<col class={{ etroite: c.etat === "repos" }} />{/each}</colgroup>
       <thead>
         <tr>
@@ -195,7 +198,7 @@
         </tr>
       </tbody>
       {#each lignes as l, i (l.cle)}
-        <tbody class="enfant" style:--k={`var(--enfant-${l.teinte})`}>
+        <tbody class="enfant" style:--k={l.couleur}>
           {#each CHAMPS as champ, j (champ)}
             <tr class={{ fin: j === 1 }}>
               {#if j === 0}<th scope="rowgroup" rowspan="2" class="nom fin"><span>{l.nom}</span>{#if !l.enfant}<small>relais</small>{/if}</th>{/if}
@@ -269,11 +272,12 @@
   {#if liste.valeur.length}
     <ul class="points" aria-label="À compléter">
       {#each toutVoir ? liste.valeur : liste.valeur.slice(0, POINTS_MONTRES) as p, n (`${p.date}-${n}`)}
-        <li><button type="button" onclick={() => traiter(p)}><span><b>{titreJour(p.date)}</b> : {p.type === "jour-vide" ? "journée non saisie" : textePoint(p, enfants)}</span><span class="action">{actionPoint(p)}</span></button></li>
+        <li><button type="button" onclick={(e) => { if (!secondClic(e)) traiter(p); }}><span><b>{titreJour(p.date)}</b> : {p.type === "jour-vide" ? "journée non saisie" : textePoint(p, enfants)}</span><span class="action">{actionPoint(p)}</span></button></li>
       {/each}
       {#if !toutVoir && liste.valeur.length > POINTS_MONTRES}<li><button type="button" onclick={() => { toutVoir = true; }}><span></span><span class="action">Voir les {liste.valeur.length - POINTS_MONTRES} autres</span></button></li>{/if}
     </ul>
   {:else}<FinPresences {ouvert} />{/if}
+  <ViderMois {ouvert} />
 </div>
 {/if}
 
