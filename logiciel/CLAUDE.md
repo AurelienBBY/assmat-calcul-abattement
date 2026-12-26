@@ -4,6 +4,6 @@ Consigne du propriétaire (2026-12-26), valable jusqu'à nouvel ordre : **ne jam
 
 - Travailler uniquement sur la branche `logiciel`, dans le dossier `logiciel/`. Aucun fichier modifié à la racine.
 - Pas de fusion ni de demande de fusion vers `main`, pas de workflow GitHub, pas de changement des réglages Pages.
-- Ne pas déplacer ni supprimer l'étiquette `en-ligne-stable`.
+- Version en ligne de référence : `e71aaa3`. Si l'étiquette `en-ligne-stable` existe, ne pas la déplacer ni la supprimer.
 - Dépôt public : aucune donnée réelle, seulement des données inventées.
 - Les règles du CLAUDE.md racine (aucune dépendance, SMIC unique par année) décrivent l'ancien outil, pas ce dossier. Voir `README.md`.

@@ -10,7 +10,7 @@ Cœur du futur logiciel (Tauri + TypeScript). Aucun écran pour l'instant.
 ## Ne pas casser l'outil en ligne
 1. `main` alimente la page en ligne : ce travail reste sur la branche `logiciel` et n'est jamais fusionné dans `main`.
 2. Jusqu'à nouvel ordre, rien n'est envoyé sur `main` et rien ne change dans les réglages GitHub Pages. À faire dans GitHub : protéger `main`.
-3. L'état actuel de `main` porte une étiquette (`en-ligne-stable`) pour pouvoir y revenir. Elle ne se déplace pas.
+3. Version en ligne au 26 décembre 2026 : `e71aaa3648ed3fa8f7d2d335734c874ff9df59f4`. C'est elle qu'il faut remettre en cas de problème. Étiquette `en-ligne-stable` à poser dessus depuis GitHub.
 4. Le dépôt est public : aucune donnée réelle, aucune copie, aucune photo.
 
 ## Bascule des données
