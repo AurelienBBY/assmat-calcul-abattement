@@ -2,7 +2,7 @@ import { invoke, type InvokeArgs, type InvokeOptions } from "@tauri-apps/api/cor
 import type { Dossier } from "../core/modele.ts";
 import { ErreurStockage, type CodeErreur, type InfoPhoto, type Stockage } from "./contrat.ts";
 
-const CODES: Readonly<Record<CodeErreur, true>> = { "fichier-abime": true, "version-recente": true, "deja-ouvert": true, "disque-plein": true, "photo-refusee": true, introuvable: true, autre: true };
+const CODES: Readonly<Record<CodeErreur, true>> = { "fichier-abime": true, "version-recente": true, "deja-ouvert": true, "donnees-disparues": true, "lecture-seule": true, "disque-plein": true, "photo-refusee": true, introuvable: true, autre: true };
 const estCode = (c: unknown): c is CodeErreur => typeof c === "string" && Object.hasOwn(CODES, c);
 
 function traduire(brut: unknown): ErreurStockage {
@@ -22,10 +22,19 @@ function verifier(x: unknown): void {
   if (typeof x === "object" && x !== null) for (const v of Object.values(x)) verifier(v);
 }
 
-async function demander<T>(commande: string, donnees: InvokeArgs = {}, options?: InvokeOptions): Promise<T> {
+/** Copie prise au moment de la demande : l'écran peut continuer à modifier l'original pendant l'attente. */
+function figer(donnees: Record<string, unknown> | Uint8Array): InvokeArgs {
+  if (donnees instanceof Uint8Array) return donnees.slice();
+  verifier(donnees); return JSON.parse(JSON.stringify(donnees)) as Record<string, unknown>;
+}
+
+/** Tauri traite les demandes en parallèle, sans garantir l'ordre : chacune attend donc la fin de la précédente, même en échec. */
+let file: Promise<unknown> = Promise.resolve();
+async function demander<T>(commande: string, donnees: Record<string, unknown> | Uint8Array = {}, options?: InvokeOptions): Promise<T> {
   try {
-    if (!(donnees instanceof Uint8Array)) verifier(donnees);
-    return await invoke<T>(commande, donnees, options);
+    const figees = figer(donnees), tour = file.then(() => invoke<T>(commande, figees, options));
+    file = tour.catch(() => undefined);
+    return await tour;
   } catch (e) { throw traduire(e); }
 }
 
@@ -34,6 +43,7 @@ export function stockageTauri(): Stockage {
   const ensemble: Stockage["ecrireEnsemble"] = (ensemble) => demander("ecrire_ensemble", { ensemble });
   return {
     lireDossier: () => demander<Dossier>("lire_dossier"),
+    repartirDeZero: () => demander("repartir_de_zero"),
     ecrireIdentite: ({ prenom, nom, employeur }) => demander("ecrire_identite", { identite: { prenom, nom, employeur } }),
     ecrireReglages: (reglages) => demander("ecrire_reglages", { reglages }),
     ecrireSmicAjoutes: (liste) => demander("ecrire_smic_ajoutes", { liste }),
