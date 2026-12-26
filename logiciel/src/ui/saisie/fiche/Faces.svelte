@@ -29,6 +29,14 @@
   const entrees: Partial<Record<Face, HTMLInputElement>> = $state({});
   const viser = async (quoi: string): Promise<void> => { await tick(); zone?.querySelector<HTMLElement>(quoi)?.focus(); };
 
+  // Retour de la vue agrandie, par n'importe quel chemin : le clavier retrouve la vignette quittée.
+  let quittee: Face | null = null;
+  $effect(() => {
+    const f = agrandie;
+    if (!f && quittee) void viser(`[data-face=${quittee}] .vignette`);
+    quittee = f;
+  });
+
   /** Un geste à la fois. Une photo refusée s'explique à sa place ; un échec d'enregistrement est affiché par `etat`. */
   async function faire(face: Face, geste: () => Promise<void>): Promise<void> {
     if (occupe) return;
@@ -54,6 +62,7 @@
     const [e, a, n] = [etat, annee, numero], contenu = await preparer(f), avant = await garder(face);
     if (avant === "impossible" || !await e.ecrirePhoto(a, n, face, contenu)) return;
     e.message = avant ? { texte: `${majuscule(face)} remplacé.`, action: { texte: "Annuler", faire: annulation(face, avant) } } : { texte: `${majuscule(face)} ajouté.` };
+    if (!avant && !agrandie) void viser(`[data-face=${face}] .rangee button`); // « Ajouter » a disparu
   });
   const tourner = (face: Face): Promise<void> => faire(face, async () => {
     const i = infos[face], [e, a, n] = [etat, annee, numero], o = i && await e.lirePhoto(a, n, face);
@@ -77,7 +86,7 @@
 
 {#if agrandie && adresses[agrandie].url}
   {const face = $derived(agrandie)}
-  <Visionneuse url={adresses[face].url ?? ""} nom={`${majuscule(face)} de la fiche`} onpivoter={fige ? undefined : () => { void tourner(face); }} onretour={() => { agrandie = null; void viser(`[data-face=${face}] .vignette`); }} />
+  <Visionneuse url={adresses[face].url ?? ""} nom={`${majuscule(face)} de la fiche`} onpivoter={fige ? undefined : () => { void tourner(face); }} onretour={() => { agrandie = null; }} />
 {:else}
   <p class="doux" role="status">{resume}</p>
   <div class="faces" bind:this={zone}>

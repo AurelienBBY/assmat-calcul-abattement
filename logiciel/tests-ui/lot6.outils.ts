@@ -1,12 +1,18 @@
 /** Communs aux essais du lot 6. */
+import { after } from "node:test";
 import type { Page } from "playwright";
 import type { Atelier, Options } from "./atelier.ts";
 
 type Etape = "presences" | "salaire" | "bilan";
 export interface Ici extends Options { date?: string; annee?: number; mois?: number; etape?: Etape }
 export const essai = <T = unknown>(p: Page, code: string): Promise<T> => p.evaluate(`(() => { const essai = window.essai, etat = essai.etat, o = etat.saisie; return ${code}; })()`);
+const externes: string[] = [];
+after(() => { if (externes.length) throw new Error(`Ressources externes : ${externes.join(", ")}`); });
 export async function ouvrir(a: Atelier, { date = "2027-01-05", annee = 2026, mois = 12, etape = "salaire", ...o }: Ici = {}): Promise<Page> {
   const p = await a.ouvrir({ ...o, chemin: `/tests-ui/lot6.html?date=${date}` });
+  // atelier.ts prend les photos affichées (« blob: ») pour des ressources externes : même contrôle, en les acceptant.
+  const origine = new URL(p.url()).origin; p.removeAllListeners("request");
+  p.on("request", (r) => { if (![`${origine}/`, `blob:${origine}/`, "data:"].some((d) => r.url().startsWith(d))) externes.push(r.url()); });
   await p.getByRole("navigation", { name: "Menu principal" }).waitFor();
   await essai(p, `(o.ouvrir(${annee}, ${mois}, "${etape}"), etat.page = "saisie", null)`);
   await p.locator("main h2").first().waitFor();

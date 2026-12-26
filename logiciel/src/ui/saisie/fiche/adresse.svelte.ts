@@ -9,8 +9,11 @@ export function suivrePhoto(etat: Etat, info: () => InfoPhoto | null): Adresse {
   let url = $state<string | null>(null), illisible = $state(false);
   // L'ancienne image reste affichée jusqu'à l'arrivée de la nouvelle : pas de vide pendant une rotation.
   const poser = (neuve: string | null): void => { if (url) URL.revokeObjectURL(url); url = neuve; };
+  // Le contenu, pas l'objet : après un échec de lecture la liste est relue, et la même photo serait redemandée sans fin.
+  const version = $derived.by(() => { const i = info(); return i && `${i.annee}-${i.mois}-${i.face} ${i.modifieLe} ${i.octets}`; });
   $effect(() => {
-    const i = info();
+    void version;
+    const i = untrack(info);
     let utile = true;
     untrack(() => {
       illisible = false;
