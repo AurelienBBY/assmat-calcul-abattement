@@ -66,3 +66,29 @@ test("ce qui est saisi est retrouvé après fermeture", async () => {
     });
   } finally { rmSync(donnees, { recursive: true, force: true }); }
 });
+
+const TEXTE = "document.body.innerText.replace(/\\s+/g,' ')";
+const bouton = (nom: string) => `[...document.querySelectorAll('button,label')].find(b=>!b.disabled&&(b.getAttribute('aria-label')||b.textContent).replace(/\\s+/g,' ').includes(${JSON.stringify(nom)}))`;
+type Js = (code: string) => Promise<unknown>;
+const cliquer = async (js: Js, nom: string): Promise<void> => { await jusqua(js, bouton(nom)); await js(`${bouton(nom)}.click()`); };
+const remplir = (js: Js, champ: string, valeur: string) => js(`const c=${champ}; c.focus(); c.value=${JSON.stringify(valeur)}; c.dispatchEvent(new Event('input',{bubbles:true})); c.dispatchEvent(new Event('change',{bubbles:true})); c.blur();`);
+
+test("un mois entier : compléter, valider, salaire, clôture ; tout est là après réouverture", async () => {
+  const donnees = mkdtempSync(join(tmpdir(), "abassmat-mois ")); let bilan = "";
+  const equation = "document.querySelector('main').innerText.replace(/\\s+/g,' ').match(/Reçu.*?Reste imposable [^€]*€/)?.[0] ?? ''";
+  try {
+    await avecFenetre(donnees, async (js) => {
+      await cliquer(js, "Charger l'exemple"); await cliquer(js, "Ouvrir la saisie"); await jusqua(js, `${TEXTE}.includes('2 jours à compléter')`);
+      await cliquer(js, "Tableau"); await cliquer(js, "Saisir l'heure"); await jusqua(js, "document.activeElement.matches('main input')");
+      await remplir(js, "document.activeElement", "16h30"); await jusqua(js, `${TEXTE}.includes('1 jour à compléter')`);
+      await cliquer(js, "Appliquer l'horaire habituel"); await cliquer(js, "Valider les présences"); await jusqua(js, `${TEXTE}.includes('validées')`);
+      await cliquer(js, "Salaire"); await jusqua(js, `${CHAMP}.length===2`); await remplir(js, `${CHAMP}[0]`, "1 850,40"); await remplir(js, `${CHAMP}[1]`, "199,50"); await jusqua(js, `${TEXTE}.includes('Salaire saisi')`);
+      await cliquer(js, "Bilan"); await cliquer(js, "Clôturer"); await jusqua(js, `${TEXTE}.includes('est clôturé')`); bilan = String(await js(`return ${equation}`));
+    });
+    assert.match(bilan, /2 049,90 €/);
+    await avecFenetre(donnees, async (js) => {
+      await cliquer(js, "Ouvrir la saisie"); await cliquer(js, "Mois précédent"); await jusqua(js, `${TEXTE}.includes('clôturé')`); await cliquer(js, "Bilan"); await jusqua(js, `${TEXTE}.includes('est clôturé')`);
+      assert.equal(String(await js(`return ${equation}`)), bilan);
+    });
+  } finally { rmSync(donnees, { recursive: true, force: true }); }
+});
