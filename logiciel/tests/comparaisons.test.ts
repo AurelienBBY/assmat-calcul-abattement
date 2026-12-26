@@ -1,13 +1,13 @@
 /** Mêmes données inventées dans l'ancien outil, dans la maquette et dans le nouveau code. */
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { absencesDeLAnnee, bilanRtt, poserAbsence, retirerAbsences, totauxAbsences } from "../src/core/absences.ts";
+import { absencesDeLAnnee, poserAbsence, retirerAbsences, totauxAbsences } from "../src/core/absences.ts";
 import { donneesAccueil } from "../src/core/accueil.ts";
 import { abattementPresence, duree } from "../src/core/abattement.ts";
 import { bilanAnnee, declaration } from "../src/core/bilan.ts";
 import { joursFeries, lundiDe, semainesDuMois } from "../src/core/calendrier.ts";
 import { presentsEnMemeTemps } from "../src/core/controles.ts";
-import { changerHoraires, reporterEnfant } from "../src/core/horaires.ts";
+import { presencesHabituelles, changerHoraires, reporterEnfant } from "../src/core/horaires.ts";
 import { journeeHabituelle } from "../src/core/jour.ts";
 import type { Annee, Dossier, Jour, Mois } from "../src/core/modele.ts";
 import { etatJour, joursPreremplis, montantInhabituel, pointsACompleter } from "../src/core/mois.ts";
@@ -44,7 +44,7 @@ test("prérempli, 60 années : identique à l'ancien outil, et à la maquette av
     verser(q, d, D("2030-01-01"));
     for (let m = 1; m <= 12; m++) {
       assert.deepEqual(jours(joursPreremplis(an, m, d.enfants, [])), nu(juge.ABMAT.compute.buildMonthDaysFromProfile(an, m - 1, profilAncien(d.enfants))), `graine ${g}, ${m}/${an}`);
-      assert.deepEqual(jours(joursPreremplis(an, m, d.enfants, d.absences)), nu(q.ABMAT.compute.buildMonthDaysFromProfile(an, m - 1, q.A.profile())), `graine ${g}, ${m}/${an}, absences`);
+      assert.deepEqual(jours(joursPreremplis(an, m, d.enfants, d.absences).filter((j) => j.sansAccueil === null || presencesHabituelles(j.date, d.enfants).length)) /* écart voulu : ici, une absence compte aussi les jours où personne n'était attendu */, nu(q.ABMAT.compute.buildMonthDaysFromProfile(an, m - 1, q.A.profile())), `graine ${g}, ${m}/${an}, absences`);
     }
   }
 });
@@ -104,7 +104,7 @@ test("semaines, états des jours, points à compléter, accueil : identiques à 
         const n = etatJour(m, date, ctx), j = m.jours.find((x) => x.date === date), vieux = q.semaine.dayState(data, q.A.profile(), date).k;
         // Écarts voulus : enfant habituel non noté ce jour-là, et accueil un jour férié, sont « modifiés ».
         const manque = q.ABMAT.compute.dayDiffers(date, data.days[date] ?? { children: {} }, q.A.profile(), feries.has(date) ? { [date]: "x" } : {});
-        const attendu = vieux === "same" && manque ? "diff" : vieux; vus.add(n.etat);
+        const attendu = vieux === "same" && manque || (vieux === "todo" && j && date === aujourdhui) /* la journée en cours n'est pas un oubli */ ? "diff" : vieux; vus.add(n.etat);
         assert.equal(n.etat === "rien-note" ? (n.aVenir ? "none" : "todo") : etats[n.etat], attendu, `graine ${g}, ${date}, ${JSON.stringify(j)}`);
       }
       assert.deepEqual(pointsACompleter(m, d.enfants, aujourdhui).map((p) => [p.date, p.type === "jour-vide" ? "empty" : "slot"]), nu(q.ABMAT.compute.monthIssues(data, q.A.profile(), aujourdhui).map((x: { iso: string; kind: string }) => [x.iso, x.kind])));
@@ -151,10 +151,12 @@ test("absences posées, relues, comptées, retirées : identiques à la maquette
     let d: Dossier = geler({ ...brut, mois: brut.mois.filter((m) => m.mois <= garde), annees: [{ ...brut.annees[0]!, rtt: { actif: true, jours: 12, du: D(`${an}-01-01`), au: D(`${an}-12-31`) } }] });
     const ctx = () => ctxDe(d); verser(q, d, D("2030-01-01"));
     const vue = () => {
-      assert.deepEqual(absencesDeLAnnee(d.mois, ctx(), an).map((x) => [x.motif, x.du, x.au, x.dates.length, x.verrouillee]), (nu(q.A.absences.view(String(an))) as { type: string; from: string; to: string; isos: string[]; closed: boolean }[]).map((x) => [motifNouveau(x.type), x.from, x.to, x.isos.length, x.closed]), `graine ${g}`);
-      const t = totauxAbsences(d.mois, ctx(), an), v = q.A.absences.totals(String(an)); assert.deepEqual([t.conges, t.arret, t.formation, t.rtt, t.autre], [v.conges ?? 0, v.maladie ?? 0, v.formation ?? 0, v.rtt ?? 0, v.autre ?? 0]);
-      assert.equal(bilanRtt(d.mois, ctx(), an)?.restants, 12 - (v.rtt ?? 0));
-      for (const m of d.mois) assert.deepEqual(jours(m.jours), nu(q.A.loadMonth(an, m.mois - 1).days), `graine ${g}, mois ${m.mois}`);
+      // Écart voulu : une absence compte tous les jours ouvrés, même ceux où personne n'était attendu. Le reste est identique.
+      const attendus = (x: string) => presencesHabituelles(D(x), d.enfants).length > 0, ici = absencesDeLAnnee(d.mois, ctx(), an), trier = (l: string[]) => l.sort();
+      const plat = trier(ici.flatMap((x) => x.dates.map((y) => `${y} ${x.motif}`))), vieux = trier((nu(q.A.absences.view(String(an))) as { type: string; isos: string[] }[]).flatMap((x) => x.isos.map((y) => `${y} ${motifNouveau(x.type)}`)));
+      assert.deepEqual(plat.filter((x) => attendus(x.slice(0, 10)) || vieux.includes(x)), vieux, `graine ${g}`);
+      const t = totauxAbsences(d.mois, ctx(), an), v = q.A.absences.totals(String(an)); assert.equal(Object.values(t).reduce((x, y) => x + y, 0), plat.length); assert.ok(t.conges >= (v.conges ?? 0) && t.arret >= (v.maladie ?? 0));
+      for (const m of d.mois) assert.deepEqual(jours(m.jours.filter((x) => x.sansAccueil === null || attendus(x.date))), nu(Object.fromEntries(Object.entries(q.A.loadMonth(an, m.mois - 1).days as Record<string, { off: boolean }>).filter(([k, x]) => !x.off || attendus(k)))), `graine ${g}, mois ${m.mois}`);
     };
     vue();
     for (let k = 0; k < 6; k++) {

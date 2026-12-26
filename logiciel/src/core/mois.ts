@@ -8,10 +8,11 @@ import type { Centimes, DateIso } from "./types.ts";
 // --- Préremplir
 /** Jours ouvrés où un enfant est attendu ; sans accueil si une absence est prévue. */
 export function joursPreremplis(annee: number, mois: number, enfants: readonly Enfant[], absences: readonly AbsencePrevue[]): Jour[] {
-  return datesDuMois(annee, mois).filter(estOuvre).flatMap((date) => {
+  const ouvres = datesDuMois(annee, mois).filter(estOuvre); if (!ouvres.some((d) => presencesHabituelles(d, enfants).length)) return []; // mois sans personne
+  return ouvres.flatMap((date) => {
+    const absence = absenceLe(absences, date); if (absence) return [jourSansAccueil(date, absence.motif)]; // compté même si personne n'était attendu
     const presences = presencesHabituelles(date, enfants); if (!presences.length) return [];
-    const absence = absenceLe(absences, date);
-    return [absence ? jourSansAccueil(date, absence.motif) : { date, sansAccueil: null, confirme: false, presences, reunions: [] }];
+    return [{ date, sansAccueil: null, confirme: false, presences, reunions: [] }];
   });
 }
 /** Ne remplit qu'un mois sans aucun jour : une saisie n'est jamais écrasée. */
@@ -36,7 +37,7 @@ export function etatJour(mois: Mois, date: DateIso, ctx: Pick<Contexte, "enfants
   if (!j) { const nom = ferieLe(date); return nom ? { etat: "ferie", nom } : { etat: "rien-note", attendu: habituelles.length > 0, aVenir: date > ctx.aujourdhui }; }
   if (j.sansAccueil !== null) return { etat: "sans-accueil", motif: j.sansAccueil };
   const points = horairesARevoir(j);
-  if (points.length && date <= ctx.aujourdhui) return { etat: "a-completer", points };
+  if (points.length && date < ctx.aujourdhui) /* même borne que l'en-tête et la liste : la journée en cours n'est pas un oubli */ return { etat: "a-completer", points };
   const manque = habituelles.some((h) => !j.presences.some((p) => identique(p.qui, h.qui)));
   return { etat: manque || j.reunions.length > 0 || !j.presences.every((p) => estHabituelle(p, date, ctx.enfants)) ? "modifie" : "habituel" };
 }

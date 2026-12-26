@@ -87,7 +87,8 @@ export class Etat {
       try { await ecrire(this.#stockage); return true; } catch (e) {
         this.#generation++;
         this.message = { texte: `Non enregistré. ${enErreur(e).message}`, genre: "erreur" };
-        try { await this.#relire(); } catch (e2) { this.blocage = enErreur(e2); this.phase = "bloque"; }
+        // Ce qui a été saisi pendant la relecture s'appuie sur l'ancien écran : abandonné aussi, et l'écran montre ce qui est gardé.
+        try { await this.#relire(); this.#generation++; } catch (e2) { this.blocage = enErreur(e2); this.phase = "bloque"; }
         return false;
       }
     });

@@ -316,3 +316,11 @@ test("une réunion ne fait pas passer un jour oublié pour complet ; une absence
   const poser = (x: typeof m) => { const r = poserAbsenceEnfant([x], ctx, { enfant: tom.id, du: libre, au: libre, motif: "malade" }); assert.equal(r.etat, "posee"); return r.etat === "posee" ? r.saisiesEffacees : []; };
   assert.deepEqual(poser(m), []); assert.deepEqual(poser(n), [libre]);
 });
+
+test("congés : le nombre de jours annoncé, relu et prérempli est le même, un jour sans enfant attendu compris", async () => {
+  const { dossierExemple } = await import("../src/exemple/exemple.ts"), { poserAbsence, absencesDeLAnnee } = await import("../src/core/absences.ts"), { preremplir } = await import("../src/core/mois.ts"), { moisVide } = await import("../src/core/contexte.ts");
+  type Date_ = import("../src/core/types.ts").DateIso; const jour = "2027-01-05" as Date_, d = dossierExemple(jour), enfants = [d.enfants[0]!], ctx = { ...d, enfants, absences: [], aujourdhui: jour, maintenant: "2027-01-05T10:00:00.000Z" }; // Léa, jamais le mercredi
+  const m = preremplir(moisVide(2027, 3, ctx.maintenant), ctx), a = { id: "a" as never, du: "2027-03-08" as Date_, au: "2027-03-19" as Date_, motif: "conges" as const, modifieLe: "", supprimeLe: null };
+  for (const mois of [[], [m]]) { const p = poserAbsence(mois, ctx, a); assert.ok(p.etat === "posee"); assert.equal(p.dates.length, 10); const l = absencesDeLAnnee(p.mois.length ? p.mois : mois, { ...ctx, absences: [p.absence] }, 2027); assert.deepEqual(l.map((x) => x.dates.length), [10]); }
+  assert.equal(preremplir(moisVide(2027, 3, ctx.maintenant), { ...ctx, absences: [a] }).jours.filter((j) => j.sansAccueil === "conges").length, 10);
+});

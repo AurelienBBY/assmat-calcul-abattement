@@ -51,6 +51,7 @@ export function lireHeureSaisie(texte: string): Lecture<Minutes> {
 /** « 45 min », « 8 h », « 8 h 05 » */
 export function duree(minutes: number): string {
   const n = Math.abs(minutes), h = Math.floor(n / 60), m = n % 60, signe = minutes < 0 ? "−" : "";
+  if (n === 0) return `0${ESPACE}h`;
   if (h === 0) return `${signe}${m}${ESPACE}min`;
   return `${signe}${h}${ESPACE}h${m ? ESPACE + deux(m) : ""}`;
 }

@@ -53,11 +53,11 @@ export class MoisOuvert {
 
   #trouver(annee: number, numero: number): Mois | null { return vivants(this.etat.dossier.mois).find((m) => m.annee === annee && m.mois === numero) ?? null; }
 
-  /** Ouvre un mois. Encore vide et déjà commencé (ou le suivant) : il est prérempli avec les horaires habituels. */
+  /** Ouvre un mois. Le mois en cours et le suivant, encore vides, sont préremplis ; un mois passé ne l'est que sur demande (feuilleter ne crée rien). */
   ouvrir(annee: number, numero: number, etape: CleEtape = "presences", jour: DateIso | null = null): void {
     this.#choisi = true; this.annee = annee; this.numero = numero; this.etape = etape; this.jour = jour;
     const { aujourdhui } = this.ctx, [a, n] = [Number(aujourdhui.slice(0, 4)), Number(aujourdhui.slice(5, 7))], suivant = n === 12 ? cleMois(a + 1, 1) : cleMois(a, n + 1);
-    if (!commence(this.mois) && this.cle <= suivant && !this.verrou) this.preremplir();
+    if (!commence(this.mois) && this.enfants.length && this.cle >= aujourdhui.slice(0, 7) && this.cle <= suivant && !this.verrou) this.preremplir();
   }
   /** Les données ont été remplacées : le mois et le jour choisis n'ont plus de sens. */
   oublier(): void { this.#choisi = false; this.etape = "presences"; this.jour = null; }
@@ -83,7 +83,7 @@ export class MoisOuvert {
     }
     if (apres === avant) return false;
     this.#ecrire({ mois: [apres] });
-    if (annuler) this.#proposerAnnulation(annuler, { mois: [avant] }, { mois: [apres] });
+    if (annuler) this.#proposerAnnulation(annuler, { mois: [avant] });
     return true;
   }
   /** Plusieurs éléments à la fois (une absence et les mois qu'elle change), avec le même « Annuler ». */
@@ -96,11 +96,13 @@ export class MoisOuvert {
       annees: (apres.annees ?? []).map((a) => reglagesAnnee(d.annees, a.annee, ctx.maintenant))
     };
     this.#ecrire(apres);
-    if (annuler) this.#proposerAnnulation(annuler, avant, apres);
+    if (annuler) this.#proposerAnnulation(annuler, avant);
   }
-  #proposerAnnulation(texte: string, avant: Ensemble, apres: Ensemble): void {
+  #proposerAnnulation(texte: string, avant: Ensemble): void {
+    const ecrit = this.etat.dossier;
     this.etat.message = { texte, action: { texte: "Annuler", faire: () => {
-      if ((apres.mois ?? []).some((m) => this.#trouver(m.annee, m.mois) !== m)) { this.etat.message = { texte: "Le mois a changé depuis : à corriger à la main." }; return; }
+      const d = this.etat.dossier;
+      if (d.mois !== ecrit.mois || d.absences !== ecrit.absences || d.enfants !== ecrit.enfants) { this.etat.message = { texte: "Une autre saisie a été faite depuis : à corriger à la main." }; return; }
       const maintenant = this.ctx.maintenant, dater = <T extends { modifieLe: string }>(l: readonly T[] | undefined): T[] => (l ?? []).map((x) => ({ ...x, modifieLe: maintenant }));
       this.#ecrire({ mois: dater(avant.mois), absences: dater(avant.absences), enfants: dater(avant.enfants), annees: dater(avant.annees) });
       this.etat.message = { texte: "Annulé." };
@@ -109,6 +111,8 @@ export class MoisOuvert {
   #ecrire(e: Ensemble): void {
     const d = this.etat.dossier, poser = <T>(l: readonly T[], n: readonly T[] | undefined, id: (x: T) => string | number): T[] => { const neufs = new Map((n ?? []).map((x) => [id(x), x])); return [...l.map((x) => { const y = neufs.get(id(x)); neufs.delete(id(x)); return y ?? x; }), ...neufs.values()]; };
     const mois = poser(d.mois, e.mois, (m) => cleMois(m.annee, m.mois)).sort((a, b) => a.annee - b.annee || a.mois - b.mois), annees = poser(d.annees, e.annees, (a) => a.annee).sort((a, b) => a.annee - b.annee);
+    // Un « Annuler » plus ancien ne s'applique plus.
+    if (this.etat.message?.action) this.etat.message = null;
     void this.etat.enregistrer({ ...d, mois, annees, absences: poser(d.absences, e.absences, (a) => a.id), enfants: poser(d.enfants, e.enfants, (x) => x.id) }, (s) => s.ecrireEnsemble(e));
   }
 }

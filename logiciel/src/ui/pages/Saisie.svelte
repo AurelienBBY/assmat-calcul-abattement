@@ -2,7 +2,7 @@
   /** Cadre commun de la saisie : choix du mois, trois étapes, train, vue des présences. Le contenu est dans `saisie/`. */
   import { nombreDeJours, pointsACompleter } from "../../core/mois.ts";
   import type { Reglages } from "../../core/modele.ts";
-  import { Bouton, BoutonRond, Carte, Etapes, Segment, TitrePage, Train, Transition, peutQuitter, type CleEtape, type Etape } from "../composants/index.ts";
+  import { Bouton, BoutonRond, Carte, Etapes, Icone, Segment, TitrePage, Train, Transition, peutQuitter, type CleEtape, type Etape } from "../composants/index.ts";
   import type { Etat } from "../etat.svelte.ts";
   import { duree, majuscule, moisAnnee, montant, pluriel } from "../formats.ts";
   import FenetreAjout from "../saisie/absences/FenetreAjout.svelte";
@@ -14,6 +14,7 @@
   import VueJour from "../saisie/journee/VueJour.svelte";
   import EtapeSalaire from "../saisie/salaire/EtapeSalaire.svelte";
   import VueSemaine from "../saisie/semaine/VueSemaine.svelte";
+  import FinPresences from "../saisie/tableau/FinPresences.svelte";
   import FenetreMois from "../saisie/tableau/FenetreMois.svelte";
   import VueTableau from "../saisie/tableau/VueTableau.svelte";
 
@@ -46,7 +47,7 @@
 <TitrePage page="saisie" titre={`${titre}, saisie`} titreCache>
   <div class="mois">
     <BoutonRond nom="Mois précédent" icone="precedent" onclick={() => allerMois(-1)} />
-    <button type="button" class="nom" aria-haspopup="dialog" onclick={() => { if (peutQuitter()) choix = true; }}>{titre}</button>
+    <button type="button" class="nom" aria-haspopup="dialog" onclick={() => { if (peutQuitter()) choix = true; }}>{titre} <span class="fleche"><Icone nom="suivant" taille="1.1rem" /></span></button>
     <BoutonRond nom="Mois suivant" icone="suivant" onclick={() => allerMois(1)} />
   </div>
   <Etapes {etapes} courante={o.etape} onchoisir={allerEtape} />
@@ -55,7 +56,10 @@
 <div class="contenu">
   <Transition cle={`${o.cle}-${o.etape}`}>
     {#if !o.enfants.length && !mois.jours.length && o.etape === "presences"}
-      <Carte titre="Aucun enfant enregistré"><p>Les enfants accueillis s'ajoutent dans les Paramètres.</p></Carte>
+      <Carte titre="Aucun enfant enregistré">
+        <p>Les enfants accueillis s'ajoutent dans les Paramètres.</p>
+        <FinPresences ouvert={o} />
+      </Carte>
     {:else if o.etape === "presences"}
       <Carte>
         <div class="outils">
@@ -65,11 +69,12 @@
             {#if !o.verrou}<Bouton icone="plus" onclick={() => { if (peutQuitter()) ajout = true; }}>Ajouter</Bouton>{/if}
           </div>
         </div>
+        {#if o.verrou}<p class="fige">{o.verrou === "annee-declaree" ? `L'année ${o.annee} est déclarée : consultation seulement.` : "Mois clôturé : consultation seulement. Il peut être rouvert à l'étape Bilan."}</p>{/if}
         {#if vue === "semaine"}<VueSemaine ouvert={o} />{:else if vue === "tableau"}<VueTableau ouvert={o} />{:else}<VueJour ouvert={o} />{/if}
       </Carte>
       <Carte>
         <div class="totaux">
-          <p><span class="petit doux">{titreAbattement(o)}</span><b class="nombre">{montant(bilanDe(o).abattement)}</b><Bouton genre="discret" aria-label="Détail de l'abattement" onclick={() => { calcul = true; }}>Détail</Bouton></p>
+          <p><span class="petit doux">{titreAbattement(o)}</span><b class="nombre">{bilanDe(o).smicManquant ? "non calculé" : montant(bilanDe(o).abattement)}</b><Bouton genre="discret" aria-label="Détail de l'abattement" onclick={() => { calcul = true; }}>Détail</Bouton></p>
           <p><span class="petit doux">Heures sup., pour information</span><b class="nombre">{duree(heuresDe(o).duesMinutes)}</b><Bouton genre="discret" aria-label="Détail des heures supplémentaires" onclick={() => { heures = true; }}>Détail</Bouton></p>
         </div>
       </Carte>
@@ -86,10 +91,12 @@
 <style>
   .mois { display: flex; align-items: center; gap: .6rem; }
   .nom { border: 0; background: rgb(255 255 255 / .35); border-radius: 14px; padding: .4rem 1rem; min-height: 2.75rem; font-family: var(--police-titre); font-weight: 800; font-size: 1.6rem; letter-spacing: -.02em; }
+  .fleche { display: inline-grid; transform: rotate(90deg); }
   .nom:hover { background: rgb(255 255 255 / .55); }
   .totaux { display: flex; flex-wrap: wrap; gap: .75rem 3rem; }
   .totaux p { display: grid; grid-template-columns: auto auto; justify-content: start; align-items: center; column-gap: .75rem; }
   .totaux span { grid-column: 1 / -1; }
   .totaux b { font-size: 1.4rem; }
+  .fige { margin-bottom: 1rem; font-weight: 700; }
   .outils { display: flex; flex-wrap: wrap; justify-content: space-between; gap: .75rem; margin-bottom: 1rem; }
 </style>

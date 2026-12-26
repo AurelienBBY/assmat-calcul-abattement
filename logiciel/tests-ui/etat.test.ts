@@ -36,3 +36,18 @@ test("rouvert juste après fermeture : patiente, puis s'ouvre sans message", asy
   });
   assert.deepEqual(r, ["pret", null]);
 });
+
+test("une saisie faite pendant la relecture d'après panne est abandonnée, pas mélangée", async () => {
+  const page = await a.ouvrir();
+  const r = await page.evaluate(async () => {
+    const charger = (f: string) => import(/* @vite-ignore */ f), pause = (ms: number) => new Promise((x) => setTimeout(x, ms));
+    const { Etat } = await charger("/src/ui/etat.svelte.ts"), { stockageMemoire } = await charger("/src/stockage/memoire.ts"), { ErreurStockage } = await charger("/src/stockage/contrat.ts");
+    const vrai = stockageMemoire(); let panne = true, lente = false;
+    const etat = new Etat({ ...vrai, lireDossier: async () => { if (lente) await pause(200); return vrai.lireDossier(); }, ecrireIdentite: async (i: unknown) => { if (panne) { panne = false; lente = true; throw new ErreurStockage("disque-plein", "Le disque est plein."); } await vrai.ecrireIdentite(i); } });
+    await etat.ouvrir();
+    const ecrire = (x: Record<string, string>) => { const { prenom, nom, employeur } = etat.dossier, n = { prenom, nom, employeur, ...x }; return etat.enregistrer({ ...etat.dossier, ...n }, (s: typeof vrai) => s.ecrireIdentite(n)); };
+    const un = ecrire({ prenom: "Sylvie" }); await pause(60); const deux = ecrire({ nom: "Martin" }); const rendus = [await un, await deux];
+    const d = await vrai.lireDossier(); return { rendus, ecran: [etat.dossier.prenom, etat.dossier.nom], disque: [d.prenom, d.nom] };
+  });
+  assert.deepEqual(r.rendus, [false, false]); assert.deepEqual(r.ecran, r.disque);
+});

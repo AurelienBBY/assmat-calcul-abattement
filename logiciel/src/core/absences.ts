@@ -53,8 +53,7 @@ export function poserAbsence(mois: readonly Mois[], ctx: Contexte, a: AbsencePre
   const p = periode(mois, ctx, a.du, a.au); if (p.etat === "refuse") return p;
   if (p.dates.some((d) => motifLe(mois, ctx.absences, d) !== null)) return refus("deja-absente");
   if (a.motif === "rtt" && !p.dates.every((d) => rttUtilisable(reglagesAnnee(ctx.annees, anneeDe(d), ctx.maintenant), d))) return refus("rtt-indisponible");
-  // Un jour où personne n'était attendu reste vide.
-  const change = changerMois(mois, ctx, p.dates, (m, d) => (m.jours.length && (jourDu(m, d) || presencesHabituelles(d, ctx.enfants).length) ? jourSansAccueil(d, a.motif) : undefined));
+  const change = changerMois(mois, ctx, p.dates, (m, d) => (m.jours.length ? jourSansAccueil(d, a.motif) : undefined));
   const saisiesEffacees = p.dates.filter((d) => { const m = moisDeLaDate(mois, d), j = m && jourDu(m, d); return j && (j.confirme || j.reunions.length > 0 || !identique(j.presences, presencesHabituelles(d, ctx.enfants))); });
   return { etat: "posee", absence: { ...a, modifieLe: ctx.maintenant }, mois: change, dates: p.dates, saisiesEffacees };
 }

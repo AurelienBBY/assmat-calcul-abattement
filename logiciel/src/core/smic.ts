@@ -31,7 +31,7 @@ export function smicLe(date: DateIso, b: Bareme): Centimes | null {
 }
 
 /** Aucun montant daté de cette année : celui de l'année d'avant sert encore, mais il a sans doute changé en janvier. L'ajouter au 1er janvier lève le doute. */
-export const smicAVerifier = (annee: Pick<Annee, "annee" | "smicImpose">, b: Bareme): boolean => annee.smicImpose === null && !b.some((s) => s.du.startsWith(`${annee.annee}-`));
+export const smicAVerifier = (annee: Pick<Annee, "annee" | "smicImpose">, b: Bareme): boolean => annee.smicImpose === null && !b.some((s) => s.du === `${annee.annee}-01-01`);
 
 export function smicPour(date: DateIso, annee: Pick<Annee, "regleSmic" | "smicImpose">, b: Bareme): Centimes | null {
   if (annee.smicImpose !== null) return annee.smicImpose;
