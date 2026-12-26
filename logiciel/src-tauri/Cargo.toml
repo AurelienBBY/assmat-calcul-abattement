@@ -4,10 +4,19 @@ version = "0.1.0"
 description = "Suivi des présences et de l'abattement fiscal"
 edition = "2021"
 publish = false
+rust-version = "1.89"
 
 [lib]
 name = "abassmat_lib"
 crate-type = ["staticlib", "cdylib", "rlib"]
+# Tous les essais sont dans tests/ : sous Windows, build.rs ne peut préparer que ceux-là.
+test = false
+doctest = false
+
+[[bin]]
+name = "abassmat"
+path = "src/main.rs"
+test = false
 
 [build-dependencies]
 tauri-build = { version = "2", features = [] }
@@ -15,10 +24,11 @@ tauri-build = { version = "2", features = [] }
 [dependencies]
 tauri = { version = "2", features = [] }
 serde = { version = "1", features = ["derive"] }
-serde_json = "1"
+serde_json = { version = "1", features = ["float_roundtrip"] }
 rusqlite = { version = "0.37", features = ["bundled", "backup"] }
 
 [dev-dependencies]
+tauri = { version = "2", features = ["test"] }
 tempfile = "3"
 
 [profile.release]

@@ -1,1 +1,20 @@
-{ "$schema": "../gen/schemas/desktop-schema.json", "identifier": "principale", "description": "Le strict nécessaire : aucune lecture libre du disque, aucun réseau.", "windows": ["main"], "permissions": ["core:event:default", "core:window:allow-set-title"] }
+{
+  "$schema": "../gen/schemas/desktop-schema.json",
+  "identifier": "principale",
+  "description": "Le strict nécessaire : les commandes du logiciel, aucune lecture libre du disque, aucun réseau.",
+  "windows": ["main"],
+  "permissions": [
+    "core:event:default",
+    "core:window:allow-set-title",
+    "allow-lire-dossier",
+    "allow-ecrire-identite",
+    "allow-ecrire-reglages",
+    "allow-ecrire-smic-ajoutes",
+    "allow-ecrire-ensemble",
+    "allow-remplacer-dossier",
+    "allow-ecrire-photo",
+    "allow-lire-photo",
+    "allow-supprimer-photo",
+    "allow-lister-photos"
+  ]
+}
