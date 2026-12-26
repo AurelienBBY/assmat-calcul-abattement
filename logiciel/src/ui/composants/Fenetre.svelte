@@ -27,7 +27,11 @@
     const avant = document.activeElement;
     d.showModal();
     (d.querySelector<HTMLElement>("[data-premier]") ?? d).focus({ preventScroll: true });
+    // Changement d'étape : si le bouton pressé a disparu, le clavier reste dans la fenêtre.
+    const garde = new MutationObserver(() => { if (document.activeElement === document.body) d.focus({ preventScroll: true }); });
+    garde.observe(d, { childList: true, subtree: true });
     return () => {
+      garde.disconnect();
       d.close();
       if (avant instanceof HTMLElement && avant.isConnected) avant.focus({ preventScroll: true });
     };

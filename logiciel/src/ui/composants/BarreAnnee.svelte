@@ -30,7 +30,7 @@
 {/if}
 
 <style>
-  .barre{ display: grid; grid-template-columns: repeat(12, minmax(0, 1fr)); gap: .3rem; }
+  .barre{ display: grid; grid-template-columns: repeat(12, minmax(0, 1fr)); gap: .45rem; }
   .barre span{ height: 1.8rem; display: grid; place-items: center; border-radius: .35rem; background: var(--surface-2); color: var(--doux); font-size: .8rem; font-weight: 700; transition: background-color .4s; }
   .barre span.cloture{ background: var(--encre); color: var(--sur-encre); }
   .barre span.a-completer{ background: var(--papier); color: var(--alerte); box-shadow: inset 0 0 0 2px var(--alerte); }

@@ -33,7 +33,7 @@
 
 <style>
   .bandeau{ background: var(--teinte); container-type: inline-size; overflow: hidden; }
-  .interieur{ position: relative; padding: 1.3rem max(1.2rem, calc((100% - var(--largeur)) / 2)) 4.3rem; }
+  .interieur{ position: relative; padding: 1.9rem max(1.2rem, calc((100% - var(--largeur)) / 2)) 4.3rem; }
   .textes{ position: relative; z-index: 1; display: grid; grid-template-columns: minmax(0, 1fr); gap: .95rem; }
   .dessin{ position: absolute; right: max(1.2rem, calc((100% - var(--largeur)) / 2)); bottom: 0; height: 100%; pointer-events: none; }
   h1{ font-size: var(--t-page); line-height: 1; overflow-wrap: break-word; }
