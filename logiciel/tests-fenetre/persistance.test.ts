@@ -19,7 +19,7 @@ async function pilote(methode: string, chemin: string, corps?: unknown): Promise
   return j.value;
 }
 async function avecFenetre<T>(donnees: string, faire: (js: (code: string) => Promise<unknown>, photo: (f: string) => Promise<void>) => Promise<T>): Promise<T> {
-  const p: ChildProcess = spawn("WebKitWebDriver", [`--port=${PORT}`], { env: { ...process.env, XDG_DATA_HOME: donnees, WEBKIT_DISABLE_COMPOSITING_MODE: "1" }, stdio: "ignore" });
+  const p: ChildProcess = spawn("WebKitWebDriver", [`--port=${PORT}`], { env: { ...process.env, XDG_DATA_HOME: donnees, WEBKIT_DISABLE_COMPOSITING_MODE: "1", TAURI_AUTOMATION: "true", TAURI_WEBVIEW_AUTOMATION: "true" }, stdio: "ignore" });
   try {
     await attendre(700);
     const s = (await pilote("POST", "/session", { capabilities: { alwaysMatch: { "webkitgtk:browserOptions": { binary: binaire, args: [] } } } })) as { sessionId: string };
