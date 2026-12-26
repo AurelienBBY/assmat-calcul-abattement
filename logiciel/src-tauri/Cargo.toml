@@ -9,7 +9,7 @@ rust-version = "1.89"
 [lib]
 name = "abassmat_lib"
 crate-type = ["staticlib", "cdylib", "rlib"]
-# Tous les essais sont dans tests/ : sous Windows, build.rs ne peut préparer que ceux-là.
+# Tous les essais sont dans tests/.
 test = false
 doctest = false
 
