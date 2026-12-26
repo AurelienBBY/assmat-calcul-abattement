@@ -5,7 +5,8 @@
     "moduleResolution": "NodeNext",
     "lib": [
       "ES2022",
-      "DOM"
+      "DOM",
+      "DOM.Iterable"
     ],
     "types": [
       "node"
@@ -27,6 +28,8 @@
     "src/core",
     "src/bascule",
     "src/stockage",
-    "tests"
+    "tests",
+    "tests-ui",
+    "tests-fenetre"
   ]
 }

@@ -37,6 +37,8 @@ export interface Jour {
   readonly date: DateIso;
   /** Non nul : aucun accueil ce jour-là. */
   readonly sansAccueil: MotifSansAccueil | null;
+  /** Heures notées sur le moment dans l'ancien outil : un changement d'horaires habituels n'y touche jamais. */
+  readonly confirme: boolean;
   readonly presences: readonly Presence[];
   readonly reunions: readonly Creneau[];
 }
@@ -63,8 +65,10 @@ export interface Annee extends Suivi {
   readonly regleSmic: RegleSmic;
   /** SMIC saisi à la main dans l'ancien outil, s'il y en avait un. */
   readonly smicImpose: Centimes | null;
-  /** Droit à RTT de l'année et période d'utilisation ; null = pas de RTT. */
-  readonly rtt: { readonly jours: number | null; readonly du: DateIso; readonly au: DateIso } | null;
+  /** null = jamais réglé (l'année précédente sert de modèle) ; `actif: false` = pas de RTT cette année-là. */
+  readonly rtt: { readonly actif: boolean; readonly jours: number | null; readonly du: DateIso; readonly au: DateIso } | null;
+  /** Montants au moment de la déclaration : ils font foi, même si le barème ou les calculs changent plus tard. null si l'année n'est pas déclarée. */
+  readonly montantsDeclares: { readonly recu: Centimes; readonly abattement: Centimes; readonly resteImposable: Centimes } | null;
 }
 
 /** Absence de l'assistante maternelle sur plusieurs jours (la crèche fermée = congés). */

@@ -6,6 +6,8 @@
  * Règles communes
  * - Chaque écriture est complète ou n'a pas lieu. La promesse se termine quand c'est sur le disque.
  * - Rien n'est arrondi, complété ni corrigé : ce qui est lu est identique à ce qui a été écrit.
+ * - Les écritures s'appliquent dans l'ordre des demandes : la dernière demandée gagne, même sans attendre la réponse des précédentes.
+ * - Données refusées en bloc (code « autre ») : enfant inconnu, jour hors de son mois ou en double, valeurs hors `BORNES`.
  * - `modifieLe` est fixé par l'appelant. Supprimer = écrire avec `supprimeLe` non nul ; les éléments supprimés sont rendus par `lireDossier`.
  * - Une erreur est toujours une `ErreurStockage`, avec un message affichable tel quel.
  */
@@ -15,6 +17,8 @@ export type CodeErreur =
   | "fichier-abime"      // la base est illisible : ne jamais l'écraser
   | "version-recente"    // données écrites par une version plus récente du logiciel
   | "deja-ouvert"        // une autre fenêtre du logiciel tient la base
+  | "donnees-disparues"  // la base existait et n'est plus là : ne jamais repartir de zéro sans demander
+  | "lecture-seule"
   | "disque-plein"
   | "photo-refusee"      // ni JPEG ni PNG, ou trop lourde
   | "introuvable"
@@ -31,8 +35,13 @@ export interface InfoPhoto { readonly annee: number; readonly mois: number; read
 /** Au-delà, la photo est refusée (l'écran la réduit avant l'envoi). */
 export const PHOTO_MAX = 12 * 1024 * 1024;
 
+/** Valeurs acceptées. La reprise d'anciennes copies les contrôle elle-même, pour dire où est le problème. */
+export const BORNES = { annee: [2000, 2100], montant: [0, 100_000_000], texte: 1000, identifiant: 100, rttJours: [0, 366] } as const;
+
 export interface Stockage {
   lireDossier(): Promise<Dossier>;
+  /** Après « donnees-disparues » seulement, et sur demande explicite : repart d'un dossier vide. */
+  repartirDeZero(): Promise<void>;
   ecrireIdentite(i: Identite): Promise<void>;
   ecrireReglages(r: Reglages): Promise<void>;
   /** Remplace toute la liste. */

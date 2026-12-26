@@ -1,0 +1,58 @@
+/** Ce que les écrans partagent : les données lues, la page ouverte, le message du bas. Les écritures passent toutes par `enregistrer`. */
+import { dossierVide, type Dossier } from "../core/modele.ts";
+import { lireDate, type DateIso } from "../core/types.ts";
+import type { Contexte } from "../core/contexte.ts";
+import { ErreurStockage, type InfoPhoto, type Stockage } from "../stockage/contrat.ts";
+import type { Page } from "./affichage.ts";
+import type { MessageBref } from "./composants/index.ts";
+
+/** Date de l'ordinateur, à l'heure locale (et non en temps universel : le soir, la date serait fausse). */
+export function dateLocale(d: Date): DateIso {
+  const p = (n: number) => String(n).padStart(2, "0"), iso = lireDate(`${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}`);
+  if (!iso) throw new RangeError("Date de l'ordinateur non valable.");
+  return iso;
+}
+const enErreur = (e: unknown): ErreurStockage => (e instanceof ErreurStockage ? e : new ErreurStockage("autre", "Un problème inattendu est survenu."));
+
+export class Etat {
+  readonly #stockage: Stockage;
+  #file: Promise<void> = Promise.resolve();
+  dossier = $state.raw<Dossier>(dossierVide());
+  photos = $state.raw<readonly InfoPhoto[]>([]);
+  phase = $state<"ouverture" | "pret" | "bloque">("ouverture");
+  blocage = $state.raw<ErreurStockage | null>(null);
+  page = $state<Page>("accueil");
+  message = $state.raw<MessageBref | null>(null);
+  /** Relue à chaque minute : le logiciel peut rester ouvert après minuit. */
+  instant = $state.raw(new Date());
+
+  constructor(stockage: Stockage) { this.#stockage = stockage; }
+
+  get contexte(): Contexte { return { ...this.dossier, aujourdhui: dateLocale(this.instant), maintenant: new Date().toISOString() }; }
+
+  async ouvrir(): Promise<void> {
+    this.phase = "ouverture";
+    try { await this.#relire(); this.blocage = null; this.phase = "pret"; } catch (e) { this.blocage = enErreur(e); this.phase = "bloque"; }
+  }
+  async #relire(): Promise<void> {
+    const [d, p] = [await this.#stockage.lireDossier(), await this.#stockage.listerPhotos()];
+    this.dossier = d; this.photos = p;
+  }
+
+  /**
+   * L'écran change tout de suite, l'enregistrement suit, l'un après l'autre et dans l'ordre. En cas d'échec, l'écran revient
+   * à ce qui est vraiment sur l'ordinateur : il ne montre jamais une saisie qui n'est pas gardée.
+   */
+  enregistrer(apres: Dossier, ecrire: (s: Stockage) => Promise<void>): Promise<boolean> {
+    this.dossier = apres;
+    const tour = this.#file.then(async () => {
+      try { await ecrire(this.#stockage); return true; } catch (e) {
+        this.message = { texte: `Non enregistré. ${enErreur(e).message}` };
+        try { await this.#relire(); } catch (e2) { this.blocage = enErreur(e2); this.phase = "bloque"; }
+        return false;
+      }
+    });
+    this.#file = tour.then(() => undefined);
+    return tour;
+  }
+}
