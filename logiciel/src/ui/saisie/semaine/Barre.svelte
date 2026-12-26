@@ -19,7 +19,8 @@
   <span role="presentation" class={["poignee", champ, { vide: barre.c[champ] === null, tenue: tenue[champ] }]} data-bord={cles[champ]} onpointerdown={(ev) => ontirer(ev, barre, champ)} oncontextmenu={(ev) => ev.preventDefault()}></span>
 {/snippet}
 <div class={["barre", { tiree: tenue.arrivee || tenue.depart, reunion }]} style:top={`${pourcent(e, a)}%`} style:height={`${pourcent(e, b) - pourcent(e, a)}%`}>
-  <div class={["fond", { ilot: !reunion, gras, "sans-arrivee": arrivee === null, "sans-depart": depart === null }]}>
+  <div class={["fond", { ilot: !reunion, gras, "sans-arrivee": arrivee === null, "sans-depart": depart === null }]}></div>
+  <div class={["mots", { ilot: !reunion, gras, "sans-arrivee": arrivee === null, "sans-depart": depart === null }]}>
     <div class="textes">
       <span class="h nombre">{arrivee === null ? "?" : heure(arrivee)}</span>
       {#if !barre.rang || reunion}<b>{nom}</b>{/if}
@@ -32,23 +33,31 @@
 <style>
   .barre{ position: absolute; inset-inline: 0; min-height: 3px; transition: top .18s var(--courbe), height .18s var(--courbe); }
   .barre.tiree{ transition: none; z-index: 3; }
-  .fond{ position: absolute; inset: 0; container: barre / size; border-radius: .55rem; background: var(--couleur); overflow: hidden; }
-  .sans-depart{ background: linear-gradient(to bottom, var(--couleur) 45%, var(--papier) 92%); }
-  .sans-arrivee{ background: linear-gradient(to top, var(--couleur) 45%, var(--papier) 92%); }
-  .sans-depart.sans-arrivee{ background: var(--papier); }
-  .sans-depart, .sans-arrivee{ box-shadow: inset 0 0 0 2px var(--alerte); }
+  .fond, .mots{ position: absolute; inset: 0; border-radius: .55rem; }
+  .fond{ background: var(--couleur); }
+  /* Au-dessus du pointillé de l'horaire habituel. */
+  .mots{ container: barre / size; overflow: hidden; z-index: 2; }
+  .fond.sans-depart{ background: linear-gradient(to bottom, var(--couleur) 45%, var(--papier) 92%); }
+  .fond.sans-arrivee{ background: linear-gradient(to top, var(--couleur) 45%, var(--papier) 92%); }
+  .fond.sans-depart.sans-arrivee{ background: var(--papier); }
+  .fond.sans-depart, .fond.sans-arrivee{ box-shadow: inset 0 0 0 2px var(--alerte); }
   .sans-arrivee .h:first-child, .sans-depart .h:last-child{ font-size: 1.4rem; font-weight: 800; color: var(--alerte); }
   .textes{ height: 100%; display: flex; flex-direction: column; justify-content: space-between; align-items: center; padding: .5rem 1px; line-height: 1.1; white-space: nowrap; }
   .h{ font-size: .825rem; font-weight: 600; letter-spacing: -.02em; }
   .gras .h{ font-weight: 800; }
+  .gras:not(.sans-arrivee, .sans-depart) .h{ background: var(--couleur); }
   b{ min-width: 0; max-width: 100%; overflow: hidden; text-overflow: ellipsis; font-size: .85rem; }
   .reunion{ z-index: 2; }
-  .reunion .fond{ background: var(--encre); color: var(--sur-encre); }
-  .reunion .fond.sans-depart, .reunion .fond.sans-arrivee{ background: var(--papier); color: var(--encre); }
+  .reunion .fond{ background: var(--encre); }
+  .reunion .mots{ color: var(--sur-encre); --couleur: transparent; }
+  .reunion .fond.sans-depart, .reunion .fond.sans-arrivee{ background: var(--papier); }
+  .reunion .mots.sans-depart, .reunion .mots.sans-arrivee{ color: var(--encre); }
   /* Beaucoup d'enfants le même jour : le texte se lit de haut en bas plutôt que d'être coupé. */
-  @container barre (max-width: 2.35rem){ .textes{ writing-mode: vertical-rl; flex-direction: row; } b{ max-width: none; max-height: 100%; } }
-  @container barre (max-height: 4rem) and (min-width: 2.35rem){ b{ display: none; } .reunion b{ display: block; } .reunion .h{ display: none; } .reunion .textes{ justify-content: center; } }
-  @container barre (max-height: 7.5rem) and (max-width: 2.35rem){ b{ display: none; } }
+  @container barre (max-width: 2.55rem){ .h, b{ font-size: .75rem; letter-spacing: -.05em; } }
+  @container barre (max-width: 2.05rem){ .textes{ writing-mode: vertical-rl; flex-direction: row; width: 100%; } .h, b{ font-size: .825rem; letter-spacing: 0; } b{ max-width: none; max-height: 100%; } }
+  @container barre (max-height: 4rem) and (min-width: 2.05rem){ b{ display: none; } .reunion b{ display: block; } .reunion .h{ display: none; } .reunion .textes{ justify-content: center; } }
+  @container barre (max-height: 7.5rem) and (max-width: 2.05rem){ b{ display: none; } }
+  @container barre (max-height: 2.4rem) and (max-width: 2.05rem){ .textes{ display: none; } }
   @container barre (max-height: 2.4rem){ .textes{ padding-block: 0; justify-content: center; } .h + .h, b + .h{ display: none; } }
 
   /* Un peu décalées vers l'intérieur et l'extérieur : deux horaires qui se touchent gardent chacun leur poignée. */

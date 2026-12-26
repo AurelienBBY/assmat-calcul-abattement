@@ -36,7 +36,7 @@
 {#snippet poignee(rang: number, champ: keyof Creneau, ou: number, vide: boolean)}
   {const cle = $derived(cleBord(bord(rang, champ)))}
   <span role="presentation" class={["poignee", { vide, tenue: tirage.tient(cle) }]} style:left={`${pourcent(e, tirage.heure(cle, ou))}%`} data-bord={cle} onpointerdown={(ev) => tirer(ev, rang, champ, ou)}></span>
-  {#if tirage.tient(cle)}<span class={["bulle nombre", { ilot: tirage.minute, minute: tirage.minute }]} style:left={`${pourcent(e, tirage.valeur)}%`}>{heure(tirage.valeur)}{tirage.minute ? " · à la minute" : ""}</span>{/if}
+  {#if tirage.tient(cle)}<span class={["bulle nombre", { ilot: tirage.minute, minute: tirage.minute }]} style:left={`clamp(4.5rem, ${pourcent(e, tirage.valeur)}%, 100% - 4.5rem)`}>{heure(tirage.valeur)}{tirage.minute ? " · à la minute" : ""}</span>{/if}
 {/snippet}
 
 <div class="frise" aria-hidden="true">
@@ -57,10 +57,10 @@
 
 <style>
   .frise{ display: none; margin: .5rem 1.7rem 0; user-select: none; -webkit-user-select: none; }
-  @container fiche (min-width: 30rem){ .frise{ display: block; } }
+  @container carte (min-width: 30rem){ .frise{ display: block; } }
   .axe{ position: relative; height: 1.4rem; font-size: var(--t-note); color: var(--doux); }
   .axe span{ position: absolute; transform: translateX(-50%); }
-  @container fiche (max-width: 40rem){ .axe .impaire{ display: none; } }
+  @container carte (max-width: 40rem){ .axe .impaire{ display: none; } }
   .piste{ position: relative; height: 2.5rem; border-radius: .6rem; background: repeating-linear-gradient(to right, color-mix(in oklab, var(--encre) 22%, transparent) 0 1px, transparent 1px calc(100% / var(--n))), var(--surface-2); }
   .barre{ position: absolute; top: .3rem; bottom: .3rem; border-radius: .5rem; background: var(--couleur); }
   .sans-depart{ background: linear-gradient(to right, var(--couleur) 50%, var(--papier) 96%); box-shadow: inset 0 0 0 2px var(--alerte); }

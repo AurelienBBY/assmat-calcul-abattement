@@ -29,6 +29,8 @@
   const e = $derived(echelle(heuresDe(ouvert, jours))), heures = $derived((e.a - e.de) / 60);
   /** Premier mois : les jours d'avant le 1er gardent leur place. */
   const decalage = $derived(jours[0] && semaine?.lundi !== jours[0].date && jours.length < 5 ? Math.min(jourSemaine(jours[0].date), 6 - jours.length) : 0);
+  /** Un jour très rempli prend plus de largeur : ses barres restent lisibles. */
+  const largeurs = $derived([...Array<number>(decalage).fill(1), ...jours.map((j) => Math.max(1, (j.colonnes.length + (j.aCote ? 1 : 0)) / 3)), ...Array<number>(Math.max(0, 5 - jours.length - decalage)).fill(1)].map((n) => `minmax(0, ${n.toFixed(2)}fr)`).join(" "));
   const resume = $derived.by(() => {
     if (!semaine) return "";
     if (semaine.aVenir) return "Semaine à venir, préremplie avec les horaires habituels.";
@@ -122,7 +124,7 @@
       <section class="tableau" aria-label="Tableau de la semaine">
         <div class="titre"><h2 tabindex="-1" data-semaine>Semaine {periode(semaine.dates)}</h2><p class="doux">{resume}</p></div>
         {#key semaine.lundi}
-          <div class="grille nombre" role="group" aria-label="Jours de la semaine" data-sens={sens} style:--n={heures} style:--jours={Math.max(5, jours.length + decalage)}>
+          <div class="grille nombre" role="group" aria-label="Jours de la semaine" data-sens={sens} style:--n={heures} style:--jours={largeurs}>
             <div class="axe" aria-hidden="true">{#each { length: heures + 1 }, i (i)}{#if i % 2 === 0}<span style:top={`${(i / heures) * 100}%`}>{e.de / 60 + i}h</span>{/if}{/each}</div>
             {#each { length: decalage }, i (i)}<div class="hors" aria-hidden="true"></div>{/each}
             {#each jours as trace, i (trace.date)}
@@ -150,14 +152,14 @@
 
 <style>
   .vue{ container: semaine / inline-size; display: grid; grid-template-columns: minmax(0, 1fr); gap: .85rem; }
-  .deux{ display: grid; grid-template-columns: minmax(0, 1fr) 24rem; grid-template-areas: "tableau fiche" "fin fiche"; grid-template-rows: auto 1fr; gap: .85rem 1.3rem; align-items: start; }
+  .deux{ display: grid; grid-template-columns: minmax(0, 1fr) 24.6rem; grid-template-areas: "tableau fiche" "fin fiche"; grid-template-rows: auto 1fr; gap: .85rem 1.3rem; align-items: start; }
   .tableau{ grid-area: tableau; display: grid; grid-template-columns: minmax(0, 1fr); gap: .7rem; min-width: 0; }
   .place-fiche{ grid-area: fiche; min-width: 0; scroll-margin-top: .5rem; }
   .fin{ grid-area: fin; display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: .6rem; }
   .titre{ display: grid; gap: .1rem; }
   h2{ font-size: 1.47rem; }
   h2:focus:not(:focus-visible){ outline: none; }
-  .grille{ --heure: clamp(1.65rem, calc(23.3rem / var(--n)), 2.24rem); display: grid; grid-template-columns: 2.1rem repeat(var(--jours), minmax(0, 1fr)); gap: .35rem; user-select: none; -webkit-user-select: none; }
+  .grille{ --heure: clamp(1.65rem, calc(23.3rem / var(--n)), 2.24rem); display: grid; grid-template-columns: 2.1rem var(--jours); gap: .35rem; user-select: none; -webkit-user-select: none; }
   .axe{ position: relative; margin-top: 4.35rem; height: calc(var(--n) * var(--heure)); }
   .axe span{ position: absolute; right: .2rem; transform: translateY(-50%); font-size: .825rem; color: var(--doux); }
   .hors{ border: 1.5px dashed var(--trait); border-radius: .85rem; }

@@ -113,9 +113,11 @@
 </section>
 
 <style>
-  .enfant{ background: var(--papier); border-radius: 1rem; min-width: 0; border: 3px solid transparent; }
+  .enfant{ container: carte / inline-size; background: var(--papier); border-radius: 1rem; min-width: 0; border: 3px solid transparent; }
   .enfant.manque{ border-color: var(--alerte); }
   .tete{ display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: .3rem .5rem; margin: -3px -3px 0; padding: .45rem .5rem .45rem .95rem; background: var(--couleur); border-radius: 1rem 1rem 0 0; }
+  .tete :global(label span){ padding-inline: .6rem; }
+  .pied :global(.discret){ padding-inline: .35rem; }
   h3{ min-width: 0; overflow-wrap: anywhere; font-size: 1.12rem; }
   .prenom{ flex: 1 1 8rem; max-width: 14rem; margin-left: -.35rem; }
   .note{ padding: .5rem; font-weight: 700; }
@@ -126,7 +128,7 @@
   .pied{ display: flex; flex-wrap: wrap; align-items: center; gap: 0 .7rem; min-height: 2.6rem; font-size: var(--t-petit); }
   .info{ margin-right: auto; font-weight: 650; }
   .pareil{ display: inline-flex; align-items: center; gap: .3rem; color: var(--ok); font-weight: 700; }
-  @container fiche (min-width: 37rem){
+  @container carte (min-width: 37rem){
     .corps{ grid-template-columns: auto minmax(0, 1fr); align-items: end; gap: .5rem 1.4rem; padding: .7rem 1.1rem .7rem; }
     .horaires{ justify-items: start; }
     .horaire{ width: 21.5rem; }

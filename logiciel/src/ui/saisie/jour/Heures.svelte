@@ -36,9 +36,9 @@
 </div>
 
 <style>
-  .heures{ display: flex; flex-wrap: wrap; align-items: start; justify-content: space-between; gap: .35rem .3rem; min-width: 0; }
+  .heures{ display: flex; flex-wrap: wrap; align-items: start; justify-content: space-between; gap: .35rem .15rem; min-width: 0; }
   .un{ max-width: 10.5rem; }
   .mot{ display: block; margin-bottom: .2rem; text-align: center; font-size: var(--t-note); color: var(--doux); }
   i{ font-style: normal; color: var(--doux); padding-top: 2.1rem; }
-  @container fiche (max-width: 22rem){ i{ display: none; } .heures{ justify-content: center; gap: .6rem; } }
+  @container (max-width: 20rem){ i{ display: none; } .heures{ justify-content: center; gap: .6rem; } }
 </style>

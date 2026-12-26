@@ -53,7 +53,7 @@
             <div class="absence" style:top={`${pourcent(e, c.absence.ou[0])}%`} style:height={`${pourcent(e, c.absence.ou[1]) - pourcent(e, c.absence.ou[0])}%`}><div class="mots"><b>{c.nom}</b><span>{c.absence.texte}</span></div></div>
           {/if}
           {#each c.barres as barre (barre.rang)}<BarreHoraire date={t.date} {barre} nom={c.nom} {e} gras={c.ecart} {lecture} {ontirer} />{/each}
-          {#if c.habituel}<div class="habituel" style:top={`${pourcent(e, c.habituel[0])}%`} style:height={`${pourcent(e, c.habituel[1]) - pourcent(e, c.habituel[0])}%`}></div>{/if}
+          {#if c.habituel}<div class="usage" style:top={`${pourcent(e, c.habituel[0])}%`} style:height={`${pourcent(e, c.habituel[1]) - pourcent(e, c.habituel[0])}%`}></div>{/if}
         </div>
       {/each}
       {#if t.reunions.length}
@@ -71,7 +71,7 @@
 </div>
 
 <style>
-  .jour{ position: relative; min-width: 0; border-radius: .85rem; background: var(--surface-2); padding-bottom: .75rem; }
+  .jour{ container: jour / inline-size; position: relative; min-width: 0; border-radius: .85rem; background: var(--surface-2); padding-bottom: .75rem; }
   .jour.bulle{ z-index: 6; }
   .jour:hover{ box-shadow: 0 0 0 2px var(--doux); }
   .jour.a-completer{ background: var(--papier); box-shadow: inset 0 0 0 3px var(--alerte); }
@@ -91,21 +91,21 @@
   .serre{ gap: 2px; }
   .colonne{ position: relative; flex: 1 1 0; min-width: 0; }
   .dessus{ position: absolute; inset: 0; }
-  .habituel{ position: absolute; inset-inline: 0; border: 2px dashed color-mix(in oklab, var(--couleur) 45%, var(--encre)); border-radius: .55rem; }
+  .usage{ position: absolute; z-index: 1; inset-inline: 0; border: 2px dashed color-mix(in oklab, var(--couleur) 45%, var(--encre)); border-radius: .55rem; }
   .absence{ position: absolute; inset-inline: 0; container: absence / size; border-radius: .55rem; background: repeating-linear-gradient(45deg, color-mix(in oklab, var(--couleur) 45%, var(--papier)) 0 6px, var(--papier) 6px 12px); box-shadow: inset 0 0 0 1px var(--couleur); overflow: hidden; }
   .mots{ height: 100%; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: .2rem; font-size: .825rem; line-height: 1.15; }
   .mots > *{ max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; background: var(--papier); border-radius: .25rem; padding: 1px 3px; }
-  @container absence (max-width: 3.4rem){ .mots{ writing-mode: vertical-rl; flex-direction: row; } .mots > *{ max-width: none; padding: 3px 1px; } }
+  @container absence (max-width: 3.4rem){ .mots{ writing-mode: vertical-rl; flex-direction: row; width: 100%; } .mots > *{ max-width: none; padding: 3px 1px; } }
   .rien{ position: absolute; inset: 0; display: grid; place-content: center; text-align: center; border-radius: .55rem; padding: .3rem; font-weight: 700; }
   .rien span{ background: var(--papier); border-radius: .35rem; padding: .1rem .4rem; }
   .ferme .rien{ background: repeating-linear-gradient(45deg, var(--creux) 0 7px, var(--papier) 7px 14px); }
   .a-completer .rien{ color: var(--alerte); border: 2px dashed var(--alerte); }
   .a-venir .rien{ color: var(--doux); }
   .place{ position: absolute; z-index: 9; top: clamp(3.4rem, var(--haut), calc(100% - 3.4rem)); transform: translateY(-50%); }
+  @container jour (max-width: 6.6rem){ .long{ display: none; } .court{ display: inline; } }
+  @container jour (max-width: 5.2rem){ .rien{ writing-mode: vertical-rl; } }
   @container semaine (max-width: 47rem){
-    .long{ display: none; } .court{ display: inline; }
-    .tete{ padding-inline: .3rem; } .corps{ margin-inline: .2rem; }
-    .rien{ writing-mode: vertical-rl; }
+    .tete{ padding-inline: .3rem; } em{ font-size: .75rem; letter-spacing: -.05em; } .corps{ margin-inline: .2rem; }
   }
   @media (forced-colors: active){
     .jour, .absence, .rien{ border: 1px solid; }

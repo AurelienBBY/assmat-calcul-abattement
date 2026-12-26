@@ -180,7 +180,8 @@
   .reunion > :global(.heures){ max-width: 21.5rem; }
   .ligne{ display: flex; align-items: center; justify-content: space-between; }
   .fort{ font-weight: 800; }
-  .alertes:not(:has(p)){ margin-top: -.65rem; }
+  .alertes:not(:has(p)){ position: absolute; }
+  .alertes{ display: grid; gap: .4rem; }
   .alertes p{ padding: .5rem .8rem; border-radius: .75rem; background: var(--papier); color: var(--alerte); font-weight: 700; }
   dl{ margin: 0; display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 9rem), 1fr)); gap: .5rem; }
   dl div{ background: var(--papier); border-radius: .75rem; padding: .45rem .8rem; }
