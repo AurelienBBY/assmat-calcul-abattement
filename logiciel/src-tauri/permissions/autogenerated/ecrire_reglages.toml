@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-ecrire-reglages"
+description = "Enables the ecrire_reglages command without any pre-configured scope."
+commands.allow = ["ecrire_reglages"]
+
+[[permission]]
+identifier = "deny-ecrire-reglages"
+description = "Denies the ecrire_reglages command without any pre-configured scope."
+commands.deny = ["ecrire_reglages"]

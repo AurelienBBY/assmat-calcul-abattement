@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-supprimer-photo"
+description = "Enables the supprimer_photo command without any pre-configured scope."
+commands.allow = ["supprimer_photo"]
+
+[[permission]]
+identifier = "deny-supprimer-photo"
+description = "Denies the supprimer_photo command without any pre-configured scope."
+commands.deny = ["supprimer_photo"]

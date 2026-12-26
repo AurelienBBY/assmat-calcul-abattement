@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-lister-photos"
+description = "Enables the lister_photos command without any pre-configured scope."
+commands.allow = ["lister_photos"]
+
+[[permission]]
+identifier = "deny-lister-photos"
+description = "Denies the lister_photos command without any pre-configured scope."
+commands.deny = ["lister_photos"]

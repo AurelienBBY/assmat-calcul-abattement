@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-ecrire-smic-ajoutes"
+description = "Enables the ecrire_smic_ajoutes command without any pre-configured scope."
+commands.allow = ["ecrire_smic_ajoutes"]
+
+[[permission]]
+identifier = "deny-ecrire-smic-ajoutes"
+description = "Denies the ecrire_smic_ajoutes command without any pre-configured scope."
+commands.deny = ["ecrire_smic_ajoutes"]

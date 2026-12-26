@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-remplacer-dossier"
+description = "Enables the remplacer_dossier command without any pre-configured scope."
+commands.allow = ["remplacer_dossier"]
+
+[[permission]]
+identifier = "deny-remplacer-dossier"
+description = "Denies the remplacer_dossier command without any pre-configured scope."
+commands.deny = ["remplacer_dossier"]
