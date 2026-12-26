@@ -11,7 +11,7 @@ export function joursPreremplis(annee: number, mois: number, enfants: readonly E
   return datesDuMois(annee, mois).filter(estOuvre).flatMap((date) => {
     const presences = presencesHabituelles(date, enfants); if (!presences.length) return [];
     const absence = absenceLe(absences, date);
-    return [absence ? jourSansAccueil(date, absence.motif) : { date, sansAccueil: null, presences, reunions: [] }];
+    return [absence ? jourSansAccueil(date, absence.motif) : { date, sansAccueil: null, confirme: false, presences, reunions: [] }];
   });
 }
 /** Ne remplit qu'un mois sans aucun jour : une saisie n'est jamais écrasée. */

@@ -7,6 +7,7 @@ export const SMIC: readonly SmicAjoute[] = [
   { du: "2023-05-01" as DateIso, montant: centimes(1152) },
   { du: "2024-01-01" as DateIso, montant: centimes(1165) },
   { du: "2024-11-01" as DateIso, montant: centimes(1188) },
+  { du: "2025-01-01" as DateIso, montant: centimes(1188) }, // inchangé, mais confirmé : voir smicAVerifier
   { du: "2026-01-01" as DateIso, montant: centimes(1202) },
   { du: "2026-06-01" as DateIso, montant: centimes(1231) },
   { du: "2026-12-01" as DateIso, montant: centimes(1251) }
@@ -28,6 +29,9 @@ export function smicLe(date: DateIso, b: Bareme): Centimes | null {
   for (const s of b) if (s.du <= date) trouve = s.montant;
   return trouve;
 }
+
+/** Aucun montant daté de cette année : celui de l'année d'avant sert encore, mais il a sans doute changé en janvier. L'ajouter au 1er janvier lève le doute. */
+export const smicAVerifier = (annee: Pick<Annee, "annee" | "smicImpose">, b: Bareme): boolean => annee.smicImpose === null && !b.some((s) => s.du.startsWith(`${annee.annee}-`));
 
 export function smicPour(date: DateIso, annee: Pick<Annee, "regleSmic" | "smicImpose">, b: Bareme): Centimes | null {
   if (annee.smicImpose !== null) return annee.smicImpose;

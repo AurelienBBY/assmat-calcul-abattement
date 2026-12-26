@@ -50,11 +50,3 @@ export function abattementJour(jour: Jour, annee: Annee, enfants: readonly Enfan
 }
 
 export const abattementMois = (mois: Mois, annee: Annee, enfants: readonly Enfant[], bareme: Bareme): Centimes => somme(mois.jours.map((j) => abattementJour(j, annee, enfants, bareme)));
-
-export interface TotalAnnee { readonly recu: Centimes; readonly abattement: Centimes; readonly resteImposable: Centimes }
-/** Le plancher à 0 s'applique une seule fois, sur l'année : un mois négatif se déduit des autres. */
-export function totalAnnee(mois: readonly Mois[], annee: Annee, enfants: readonly Enfant[], bareme: Bareme): TotalAnnee {
-  const l = mois.filter((m) => m.annee === annee.annee && m.supprimeLe === null);
-  const recu = somme(l.map((m) => centimes((m.netImposable ?? 0) + (m.indemnites ?? 0)))), abattement = somme(l.map((m) => abattementMois(m, annee, enfants, bareme)));
-  return { recu, abattement, resteImposable: centimes(Math.max(0, recu - abattement)) };
-}

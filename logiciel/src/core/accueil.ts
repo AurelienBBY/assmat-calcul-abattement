@@ -33,7 +33,7 @@ export interface Accueil {
   readonly anneeADeclarer: number | null;
   /** Les autres mois à finir, puis les fiches de présence absentes des mois clôturés. */
   readonly points: readonly PointATraiter[];
-  readonly resume: { readonly annee: number; readonly clotures: readonly number[]; readonly abattement: Centimes; readonly provisoire: boolean; readonly smicManquant: boolean; readonly heuresSupMinutes: number };
+  readonly resume: { readonly annee: number; readonly clotures: readonly number[]; readonly abattement: Centimes; readonly provisoire: boolean; readonly smicAVerifier: boolean; readonly smicManquant: boolean; readonly heuresSupMinutes: number };
 }
 
 export function anneeADeclarer(mois: readonly Mois[], ctx: Contexte): number | null {
@@ -53,6 +53,6 @@ export function donneesAccueil(mois: readonly Mois[], ctx: Contexte, bareme: Bar
     moisAFinir, anneeADeclarer: aDeclarer,
     points: [...moisAFinir.slice(1).map((m): PointATraiter => ({ type: "mois-a-finir", annee: m.annee, mois: m.mois })),
       ...tries.filter((m) => m.cloture).flatMap((m): PointATraiter[] => { const faces = facesManquantes(photos, m.annee, m.mois); return faces.length ? [{ type: "fiche-manquante", annee: m.annee, mois: m.mois, faces }] : []; })],
-    resume: { annee, clotures: b.clotures, abattement: b.abattement, provisoire: b.clotures.length < 12, smicManquant: b.smicManquant, heuresSupMinutes: b.heuresSupMinutes }
+    resume: { annee, clotures: b.clotures, abattement: b.abattement, provisoire: b.clotures.length < 12, smicAVerifier: b.smicAVerifier, smicManquant: b.smicManquant, heuresSupMinutes: b.heuresSupMinutes }
   };
 }

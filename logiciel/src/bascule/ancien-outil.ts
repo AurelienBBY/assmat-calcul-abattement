@@ -3,9 +3,10 @@
  * Principes : le fichier d'origine n'est jamais modifié ; rien n'est ignoré en silence ; les montants
  * sont recalculés avec l'ancienne règle pour prouver que la reprise est exacte.
  */
-import { abattementMois, totalAnnee, type TotalAnnee } from "../core/abattement.ts";
-import { bareme } from "../core/smic.ts";
-import { eurosEnCentimes, lireDate, lireHeure, type Centimes, type Id } from "../core/types.ts";
+import { bilanMois, totaliser, type Montants } from "../core/bilan.ts";
+import { bareme, smicAVerifier, smicPour } from "../core/smic.ts";
+import { BORNES } from "../stockage/contrat.ts";
+import { eurosEnCentimes, lireDate, lireHeure, type Centimes, type DateIso, type Id } from "../core/types.ts";
 import { REGLAGES_DEPART, VERSION_DONNEES, type Annee, type Creneau, type Dossier, type Enfant, type Jour, type Mois, type MotifEnfant, type Presence, type Semaine } from "../core/modele.ts";
 
 type Objet = Readonly<Record<string, unknown>>;
@@ -17,7 +18,8 @@ export interface LigneMois { readonly annee: number; readonly mois: number; read
 export interface CompteRendu {
   readonly enfants: number;
   readonly mois: readonly LigneMois[];
-  readonly annees: readonly { readonly annee: number; readonly ancien: TotalAnnee; readonly nouveau: TotalAnnee }[];
+  readonly annees: readonly { readonly annee: number; readonly ancien: Montants; readonly nouveau: Montants }[];
+  /** Photos présentes ; celles supprimées dans l'ancien outil ne comptent pas. */
   readonly photos: number;
   readonly avertissements: readonly Avertissement[];
 }
@@ -44,12 +46,15 @@ export function reprendre(fichiers: readonly { readonly nom: string; readonly te
     let brut: unknown;
     try { brut = JSON.parse(f.texte); } catch { throw new FichierNonReconnu(`« ${f.nom} » est illisible ou incomplet.`); }
     const o = objet(brut), annee = Number(o?.["year"]);
-    if (!o || !Number.isInteger(annee) || annee < 2000 || annee > 2100) throw new FichierNonReconnu(`« ${f.nom} » n'est pas une copie de l'ancien outil.`);
+    if (!o || !Number.isInteger(annee) || annee < BORNES.annee[0] || annee > BORNES.annee[1]) throw new FichierNonReconnu(`« ${f.nom} » n'est pas une copie de l'ancien outil.`);
     if (o["format"] === "abmat-year") {
       if (Number(o["version"]) > 2) throw new FichierNonReconnu(`« ${f.nom} » vient d'une version plus récente, non prise en charge.`);
       copies.push({ nom: f.nom, o, annee });
     } else if (o["format"] === "abmat-fiches") {
-      for (const [cle, contenu] of Object.entries(objet(o["photos"]) ?? {})) { const c = objet(contenu); if (c) photos.push({ annee, cle, contenu: c }); else dire(f.nom, `Photo « ${cle} » illisible.`); }
+      for (const [cle, contenu] of Object.entries(objet(o["photos"]) ?? {})) {
+        const c = objet(contenu), data = c?.["data"];
+        if (c && typeof data === "string" && data) photos.push({ annee, cle, contenu: c }); else if (data !== null) dire(f.nom, `Photo « ${cle} » illisible.`); // null : supprimée dans l'ancien outil
+      }
     } else throw new FichierNonReconnu(`« ${f.nom} » n'est pas une copie de l'ancien outil.`);
   }
   if (!copies.length) throw new FichierNonReconnu("Aucune copie d'année parmi les fichiers choisis.");
@@ -64,92 +69,108 @@ export function reprendre(fichiers: readonly { readonly nom: string; readonly te
   else if (profil["version"] !== 2) throw new FichierNonReconnu("Profil d'un très ancien format : ouvrir l'ancien outil une fois, puis refaire la copie.");
 
   const heure = (v: unknown, ou: string) => { const t = texte(v); if (!t) return null; const h = lireHeure(t); if (h === null) dire(ou, `Heure « ${t} » non comprise, laissée vide.`); return h; };
-  const creneau = (v: unknown, ou: string): Creneau | null => { const o = objet(v); if (!o) return null; const c = { arrivee: heure(o["in"], ou), depart: heure(o["out"], ou) }; return c.arrivee === null && c.depart === null ? null : c; };
+  // Une heure illisible laisse un créneau à compléter ; seul un créneau sans aucun texte disparaît, comme dans l'ancien outil.
+  const creneau = (v: unknown, ou: string): Creneau | null => { const o = objet(v); return o && (texte(o["in"]) || texte(o["out"])) ? { arrivee: heure(o["in"], ou), depart: heure(o["out"], ou) } : null; };
   const creneaux = (v: unknown, ou: string): Creneau[] => (Array.isArray(v) ? v : []).map((x) => creneau(x, ou)).filter((x): x is Creneau => x !== null);
-  const suivi = (o: Objet | null) => ({ modifieLe: texte(o?.["updatedAt"]) || options.maintenant, supprimeLe: null });
+  const date = (v: unknown, ou: string, quoi: string): DateIso | null => { if (v === null || v === undefined || v === "") return null; const d = lireDate(texte(v)); if (!d) dire(ou, `${quoi} « ${String(v)} » illisible, laissé vide.`); return d; };
+  const mot = (v: unknown, ou: string, quoi: string): string => { const t = texte(v).trim(); if (t.length <= BORNES.texte) return t; dire(ou, `${quoi} : texte trop long, laissé vide.`); return ""; };
+  /** Montant en euros ; hors limites ou illisible : laissé vide, avec un avertissement. */
+  const montant = (v: unknown, ou: string, quoi: string): Centimes | null => {
+    if (v === null || v === undefined || v === "") return null;
+    const x = Number(v), c = Number.isFinite(x) ? Math.round(x * 100) : NaN;
+    if (c >= BORNES.montant[0] && c <= BORNES.montant[1]) return eurosEnCentimes(x);
+    dire(ou, `${quoi} « ${String(v)} » illisible ou hors limites : à ressaisir.`); return null;
+  };
+  const suivi = (o: Objet | null) => { const t = texte(o?.["updatedAt"]); return { modifieLe: /^\d{4}-\d\d-\d\dT[\d:.]+Z$/.test(t) ? t : options.maintenant, supprimeLe: null }; };
 
   const motif = (t: string, ou: string): MotifEnfant => { if (t === "") return "inconnu"; if (t === "malade" || t === "conges" || t === "autre") return t; dire(ou, `Motif d'absence « ${t} » non reconnu, noté « autre ».`); return "autre"; };
 
   // --- Enfants
   const enfants = new Map<string, Enfant>();
-  const creer = (ancienId: string, base: Partial<Enfant>): Enfant => {
-    const connu = options.dejaConnus?.find((e) => e.ancienId === ancienId);
-    const e: Enfant = { prenom: ancienId, premierJour: null, dernierJour: null, horaires: [], salaireMajore: connu?.salaireMajore ?? [], repasFournis: connu?.repasFournis ?? [], ...suivi(profil), ...base, id: connu?.id ?? (nouvelId() as Id), ancienId };
-    enfants.set(ancienId, e); return e;
-  };
+  const connus = new Map((options.dejaConnus ?? []).flatMap((e) => (e.ancienId ? [[e.ancienId, e] as const] : [])));
   for (const v of Array.isArray(profil?.["children"]) ? (profil["children"] as unknown[]) : []) {
     const o = objet(v), id = texte(o?.["id"]);
-    if (!o || !/^c\d+$/.test(id)) { dire("Profil", "Un enfant sans numéro reconnu n'a pas été repris."); continue; }
-    const prenom = texte(o["name"]).trim();
+    if (!o || !/^c\d{1,6}$/.test(id)) { dire("Profil", "Un enfant sans numéro reconnu n'a pas été repris."); continue; }
+    if (enfants.has(id)) { dire("Profil", `L'enfant ${id} figure deux fois : seul le premier est repris.`); continue; }
+    const prenom = mot(o["name"], "Profil", `Prénom de l'enfant ${id}`), ou = `Profil, ${prenom || id}`, connu = connus.get(id);
     if (!prenom) dire("Profil", `L'enfant ${id} n'a pas de prénom.`);
-    const horaires = (Array.isArray(o["periods"]) ? (o["periods"] as unknown[]) : []).map((p) => { const x = objet(p), w = objet(x?.["week"]) ?? {}; return { du: lireDate(texte(x?.["from"])), semaine: [1, 2, 3, 4, 5].map((n) => creneau(w[String(n)], `Horaires de ${prenom || id}`)) as unknown as Semaine }; });
-    creer(id, { prenom: prenom || id, premierJour: lireDate(texte(o["from"])), dernierJour: lireDate(texte(o["to"])), horaires });
+    const horaires = (Array.isArray(o["periods"]) ? (o["periods"] as unknown[]) : []).map((p) => { const x = objet(p), w = objet(x?.["week"]) ?? {}; return { du: date(x?.["from"], ou, "Début des horaires"), semaine: [1, 2, 3, 4, 5].map((n) => creneau(w[String(n)], `Horaires de ${prenom || id}`)) as unknown as Semaine }; });
+    enfants.set(id, { id: connu?.id ?? (nouvelId() as Id), prenom: prenom || id, premierJour: date(o["from"], ou, "Premier jour"), dernierJour: date(o["to"], ou, "Dernier jour"), horaires, salaireMajore: connu?.salaireMajore ?? [], repasFournis: connu?.repasFournis ?? [], ancienId: id, ...suivi(profil) });
   }
+  /** Enfant noté dans un jour ; absent du profil, il garde ce que l'on sait déjà de lui. */
+  const enfantDuJour = (id: string): Enfant => {
+    const la = enfants.get(id); if (la) return la;
+    const e: Enfant = connus.get(id) ?? { id: nouvelId() as Id, prenom: `Enfant ${id.slice(1)}`, premierJour: null, dernierJour: null, horaires: [], salaireMajore: [], repasFournis: [], ancienId: id, modifieLe: options.maintenant, supprimeLe: null };
+    dire("Enfants", `L'enfant ${id} a des présences mais n'est plus dans le profil : repris sous le nom « ${e.prenom} ».`);
+    enfants.set(id, e); return e;
+  };
+
+  /** Présences d'un jour. Les plus anciennes copies notent un seul horaire par enfant, dans `slots`. */
+  const lirePresences = (j: Objet, iso: string): { presences: Presence[]; confirme: boolean } => {
+    const vieux = objet(j["slots"]), brut = objet(j["children"]) ?? (vieux ? Object.fromEntries(Object.entries(vieux).map(([k, x]) => [k, { slots: [x] }])) : {});
+    const presences: Presence[] = []; let confirme = false;
+    for (const [ancien, pv] of Object.entries(brut)) {
+      const p = objet(pv), id = /^[123]$/.test(ancien) ? `c${ancien}` : ancien;
+      if (!p || !/^[cr]\d{1,6}$/.test(id)) { dire(iso, `Présence « ${ancien} » non reconnue.`); continue; }
+      if (id !== ancien && id in brut) { dire(iso, `L'enfant ${id} est noté deux fois : la ligne « ${ancien} » n'est pas reprise.`); continue; }
+      const absent = p["absent"] === true, l = absent ? [] : creneaux(p["slots"], iso);
+      if (!absent && !l.length) continue; // aucune donnée, comme dans l'ancien outil
+      const qui: Presence["qui"] = id.startsWith("r") ? { type: "relais", prenom: mot(p["name"], iso, "Prénom du relais"), ancienId: id } : { type: "enfant", enfant: enfantDuJour(id).id };
+      if (p["punched"] === true) confirme = true;
+      presences.push(absent ? { qui, absent: true, motif: motif(texte(p["motif"]), iso) } : { qui, absent: false, creneaux: l });
+    }
+    return { presences, confirme };
+  };
 
   // --- Mois
-  const annees: Annee[] = [], mois: Mois[] = [];
+  const annees: Annee[] = [], mois: Mois[] = [], fourni = bareme([]);
   for (const { nom, o, annee } of copies) {
-    const r = objet(o["settings"]), smic = Number(r?.["smic"]), declaree = options.anneesDeclarees.includes(annee);
-    const impose = r?.["smic"] != null && Number.isFinite(smic) && smic > 0 ? eurosEnCentimes(smic) : null;
-    if (impose !== null) dire(`Année ${annee}`, "SMIC saisi à la main dans l'ancien outil : conservé pour toute l'année.");
-    annees.push({ annee, declaree, regleSmic: declaree ? "janvier" : "jour", smicImpose: impose, rtt: null, ...suivi(r) });
-    const liste = objet(o["months"]) ?? {};
+    const r = objet(o["settings"]), declaree = options.anneesDeclarees.includes(annee), ouAnnee = `Année ${annee}`;
+    const smic = montant(r?.["smic"], ouAnnee, "SMIC saisi à la main"), impose = smic === 0 ? null : smic;
+    if (impose !== null) dire(ouAnnee, "SMIC saisi à la main dans l'ancien outil : conservé pour toute l'année.");
+    const a: Annee = { annee, declaree, regleSmic: declaree ? "janvier" : "jour", smicImpose: impose, rtt: null, montantsDeclares: null, ...suivi(r) };
+    if (smicPour(`${annee}-01-01` as DateIso, a, fourni) === null) dire(ouAnnee, "Aucun SMIC connu pour cette année : abattement non calculé tant qu'il n'est pas ajouté.");
+    else if (smicAVerifier(a, fourni)) dire(ouAnnee, "SMIC de cette année à vérifier : le dernier montant connu est utilisé.");
+    annees.push(a);
+    const liste = objet(o["months"]) ?? {}, lus = new Set<number>();
     if (typeof o["monthsCount"] === "number" && o["monthsCount"] !== Object.keys(liste).length) dire(nom, `Le fichier annonce ${o["monthsCount"]} mois et en contient ${Object.keys(liste).length}.`);
     for (const [k, v] of Object.entries(liste)) {
-      const m = objet(v), n = Number(k);
-      if (!m || !Number.isInteger(n) || n < 0 || n > 11) { dire(nom, `Mois « ${k} » illisible, non repris.`); continue; }
+      const m = objet(v), n = /^\d{1,2}$/.test(k) ? Number(k) : NaN;
+      if (!m || !(n <= 11)) { dire(nom, `Mois « ${k} » illisible, non repris.`); continue; }
       const ouMois = `${String(n + 1).padStart(2, "0")}/${annee}`, prefixe = `${annee}-${String(n + 1).padStart(2, "0")}-`, jours: Jour[] = [];
-      for (const [iso, jv] of Object.entries(objet(m["days"]) ?? {}).sort(([a], [b]) => a.localeCompare(b))) {
-        const date = lireDate(iso), j = objet(jv);
-        if (!date || !j || !iso.startsWith(prefixe)) { dire(ouMois, `Jour « ${iso} » non repris : date hors du mois ou illisible.`); continue; }
-        const presences: Presence[] = [];
-        for (const [ancien, pv] of Object.entries(objet(j["children"]) ?? {})) {
-          const p = objet(pv), id = /^[123]$/.test(ancien) ? `c${ancien}` : ancien;
-          if (!p || !/^[cr]\d+$/.test(id)) { dire(iso, `Présence « ${ancien} » non reconnue.`); continue; }
-          let qui: Presence["qui"];
-          if (id.startsWith("r")) qui = { type: "relais", prenom: texte(p["name"]).trim(), ancienId: id };
-          else {
-            let e = enfants.get(id);
-            if (!e) { e = creer(id, { prenom: `Enfant ${id.slice(1)}` }); dire("Enfants", `L'enfant ${id} a des présences mais n'est plus dans le profil : repris sous le nom « ${e.prenom} ».`); }
-            qui = { type: "enfant", enfant: e.id };
-          }
-          presences.push(p["absent"] === true ? { qui, absent: true, motif: motif(texte(p["motif"]), iso) } : { qui, absent: false, creneaux: creneaux(p["slots"], iso) });
-        }
-        jours.push({ date, sansAccueil: j["off"] === true ? "inconnu" : null, presences, reunions: creneaux(j["meetings"], iso) });
+      if (lus.has(n)) { dire(ouMois, `Mois présent deux fois : « ${k} » n'est pas repris.`); continue; }
+      lus.add(n);
+      if (m["smicOverride"] != null && m["smicOverride"] !== "") dire(ouMois, "SMIC propre à ce mois, d'une très ancienne copie : non repris, comme dans l'ancien outil.");
+      for (const [iso, jv] of Object.entries(objet(m["days"]) ?? {}).sort(([x], [y]) => x.localeCompare(y))) {
+        const d = lireDate(iso), j = objet(jv);
+        if (!d || !j || !iso.startsWith(prefixe)) { dire(ouMois, `Jour « ${iso} » non repris : date hors du mois ou illisible.`); continue; }
+        const inconnus = Object.keys(j).filter((x) => !["off", "children", "meetings", "slots"].includes(x));
+        if (inconnus.length) dire(iso, `Contenu non reconnu, non repris : ${inconnus.join(", ")}.`);
+        const { presences, confirme } = lirePresences(j, iso), off = j["off"] === true, reunions = creneaux(j["meetings"], iso);
+        if (off && (presences.length || reunions.length)) dire(iso, "Jour sans accueil : les présences ou réunions notées ce jour-là ne sont pas reprises, elles ne comptaient pas.");
+        if (off) jours.push({ date: d, sansAccueil: "inconnu", confirme: false, presences: [], reunions: [] });
+        else if (presences.length || reunions.length) jours.push({ date: d, sansAccueil: null, confirme, presences, reunions });
       }
-      const net = Number(m["netImposable"]), irf = Number(m["irf"]), clos = m["done"] === true;
-      if (!Number.isFinite(net) || !Number.isFinite(irf) || net < 0 || irf < 0) dire(ouMois, "Montant de salaire illisible : à ressaisir.");
-      const montant = (x: number, zeroOk: boolean) => (Number.isFinite(x) && (x > 0 || (x === 0 && zeroOk)) ? eurosEnCentimes(x) : null);
+      const clos = m["done"] === true, net = montant(m["netImposable"], ouMois, "Net imposable"), indemnites = montant(m["irf"], ouMois, "Indemnités");
       // L'ancien outil note 0 aussi bien pour « rien » que pour « pas saisi » : le doute n'est levé que si le mois est terminé.
-      mois.push({ annee, mois: n + 1, netImposable: montant(net, clos), indemnites: montant(irf, clos), presencesValidees: m["verified"] === true, semainesRelues: [], cloture: clos, jours, ...suivi(m) });
+      const saisi = (c: Centimes | null) => (c === 0 && !clos ? null : c);
+      mois.push({ annee, mois: n + 1, netImposable: saisi(net), indemnites: saisi(indemnites), presencesValidees: m["verified"] === true, semainesRelues: [], cloture: clos, jours, ...suivi(m) });
     }
   }
   mois.sort((a, b) => a.annee - b.annee || a.mois - b.mois); annees.sort((a, b) => a.annee - b.annee);
 
-  const tous = [...enfants.values()];
-  const dossier: Dossier = { version: VERSION_DONNEES, prenom: texte(profil?.["firstName"]).trim(), nom: texte(profil?.["lastName"]).trim(), employeur: texte(profil?.["employer"]).trim(), enfants: tous, absences: [], smicAjoutes: [], reglages: REGLAGES_DEPART, annees, mois };
   // L'ancien outil ne connaît ni le SMIC du jour ni le salaire majoré : le contrôle se fait avec ses propres règles.
-  const avant = (a: Annee): Annee => ({ ...a, regleSmic: "janvier" }), sansMajoration = tous.map((e) => ({ ...e, salaireMajore: [] })), fourni = bareme(dossier.smicAjoutes);
+  const tous = [...enfants.values()], sansMajoration = tous.map((e) => ({ ...e, salaireMajore: [] }));
+  const lignes = annees.map((a) => { const l = mois.filter((m) => m.annee === a.annee); return { a, ancien: l.map((m) => bilanMois(m, { ...a, regleSmic: "janvier" }, sansMajoration, fourni)), nouveau: l.map((m) => bilanMois(m, a, tous, fourni)) }; });
+  const finales = lignes.map(({ a, ancien }): Annee => {
+    if (!a.declaree) return a;
+    if (ancien.some((b) => b.smicManquant)) { dire(`Année ${a.annee}`, "Montants déclarés inconnus : le SMIC de cette année manque."); return a; }
+    return { ...a, montantsDeclares: totaliser(ancien) };
+  });
+  const dossier: Dossier = { version: VERSION_DONNEES, prenom: mot(profil?.["firstName"], "Profil", "Prénom"), nom: mot(profil?.["lastName"], "Profil", "Nom"), employeur: mot(profil?.["employer"], "Profil", "Employeur"), enfants: tous, absences: [], smicAjoutes: [], reglages: REGLAGES_DEPART, annees: finales, mois };
   return { dossier, photos, compteRendu: {
     enfants: tous.length, photos: photos.length, avertissements,
-    mois: mois.map((m) => { const a = annees.find((x) => x.annee === m.annee)!; return { annee: m.annee, mois: m.mois, jours: m.jours.length, abattementAncien: abattementMois(m, avant(a), sansMajoration, fourni), abattementNouveau: abattementMois(m, a, tous, fourni) }; }),
-    annees: annees.map((a) => ({ annee: a.annee, ancien: totalAnnee(mois, avant(a), sansMajoration, fourni), nouveau: totalAnnee(mois, a, tous, fourni) }))
+    mois: lignes.flatMap(({ ancien, nouveau }) => ancien.map((b, i) => ({ annee: b.annee, mois: b.mois, jours: mois.find((m) => m.annee === b.annee && m.mois === b.mois)?.jours.length ?? 0, abattementAncien: b.abattement, abattementNouveau: nouveau[i]?.abattement ?? b.abattement }))),
+    annees: lignes.map(({ a, ancien, nouveau }) => ({ annee: a.annee, ancien: totaliser(ancien), nouveau: totaliser(nouveau) }))
   } };
-}
-
-/**
- * Nouvelle reprise pendant la période où les deux outils servent : un mois modifié dans le logiciel
- * n'est jamais remplacé sans demander.
- */
-export function fusionner(actuel: Dossier, repris: Dossier, derniereReprise: string): { readonly dossier: Dossier; readonly remplaces: readonly string[]; readonly aDecider: readonly string[] } {
-  const cle = (m: Mois) => `${m.annee}-${String(m.mois).padStart(2, "0")}`, neufs = new Map(repris.mois.map((m) => [cle(m), m])), remplaces: string[] = [], aDecider: string[] = [];
-  const mois = actuel.mois.map((m) => {
-    const n = neufs.get(cle(m)); neufs.delete(cle(m));
-    if (!n || n.modifieLe <= derniereReprise) return m;
-    if (m.modifieLe > derniereReprise) { aDecider.push(cle(m)); return m; }
-    remplaces.push(cle(m)); return n;
-  });
-  for (const [k, m] of neufs) { mois.push(m); remplaces.push(k); }
-  const connus = new Set(actuel.enfants.map((e) => e.id)), annees = new Set(actuel.annees.map((a) => a.annee));
-  return { dossier: { ...actuel, mois: mois.sort((a, b) => a.annee - b.annee || a.mois - b.mois), enfants: [...actuel.enfants, ...repris.enfants.filter((e) => !connus.has(e.id))], annees: [...actuel.annees, ...repris.annees.filter((a) => !annees.has(a.annee))] }, remplaces, aDecider };
 }

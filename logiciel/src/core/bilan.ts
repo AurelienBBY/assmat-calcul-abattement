@@ -1,9 +1,10 @@
 import { abattementPresence } from "./abattement.ts";
-import { vivants, type Contexte } from "./contexte.ts";
+import { identique, vivants, type Contexte } from "./contexte.ts";
+import { defautPresence } from "./controles.ts";
 import { heuresSup } from "./heures-sup.ts";
 import { commence, etapeMois, type EtapeMois } from "./mois.ts";
 import { repasDuMois, totalRepas, type Repas } from "./repas.ts";
-import { smicPour, type Bareme } from "./smic.ts";
+import { smicAVerifier, smicPour, type Bareme } from "./smic.ts";
 import type { Annee, Enfant, Mois } from "./modele.ts";
 import { arrondirEuro, centimes, somme, type Centimes, type DateIso, type Euros, type Id } from "./types.ts";
 
@@ -55,7 +56,7 @@ export interface Totaux {
   readonly abattement: Centimes;
   readonly parEnfant: readonly DetailEnfant[];
   readonly joursAccueil: number;
-  /** Journées d'enfant à l'horaire incomplet : non comptées, le montant est provisoire. */
+  /** Journées d'enfant à revoir : horaire incomplet (non compté) ou créneaux qui se chevauchent (comptés deux fois). Le montant est provisoire. */
   readonly horairesIncomplets: number;
   /** Au moins un jour d'accueil sans SMIC connu : l'abattement est incomplet, ne pas déclarer. */
   readonly smicManquant: boolean;
@@ -77,7 +78,7 @@ export function bilanMois(mois: Mois, annee: Annee, enfants: readonly Enfant[], 
     if (j.presences.some((p) => !p.absent)) joursAccueil++;
     for (const p of j.presences) {
       const a = abattementPresence(p, j.date, annee, enfants, bareme);
-      if (a.etat === "incomplet" || a.etat === "vide") horairesIncomplets++;
+      if (!p.absent && defautPresence(p.creneaux)) horairesIncomplets++;
       if (a.etat === "sans-smic") smicManquant = true;
       if (a.etat !== "ok") continue;
       const plein = a.minutes >= 480, qui: Beneficiaire = p.qui.type === "enfant" ? { type: "enfant", enfant: p.qui.enfant } : { type: "relais", prenom: p.qui.prenom.trim() };
@@ -88,6 +89,13 @@ export function bilanMois(mois: Mois, annee: Annee, enfants: readonly Enfant[], 
   return { annee: mois.annee, mois: mois.mois, netImposable, indemnites, recu, abattement, resteImposable: centimes(recu - abattement), salaireSaisi: mois.netImposable !== null && mois.indemnites !== null, parEnfant: reunir(details), joursAccueil, horairesIncomplets, smicManquant, repas: repasDuMois(mois, enfants) };
 }
 
+export type Montants = NonNullable<Annee["montantsDeclares"]>;
+/** Le plancher à 0 s'applique une seule fois, sur le total : un mois négatif se déduit des autres. */
+export function totaliser(l: readonly BilanMois[]): Montants {
+  const recu = somme(l.map((x) => x.recu)), abattement = somme(l.map((x) => x.abattement));
+  return { recu, abattement, resteImposable: centimes(Math.max(0, recu - abattement)) };
+}
+
 export interface LigneMois { readonly bilan: BilanMois; readonly etape: EtapeMois; readonly heuresSup: HeuresSupMois }
 export interface BilanAnnee extends Totaux {
   readonly annee: number;
@@ -96,19 +104,23 @@ export interface BilanAnnee extends Totaux {
   readonly mois: readonly LigneMois[];
   /** Numéros des mois clôturés, de 1 à 12. */
   readonly clotures: readonly number[];
-  /** Plancher à 0 appliqué une seule fois, sur le total. */
+  /** Pour une année déclarée, `recu`, `abattement` et `resteImposable` sont les montants enregistrés à la déclaration. */
   readonly resteImposable: Centimes;
+  /** Année déclarée dont le calcul d'aujourd'hui donne autre chose : ce qu'il donne. Sinon null. */
+  readonly recalcul: Montants | null;
+  /** Aucun montant du SMIC daté de cette année : le dernier connu a servi. */
+  readonly smicAVerifier: boolean;
   readonly heuresSupMinutes: number;
 }
 /** `seulementClotures` : montant provisoire d'une année en cours. */
 export function bilanAnnee(mois: readonly Mois[], reglages: Annee, ctx: Pick<Contexte, "enfants" | "aujourdhui">, bareme: Bareme, seulementClotures = false): BilanAnnee {
   const tous = vivants(mois).filter((m) => m.annee === reglages.annee).sort((a, b) => a.mois - b.mois);
-  const l = tous.filter((m) => m.cloture || (!seulementClotures && commence(m))).map((m): LigneMois => ({ bilan: bilanMois(m, reglages, ctx.enfants, bareme), etape: etapeMois(m, ctx), heuresSup: heuresSupMois(m, ctx.aujourdhui) }));
-  const b = l.map((x) => x.bilan), recu = somme(b.map((x) => x.recu)), abattement = somme(b.map((x) => x.abattement)), total = (f: (x: BilanMois) => number) => b.reduce((t, x) => t + f(x), 0);
+  const l = tous.filter((m) => m.cloture || (!seulementClotures && commence(m))).map((m): LigneMois => ({ bilan: bilanMois(m, reglages, ctx.enfants, bareme), etape: etapeMois(m, ctx), heuresSup: heuresSupMois(m, m.cloture ? null : ctx.aujourdhui) }));
+  const b = l.map((x) => x.bilan), calcul = totaliser(b), montants = (reglages.declaree ? reglages.montantsDeclares : null) ?? calcul, total = (f: (x: BilanMois) => number) => b.reduce((t, x) => t + f(x), 0);
   return {
     annee: reglages.annee, declaree: reglages.declaree, mois: l, clotures: tous.filter((m) => m.cloture).map((m) => m.mois),
-    netImposable: somme(b.map((x) => x.netImposable)), indemnites: somme(b.map((x) => x.indemnites)), recu, abattement, resteImposable: centimes(Math.max(0, recu - abattement)),
-    parEnfant: reunir(b.flatMap((x) => x.parEnfant)), joursAccueil: total((x) => x.joursAccueil), horairesIncomplets: total((x) => x.horairesIncomplets), smicManquant: b.some((x) => x.smicManquant),
+    netImposable: somme(b.map((x) => x.netImposable)), indemnites: somme(b.map((x) => x.indemnites)), ...montants, recalcul: identique(montants, calcul) ? null : calcul,
+    parEnfant: reunir(b.flatMap((x) => x.parEnfant)), joursAccueil: total((x) => x.joursAccueil), horairesIncomplets: total((x) => x.horairesIncomplets), smicManquant: b.some((x) => x.smicManquant), smicAVerifier: smicAVerifier(reglages, bareme),
     repas: totalRepas(b.map((x) => x.repas)), heuresSupMinutes: l.reduce((t, x) => t + x.heuresSup.duesMinutes, 0)
   };
 }
@@ -121,12 +133,26 @@ export function smicsDeLAnnee(reglages: Annee, bareme: Bareme): { readonly du: D
 }
 
 // --- Déclaration
+export type ManqueAnnee =
+  /** `mois` : numéros concernés, de 1 à 12. */
+  | { readonly type: "mois-a-cloturer" | "horaires-incomplets" | "salaire-a-saisir"; readonly mois: readonly number[] }
+  | { readonly type: "smic-manquant" | "smic-a-verifier" };
+/** Vide : l'année peut être déclarée. À demander sur le bilan de tous les mois. */
+export function manqueAuBilan(b: BilanAnnee): ManqueAnnee[] {
+  const dans = (f: (x: BilanMois) => boolean) => b.mois.filter((x) => f(x.bilan)).map((x) => x.bilan.mois), l: ManqueAnnee[] = [];
+  const ouverts = Array.from({ length: 12 }, (_, i) => i + 1).filter((m) => !b.clotures.includes(m)), horaires = dans((x) => x.horairesIncomplets > 0), salaires = dans((x) => !x.salaireSaisi);
+  if (ouverts.length) l.push({ type: "mois-a-cloturer", mois: ouverts });
+  if (horaires.length) l.push({ type: "horaires-incomplets", mois: horaires });
+  if (salaires.length) l.push({ type: "salaire-a-saisir", mois: salaires });
+  if (b.smicManquant) l.push({ type: "smic-manquant" }); else if (b.smicAVerifier) l.push({ type: "smic-a-verifier" });
+  return l;
+}
 /** Place de l'assistante maternelle sur la déclaration : premier ou second nom. */
 export type Declarant = 1 | 2;
 export type CaseRevenu = "1AJ" | "1BJ";
 export type CaseAbattement = "1GA" | "1HA";
 export interface Declaration {
-  /** Tant que les 12 mois ne sont pas clôturés (année déclarée comprise dans ce cas : montants définitifs). */
+  /** Il manque encore quelque chose (`manqueAuBilan`). Jamais pour une année déclarée. */
   readonly provisoire: boolean;
   /** Choix le plus avantageux ; à égalité, avec l'abattement. */
   readonly choix: "avec" | "sans";
@@ -141,11 +167,11 @@ export interface Declaration {
 }
 /** null si un SMIC manque : aucun montant à déclarer ne peut être donné. */
 export function declaration(b: BilanAnnee, declarant: Declarant = 1): Declaration | null {
-  if (b.smicManquant) return null;
+  if (b.smicManquant && !b.declaree) return null;
   const recu = arrondirEuro(b.recu), abattement = arrondirEuro(centimes(Math.min(b.abattement, b.recu))), reste = Math.max(0, recu - abattement) as Euros, sans = arrondirEuro(b.netImposable);
   const avecAbattement = b.resteImposable <= b.netImposable, revenu: CaseRevenu = declarant === 2 ? "1BJ" : "1AJ", abatt: CaseAbattement = declarant === 2 ? "1HA" : "1GA";
   return {
-    provisoire: !b.declaree && b.clotures.length < 12, choix: avecAbattement ? "avec" : "sans",
+    provisoire: !b.declaree && manqueAuBilan(b).length > 0, choix: avecAbattement ? "avec" : "sans",
     avec: { recu, abattement, resteImposable: reste }, sans: { resteImposable: sans },
     cases: { revenu: { case: revenu, montant: avecAbattement ? recu : sans }, abattement: { case: abatt, montant: avecAbattement ? abattement : null } },
     papier: avecAbattement ? { revenu: reste, abattement } : { revenu: sans, abattement: null }
