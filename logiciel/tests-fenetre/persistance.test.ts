@@ -4,7 +4,7 @@
  */
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { spawn, type ChildProcess } from "node:child_process";
+import { spawn, spawnSync, type ChildProcess } from "node:child_process";
 import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -26,7 +26,11 @@ async function avecFenetre<T>(donnees: string, faire: (js: (code: string) => Pro
     const js = (code: string) => pilote("POST", `/session/${s.sessionId}/execute/sync`, { script: code, args: [] });
     try { return await faire(js, async (f) => writeFileSync(f, Buffer.from((await pilote("GET", `/session/${s.sessionId}/screenshot`)) as string, "base64"))); }
     finally { await pilote("DELETE", `/session/${s.sessionId}`).catch(() => undefined); }
-  } finally { p.kill(); await attendre(400); }
+  } finally {
+    p.kill();
+    // Sur une machine chargée, le logiciel met un moment à s'arrêter et garde ses données ouvertes.
+    for (let i = 0; i < 100 && spawnSync("pgrep", ["-f", binaire]).status === 0; i++) await attendre(100);
+  }
 }
 async function jusqua(js: (c: string) => Promise<unknown>, condition: string): Promise<void> {
   for (let i = 0; i < 60; i++) { if (await js(`return Boolean(${condition})`)) return; await attendre(150); }

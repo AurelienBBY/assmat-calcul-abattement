@@ -92,7 +92,7 @@ Les lots 4 et 5 se ressemblent : la fiche du jour appartient au lot 4, le lot 5 
 ## 8. Risques suivis
 | Risque | Parade |
 |---|---|
-| Règle du SMIC du jour non confirmée | Règle réglable par année, les deux montants affichés, à trancher avant la déclaration du printemps 2027 |
+| Montant différent de l'ancien outil en 2026 | Les deux montants affichés à la reprise, avec l'explication (SMIC du jour) |
 | Affichage différent entre Windows et Mac | Essais automatiques sur les deux dès la vague 1 |
 | Avertissement de Windows à l'installation | Installation accompagnée au début, signature payante à décider plus tard |
 | Perte de l'ordinateur | Rappel de copie, restauration testée |
@@ -105,7 +105,10 @@ Les lots 4 et 5 se ressemblent : la fiche du jour appartient au lot 4, le lot 5 
 | 1. Stockage | Fait, contrôlé, corrigé |
 | 2. Calculs complets | Fait, contrôlé, corrigé |
 | 3. Composants | Fait, contrôlé, corrigé |
-| 4 à 12 | À faire |
+| 4. Saisie semaine | Fait, contrôlé, corrections en cours |
+| 5. Tableau, jour par jour, absences | Fait, contrôlé, corrections en cours |
+| 6. Salaire, bilan, photos | Fait, contrôlé, corrections en cours |
+| 7 à 12 | À faire |
 
 **Prochaine action** : essai du point d'arrêt A par le propriétaire, puis vague 2 (lots 4, 5, 6).
 
@@ -114,5 +117,7 @@ Les lots 4 et 5 se ressemblent : la fiche du jour appartient au lot 4, le lot 5 
 - **Lot 9** : restaurer par `remplacerDossier` et `ecrirePhoto`, jamais en copiant un fichier sur `donnees.sqlite`. Prévoir la restauration quand la base est abîmée.
 - **Lot 7** : enregistrer `montantsDeclares` au moment de déclarer (`declarerAnnee` le fait).
 - **Lots 5 et 8** : avant un changement de SMIC, de règle ou de majoration, appeler `effetReglage`.
-- **Règles à confirmer** : SMIC du jour, repas fournis par les parents (tarifs 5,45 € et 5,50 € non vérifiés).
+- **SMIC du jour : confirmé** par la doctrine fiscale (BOFiP BOI-RSA-CHAMP-10-20-10, remarque après le § 490 : SMIC brut en vigueur pendant la période de garde). L'ancien outil, qui garde celui de janvier, donne un abattement trop bas quand le SMIC monte en cours d'année.
+- **Repas fournis par les parents : imposables** (même texte, § 460 : les prestations en nature entrent dans le total). Lot 7 : les ajouter au « reçu » de l'année, avec la valeur du contrat ou le forfait de l'année ; 5,45 € cité pour 2025, forfait 2026 à confirmer sur impots.gouv.fr.
+- **Lot 7** : heures supplémentaires exonérées (cases 1GH/1HH) : vérifier sur une vraie fiche si le net imposable les exclut déjà.
 - Aucun essai n'a encore été fait avec un vrai lecteur d'écran, ni dans WebView2 autrement que par la fabrication.
