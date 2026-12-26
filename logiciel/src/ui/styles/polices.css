@@ -1,0 +1,6 @@
+/* Polices livrées avec le logiciel. Les petits fichiers « extra » de @fontsource sont laissés de côté :
+   Vite les écrirait en « data: » dans la feuille, ce que la politique de sécurité (font-src 'self') refuse. */
+@font-face{ font-family: "Figtree Variable"; font-weight: 300 900; font-display: swap; src: url("@fontsource-variable/figtree/files/figtree-latin-wght-normal.woff2") format("woff2"); unicode-range: U+0-FF, U+131, U+152-153, U+2C6, U+2DA, U+2DC, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215; }
+@font-face{ font-family: "Figtree Variable"; font-weight: 300 900; font-display: swap; src: url("@fontsource-variable/figtree/files/figtree-latin-ext-wght-normal.woff2") format("woff2"); unicode-range: U+100-130, U+132-151, U+154-2C5, U+2C7, U+1E00-1EFF; }
+@font-face{ font-family: "Gabarito Variable"; font-weight: 400 900; font-display: swap; src: url("@fontsource-variable/gabarito/files/gabarito-latin-wght-normal.woff2") format("woff2"); unicode-range: U+0-FF, U+131, U+152-153, U+2C6, U+2DA, U+2DC, U+2000-206F, U+20AC, U+2122, U+2212; }
+@font-face{ font-family: "Gabarito Variable"; font-weight: 400 900; font-display: swap; src: url("@fontsource-variable/gabarito/files/gabarito-latin-ext-wght-normal.woff2") format("woff2"); unicode-range: U+100-130, U+132-151, U+154-2C5, U+2C7, U+1E00-1EFF; }
