@@ -2,7 +2,7 @@
   /** Un petit calendrier à gauche, la journée choisie à droite. */
   import { tick } from "svelte";
   import { datesDuMois, jourSemaine } from "../../../core/calendrier.ts";
-  import { moisEnCours, pointsACompleter } from "../../../core/mois.ts";
+  import { pointsACompleter } from "../../../core/mois.ts";
   import type { DateIso } from "../../../core/types.ts";
   import { Bouton, peutQuitter } from "../../composants/index.ts";
   import { dateLongue, pluriel } from "../../formats.ts";
@@ -11,11 +11,13 @@
   import { figer } from "../tableau/figer.svelte.ts";
   import FinPresences from "../tableau/FinPresences.svelte";
   import { creerColonnes, etatEnMots, MOTIFS, MOTIFS_ENFANT, type Colonne } from "../tableau/grille.ts";
+  import { secondClic } from "../tableau/clic.ts";
   import MoisVide from "../tableau/MoisVide.svelte";
+  import ViderMois from "../tableau/ViderMois.svelte";
 
   const { ouvert }: { ouvert: MoisOuvert } = $props();
   const mois = $derived(ouvert.mois), enfants = $derived(ouvert.etat.dossier.enfants), aujourdhui = $derived(ouvert.ctx.aujourdhui);
-  const limite = $derived(moisEnCours({ annee: ouvert.annee, mois: ouvert.numero }, aujourdhui) ? aujourdhui : null);
+  const limite = $derived(aujourdhui); // même borne que l'en-tête
   const calculer = creerColonnes();
   const tous = $derived(calculer(mois, datesDuMois(ouvert.annee, ouvert.numero), { enfants }, limite));
   const aCompleter = $derived(ouvert.verrou ? [] : [...new Set(pointsACompleter(mois, enfants, limite).map((p) => p.date))]);
@@ -78,10 +80,11 @@
   </div>
   <div class="droite">
     <div class="rangee navigue">
-      {#if suivantACompleter}<Bouton genre="principal" onclick={() => { void choisir(suivantACompleter, "journee"); }}>Suivant à compléter : {dateLongue(suivantACompleter)}</Bouton>{/if}
+      {#if suivantACompleter}<Bouton genre="principal" onclick={(e) => { if (!secondClic(e)) void choisir(suivantACompleter, "journee"); }}>Suivant à compléter : {dateLongue(suivantACompleter)}</Bouton>{/if}
     </div>
     {#if date}<section bind:this={journee} tabindex="-1" aria-label={`Journée du ${dateLongue(date)}`}><FicheJour {ouvert} {date} large /></section>{/if}
     {#if !reste.valeur.length}<FinPresences {ouvert} />{/if}
+    <ViderMois {ouvert} />
   </div>
 </div>
 {/if}

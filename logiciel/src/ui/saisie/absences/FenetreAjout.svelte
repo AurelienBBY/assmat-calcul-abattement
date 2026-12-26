@@ -17,6 +17,7 @@
   import { dateLongue, pluriel } from "../../formats.ts";
   import type { Ensemble, MoisOuvert } from "../ouvert.svelte.ts";
   import { MOTIFS, MOTIFS_ENFANT, texteCreneau, titreJour } from "../tableau/grille.ts";
+  import { secondClic } from "../tableau/clic.ts";
   import ChampDate from "./ChampDate.svelte";
   import ListeAbsences from "./ListeAbsences.svelte";
   import { expliquer, type Faute } from "./refus.ts";
@@ -48,10 +49,13 @@
     du = jour; au = null; motif = "conges"; enfant = enfants[0]?.id ?? null; motifEnfant = "malade"; prenom = ""; faute = null; enAttente = null;
     arrivee = 540 as Minutes; depart = 1020 as Minutes;
   }
+  /** La fenêtre vient de changer de contenu ou de se fermer : le second clic d'un double clic tomberait sur un autre bouton, ou sur le fond, qui la ferme. */
+  let change = -Infinity;
+  function ecarter(e: MouseEvent): void { if (secondClic(e) && performance.now() - change < 600) { e.preventDefault(); e.stopPropagation(); } }
   async function aller(e: Etape): Promise<void> {
     if (e !== "confirmer" && etape !== "confirmer") vider();
     if (e === "reunion") arrivee = depart = null;
-    etape = e; faute = null; await tick();
+    etape = e; faute = null; change = performance.now(); await tick();
     zone?.querySelector<HTMLElement>("input:checked, input[type=text], button")?.focus();
   }
 
@@ -63,12 +67,13 @@
   }
   function ecrire(e: Ensemble, phrase: string): void {
     const cible = du;
-    onfermer();
+    change = performance.now(); onfermer();
     ouvert.changerEnsemble(e, phrase);
     if (cible?.startsWith(ouvert.cle)) ouvert.jour = cible;
   }
   const enregistres = (n: number): string => `${pluriel(n, "jour")} ${n > 1 ? "enregistrés" : "enregistré"}.`;
-  function enregistrer(): void {
+  function enregistrer(e: MouseEvent): void {
+    if (secondClic(e)) return; // « Effacer et enregistrer » prend la place d'« Enregistrer »
     if (etape === "confirmer" && enAttente) { ecrire(enAttente.ecrire, enAttente.phrase); return; }
     if (!du || !fin) { void refuser({ champ: "du", texte: "Indiquer la date." }); return; }
     const ctx = ouvert.ctx, mois = dossier.mois;
@@ -76,8 +81,8 @@
       const r = poserAbsence(mois, ctx, { id: crypto.randomUUID() as Id, du, au: fin, motif, modifieLe: ctx.maintenant, supprimeLe: null });
       if (r.etat === "refuse") { void refuser(expliquer(r, { rtt: rtt?.droit })); return; }
       const remplis = new Set(vivants(mois).filter((m) => m.jours.length).map((m) => `${m.annee}-${m.mois}`)), plusTard = r.dates.some((d) => !remplis.has(`${anneeDe(d)}-${moisDe(d)}`));
-      const phrase = `${MOTIFS[motif].nom} : ${enregistres(r.dates.length)}${plusTard ? " Les mois à venir seront remplis avec cette absence." : ""}`, e: Ensemble = { mois: r.mois, absences: [r.absence] };
-      if (r.saisiesEffacees.length) { enAttente = { ecrire: e, phrase, effacees: r.saisiesEffacees, depuis: "absence" }; void aller("confirmer"); } else ecrire(e, phrase);
+      const phrase = `${MOTIFS[motif].nom} : ${enregistres(r.dates.length)}${plusTard ? " Les mois à venir seront remplis avec cette absence." : ""}`, neuf: Ensemble = { mois: r.mois, absences: [r.absence] };
+      if (r.saisiesEffacees.length) { enAttente = { ecrire: neuf, phrase, effacees: r.saisiesEffacees, depuis: "absence" }; void aller("confirmer"); } else ecrire(neuf, phrase);
     } else if (etape === "enfant") {
       if (!enfant) return;
       const r = poserAbsenceEnfant(mois, ctx, { enfant, du, au: fin, motif: motifEnfant });
@@ -134,6 +139,7 @@
   <Bouton genre="principal" onclick={enregistrer}>{etape === "confirmer" ? "Effacer et enregistrer l'absence" : "Enregistrer"}</Bouton>
 {/snippet}
 
+<svelte:window onclickcapture={ecarter} />
 <Fenetre {ouverte} titre={TITRES[etape]} {onfermer} onretour={etape === "choix" ? undefined : () => { void aller(etape === "confirmer" ? enAttente?.depuis ?? "choix" : "choix"); }} pied={etape === "choix" || etape === "liste" ? undefined : boutons}>
   <!-- L'erreur s'efface dès la frappe, jamais en quittant le champ : la fenêtre changerait de hauteur sous la souris et le clic sur « Enregistrer » serait perdu. -->
   <div class="zone" bind:this={zone} oninput={() => { faute = null; }}>
