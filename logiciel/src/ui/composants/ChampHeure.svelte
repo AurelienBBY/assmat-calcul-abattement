@@ -42,7 +42,7 @@
   {#snippet children(lien)}
     <div class={["cadre", { faux: lien["aria-invalid"] || (attendue && valeur === null && !s.enCours), desactive }]}>
       <button type="button" tabindex="-1" aria-label={`${champ.etiquette} : ${pas} minutes plus tôt`} disabled={desactive} onclick={() => avancer(-1, pas)}><Icone nom="moins" /></button>
-      <input {...lien} bind:this={entree} type="text" role="spinbutton" aria-valuemin={0} aria-valuemax={FIN} aria-valuenow={valeur ?? undefined} aria-valuetext={s.enCours ? s.texte : vocal}
+      <input {...lien} data-incompris={s.incompris || undefined} bind:this={entree} type="text" role="spinbutton" aria-valuemin={0} aria-valuemax={FIN} aria-valuenow={valeur ?? undefined} aria-valuetext={s.enCours ? s.texte : vocal}
         autocomplete="off" class="nombre" placeholder={attendue ? "?" : undefined} disabled={desactive} value={s.texte}
         onfocus={(e) => e.currentTarget.select()} oninput={(e) => s.frapper(e.currentTarget.value)} onblur={() => s.valider()} onkeydown={clavier} />
       <button type="button" tabindex="-1" aria-label={`${champ.etiquette} : ${pas} minutes plus tard`} disabled={desactive} onclick={() => avancer(1, pas)}><Icone nom="plus" /></button>

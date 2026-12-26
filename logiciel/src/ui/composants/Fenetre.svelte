@@ -5,7 +5,7 @@
 
   /**
    * Le foyer va sur l'élément marqué `data-premier`, sinon sur la fenêtre elle-même, et revient d'où il venait à la fermeture.
-   * Entrée dans un champ déclenche le premier bouton principal.
+   * Entrée dans un champ déclenche le premier bouton principal. Aucun bouton principal n'agit tant qu'un champ est incompris.
    */
   interface Props {
     ouverte: boolean;
@@ -57,9 +57,17 @@
       e.preventDefault();
       b.focus(); // le champ quitté enregistre d'abord sa valeur
       await tick();
-      if (champ.getAttribute("aria-invalid") === "true") champ.focus();
-      else if (b.isConnected && !b.disabled) b.click();
+      if (b.isConnected && !b.disabled) b.click();
     }
+  }
+  /** Un montant ou une heure incompris retient la fenêtre : valider ferait perdre ce qui a été tapé. */
+  function retenir(e: MouseEvent): void {
+    if (!(e.target instanceof Element) || !e.target.closest('[data-genre="principal"]')) return;
+    const champ = boite?.querySelector<HTMLElement>("[data-incompris]");
+    if (!champ) return;
+    e.preventDefault();
+    e.stopPropagation();
+    champ.focus();
   }
   /** Fermer seulement si le clic a commencé ET fini sur le fond : sélectionner du texte ne ferme pas. */
   let fond = false;
@@ -71,7 +79,7 @@
 </script>
 
 <!-- svelte-ignore a11y_no_noninteractive_element_interactions, a11y_click_events_have_key_events (le clavier passe par Échap et « Fermer ») -->
-<dialog bind:this={boite} class={{ large }} aria-labelledby={id} tabindex="-1" onkeydown={clavier}
+<dialog bind:this={boite} class={{ large }} aria-labelledby={id} tabindex="-1" onkeydown={clavier} onclickcapture={retenir}
   oncancel={(e) => { if (e.target === boite) { e.preventDefault(); onfermer(); } }}
   onclose={(e) => { if (e.target === boite && ouverte) onfermer(); }}
   onpointerdown={(e) => { fond = surFond(e); }} onclick={(e) => { if (fond && surFond(e)) onfermer(); fond = false; }}>

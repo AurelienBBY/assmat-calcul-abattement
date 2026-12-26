@@ -26,7 +26,7 @@
 <Champ {...champ} erreur={s.incompris ? "Montant non compris. Exemple : 1 850,40." : erreur}>
   {#snippet children(lien)}
     <div class={["cadre", { grand, faux: lien["aria-invalid"], desactive }]}>
-      <input {...lien} bind:this={entree} type="text" inputmode="decimal" autocomplete="off" class="nombre" disabled={desactive} value={s.texte}
+      <input {...lien} data-incompris={s.incompris || undefined} bind:this={entree} type="text" inputmode="decimal" autocomplete="off" class="nombre" disabled={desactive} value={s.texte}
         onfocus={(e) => e.currentTarget.select()} oninput={(e) => s.frapper(e.currentTarget.value)} onblur={() => s.valider()} onkeydown={clavier} />
       <span aria-hidden="true">€</span>
     </div>

@@ -33,6 +33,8 @@ test("fenêtre : Entrée enregistre le champ puis valide ; un texte incompris re
   const m = p.getByRole("dialog").getByLabel("Net imposable");
   await m.fill("12,345"); await p.keyboard.press("Enter");
   assert.equal(await p.locator("dialog[open]").count(), 1); assert.equal(await m.inputValue(), "12,345");
+  await p.getByRole("button", { name: "Enregistrer" }).click(); // à la souris aussi
+  assert.equal(await m.inputValue(), "12,345"); assert.ok(await m.evaluate((e) => e === document.activeElement));
   await m.fill("99,90"); await p.keyboard.press("Enter"); await p.locator("dialog[open]").waitFor({ state: "detached" });
   assert.equal(await p.getByLabel("Net imposable du mois").inputValue(), "99,90");
   await p.close();
