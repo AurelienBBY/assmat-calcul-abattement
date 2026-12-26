@@ -39,6 +39,7 @@
     if (ouvert) { ouvert = false; return; }
     if (!s.valider()) { entree?.focus(); return; }
     ouvert = true; await viser(valeur ?? repere);
+    grille?.scrollIntoView({ block: "center" }); // sinon le pied de la fenêtre peut le couvrir
   }
   function choisir(d: DateIso): void { ouvert = false; onchange(d); bouton?.focus(); }
   function clavier(e: KeyboardEvent): void {

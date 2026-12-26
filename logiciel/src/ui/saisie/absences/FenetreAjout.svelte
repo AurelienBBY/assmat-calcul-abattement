@@ -36,7 +36,7 @@
   const dossier = $derived(ouvert.etat.dossier), premier = $derived(bornesMois(ouvert.annee, ouvert.numero).premier), fin = $derived(au ?? du);
   const enfants = $derived(ouvert.enfants.filter((e) => e.dernierJour === null || e.dernierJour >= premier));
   const rtt = $derived(ouverte && etape === "absence" ? bilanRtt(dossier.mois, ouvert.ctx, du ? anneeDe(du) : ouvert.annee) : null);
-  const motifs = $derived((["conges", "arret", "formation", "rtt", "autre"] as const).filter((m) => m !== "rtt" || rtt || motif === "rtt").map((m) => ({ valeur: m, texte: MOTIFS[m].nom })));
+  const motifs = $derived((["conges", "arret", "formation", "rtt", "autre"] as const).filter((m) => m !== "rtt" || rtt || motif === "rtt").map((m) => ({ valeur: m, texte: m === "autre" ? "Autre" : MOTIFS[m].nom })));
   const jours = $derived(du && fin && du <= fin ? joursOuvres(du, fin).length : null);
   const prenomEnfant = $derived(enfants.find((e) => e.id === enfant)?.prenom);
 

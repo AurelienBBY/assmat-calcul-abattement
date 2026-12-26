@@ -46,7 +46,7 @@
         {const p = $derived(periode(a.du, a.au))}
         <li>
           <span><b>{MOTIFS[a.motif].nom}</b> ({MOTIFS[a.motif].code}), {pluriel(a.dates.length, "jour")}<br />{p}</span>
-          {#if a.verrouillee}<span class="petit doux">Mois clôturé</span>{:else}<Bouton aria-label={`Retirer : ${MOTIFS[a.motif].nom}, ${p}`} onclick={() => { void retirer(a, n); }}>Retirer</Bouton>{/if}
+          {#if a.verrouillee}<span class="petit doux">Clôturé</span>{:else}<Bouton aria-label={`Retirer : ${MOTIFS[a.motif].nom}, ${p}`} onclick={() => { void retirer(a, n); }}>Retirer</Bouton>{/if}
         </li>
       {/each}
     </ul>
