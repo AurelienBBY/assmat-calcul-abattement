@@ -33,8 +33,10 @@
       else if (m.type === "a-completer") {
         const par = new Map<DateIso, Point[]>(); for (const p of m.points) par.set(p.date, [...(par.get(p.date) ?? []), p]);
         const jours = [...par];
-        presences(`${pluriel(jours.length, "jour")} à compléter`, jours[0]?.[0] ?? null);
-        if (jours.length <= JOURS_MAX) for (const [date, points] of jours) l.push({ cle: date, ton: "manque", titre: dateLongue(date), detail: points.map(dire).join(" ; "), bouton: "Compléter", aller: vers(date) });
+        const detail = `${pluriel(jours.length, "jour")} à compléter`;
+        if (jours.length > JOURS_MAX) { presences(detail, jours[0]?.[0] ?? null); continue; }
+        l.push({ cle: "presences", ton: "manque", titre: "Présences", detail });
+        for (const [date, points] of jours) l.push({ cle: date, ton: "manque", titre: dateLongue(date), detail: points.map(dire).join(" ; "), bouton: "Compléter", aller: vers(date) });
       }
     }
     if (!l.length) l.push({ cle: "presences", ton: "fait", titre: "Présences", detail: "validées" });

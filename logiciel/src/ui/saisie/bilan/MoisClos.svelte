@@ -6,7 +6,7 @@
   import { majuscule, moisAnnee } from "../../formats.ts";
   import type { MoisOuvert } from "../ouvert.svelte.ts";
 
-  const { ouvert, fete, onrouvert }: { ouvert: MoisOuvert; fete: boolean; onrouvert: () => void } = $props();
+  const { ouvert, fete }: { ouvert: MoisOuvert; fete: boolean } = $props();
   const nom = $derived(moisAnnee(ouvert.annee, ouvert.numero)), declaree = $derived(ouvert.verrou === "annee-declaree");
   const ECLATS = ["#ff7a5c", "#ffd45e", "#5aa9ff", "#8bd9b0", "#b79bf5"];
   let demande = $state(false);
@@ -14,7 +14,7 @@
   async function confirmer(): Promise<void> {
     demande = false;
     await tick(); // la fenêtre rend d'abord le foyer
-    if (ouvert.changer((m, ctx) => { const r = rouvrir(m, ctx); return r.etat === "rouvert" ? r.mois : m; })) { ouvert.etat.message = { texte: `${majuscule(nom)} est rouvert.` }; onrouvert(); }
+    if (ouvert.changer((m, ctx) => { const r = rouvrir(m, ctx); return r.etat === "rouvert" ? r.mois : m; })) { ouvert.etat.message = { texte: `${majuscule(nom)} est rouvert.` }; }
   }
 </script>
 

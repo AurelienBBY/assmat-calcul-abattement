@@ -4,7 +4,7 @@
   const LIGNES: readonly { readonly nom: string; readonly montant: string; readonly rang?: 1 | 2 | "non" }[] = [
     { nom: "Salaire brut", montant: "1 580,00" }, { nom: "Cotisations", montant: "− 345,44" },
     { nom: "Net imposable", montant: "1 234,56", rang: 1 }, { nom: "Indemnités d'entretien", montant: "73,45", rang: 2 }, { nom: "Indemnités de repas", montant: "50,00", rang: 2 },
-    { nom: "Net payé", montant: "1 358,01", rang: "non" }, { nom: "Net imposable cumulé", montant: "7 407,36", rang: "non" }
+    { nom: "Net payé", montant: "1 311,20", rang: "non" }, { nom: "Net imposable cumulé", montant: "7 407,36", rang: "non" }
   ];
 </script>
 
@@ -28,7 +28,7 @@
   i { justify-self: end; font-style: normal; font-weight: 800; font-size: var(--t-note); }
   .fiche .bon { background: var(--marque); font-weight: 700; }
   .fiche .retrait { background: transparent; color: inherit; }
-  .fiche .actif { box-shadow: inset 0 0 0 3px var(--encre); border-radius: .3rem; }
+  .fiche .actif { box-shadow: inset 0 0 0 3px var(--encre); border-color: transparent; border-radius: .3rem; }
   .bon i { display: grid; place-content: center; width: 1.6rem; height: 1.6rem; border-radius: 50%; background: var(--encre); color: var(--sur-encre); }
   .non { color: var(--doux); }
   .non b { font-weight: 500; text-decoration: line-through; }

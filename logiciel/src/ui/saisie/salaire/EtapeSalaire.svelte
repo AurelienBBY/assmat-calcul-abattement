@@ -39,14 +39,14 @@
     {#if ouvert.verrou}
       <p>{ouvert.verrou === "annee-declaree" ? `Année ${ouvert.annee} déclarée : ces montants ne changent plus.` : "Mois clôturé. Pour corriger, rouvrir le mois à l'étape Bilan."}</p>
       <dl>
-        {#each CHAMPS as c (c.champ)}{@const v = ouvert.mois[c.champ]}<div><dt>{c.titre.slice(3)}</dt><dd class="nombre">{v === null ? "pas saisi" : montant(v)}</dd></div>{/each}
+        {#each CHAMPS as c (c.champ)}{const v = $derived(ouvert.mois[c.champ])}<div><dt>{c.titre.slice(3)}</dt><dd class="nombre">{v === null ? "pas saisi" : montant(v)}</dd></div>{/each}
       </dl>
     {:else}
       <p>Ils disent ce qui a été reçu. L'abattement, calculé avec les présences, en sera retiré à l'étape 3.</p>
       <div class="colonnes">
         <div class="champs">
           {#each CHAMPS as c (c.champ)}
-            <div onfocusin={() => { actif = c.rang; }} onfocusout={() => { actif = null; }}>
+            <div onfocusin={() => { actif = c.rang; }} oninput={() => { trop[c.champ] = ""; }} onfocusout={() => { actif = null; }}>
               <ChampMontant etiquette={c.titre} aide={c.aide} grand valeur={ouvert.mois[c.champ]} erreur={trop[c.champ] || undefined} onchange={(v) => saisir(c.champ, v)} />
               <p class="signale" role="status">{#if signale[c.champ] !== null}Les autres mois : environ {montant(signale[c.champ] as Centimes)}. La virgule est-elle bien placée ? Le montant est enregistré tel quel.{/if}</p>
             </div>

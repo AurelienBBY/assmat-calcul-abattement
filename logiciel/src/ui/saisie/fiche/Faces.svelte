@@ -76,13 +76,13 @@
 <svelte:window ondragover={(e) => e.preventDefault()} ondrop={(e) => deposer(e, null)} />
 
 {#if agrandie && adresses[agrandie].url}
-  {@const face = agrandie}
+  {const face = $derived(agrandie)}
   <Visionneuse url={adresses[face].url ?? ""} nom={`${majuscule(face)} de la fiche`} onpivoter={fige ? undefined : () => { void tourner(face); }} onretour={() => { agrandie = null; void viser(`[data-face=${face}] .vignette`); }} />
 {:else}
   <p class="doux" role="status">{resume}</p>
   <div class="faces" bind:this={zone}>
     {#each FACES as face (face)}
-      {@const url = adresses[face].url} {@const nom = majuscule(face)}
+      {const url = $derived(adresses[face].url)} {const nom = $derived(majuscule(face))}
       <!-- svelte-ignore a11y_no_static_element_interactions (le dépôt double le bouton, accessible au clavier) -->
       <figure data-face={face} class={{ survol: survol === face }} aria-busy={occupe === face}
         ondragenter={() => { if (!fige) survol = face; }} ondragover={(e) => { e.preventDefault(); if (!fige) survol = face; }}

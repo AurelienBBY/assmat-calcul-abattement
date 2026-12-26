@@ -11,7 +11,7 @@
 </script>
 
 <Fenetre {ouverte} large titre={`Abattement, ${nom}`} {onfermer}>
-  {@const b = bilanDe(ouvert)} {@const periodes = periodesSmic(ouvert)} {@const r = ouvert.reglages}
+  {const b = $derived(bilanDe(ouvert))} {const periodes = $derived(periodesSmic(ouvert))} {const r = $derived(ouvert.reglages)}
   <p>Pour chaque enfant et chaque jour de {duree(JOURNEE_PLEINE)} ou plus : {COEFFICIENT} fois le SMIC horaire. En dessous, en proportion.</p>
   {#each periodes as p (p.du)}
     <section>
@@ -27,7 +27,7 @@
               <thead><tr><th scope="col">Enfant</th><th scope="col">Jours de 8 h ou plus</th><th scope="col">Jours de moins de 8 h</th><th scope="col">Abattement</th></tr></thead>
               <tbody>
                 {#each p.bilan.parEnfant as d, k (k)}
-                  <tr><th scope="row">{nomDe(ouvert, d.qui)}{#if d.majore}<span class="petit doux"> (salaire majoré)</span>{/if}</th><td>{d.joursPleins}</td><td>{d.joursPartiels}{#if d.joursPartiels}<span class="petit doux"> ({duree(d.minutesPartielles)})</span>{/if}</td><td>{montant(d.montant)}</td></tr>
+                  <tr><th scope="row">{nomDe(ouvert, d.qui)}{#if d.majore}{" "}<span class="petit doux">(salaire majoré)</span>{/if}</th><td>{d.joursPleins}</td><td>{d.joursPartiels}{#if d.joursPartiels}{" "}<span class="petit doux">({duree(d.minutesPartielles)})</span>{/if}</td><td>{montant(d.montant)}</td></tr>
                 {/each}
               </tbody>
               {#if p.bilan.parEnfant.length > 1}<tfoot><tr><th scope="row" colspan="3">Total</th><td>{montant(p.bilan.abattement)}</td></tr></tfoot>{/if}

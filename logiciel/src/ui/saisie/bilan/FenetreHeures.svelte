@@ -10,7 +10,7 @@
 </script>
 
 <Fenetre {ouverte} titre={`Heures supplémentaires, ${moisAnnee(ouvert.annee, ouvert.numero)}`} {onfermer}>
-  {@const h = heuresDe(ouvert)}
+  {const h = $derived(heuresDe(ouvert))}
   <p><b class="nombre total">{duree(h.duesMinutes)}</b> pour information. Au-delà de {duree(SEUIL)} dans la journée, toute demi-heure commencée compte. Les réunions s'ajoutent.</p>
   {#if h.jours.length}
     <ul>
