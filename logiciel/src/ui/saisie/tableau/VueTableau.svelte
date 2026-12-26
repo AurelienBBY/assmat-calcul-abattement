@@ -145,7 +145,7 @@
   const pluriels = (x: Extract<Cellule, { genre: "fiche" }>): string => `${x.horaires.length} fois`;
 </script>
 
-{#snippet rien(c: Colonne)}<td class={c.etat === "repos" ? "repos" : c.etat === "ferie" ? "ferie" : c.etat === "sans-accueil" ? "absente" : c.aCompleter ? "oubli" : ""}></td>{/snippet}
+{#snippet rien(c: Colonne)}<td class={c.etat === "repos" ? "repos" : c.etat === "ferie" ? "ferie" : c.etat === "sans-accueil" ? "absente" : c.etat === "a-remplir" && c.aCompleter ? "oubli" : ""}></td>{/snippet}
 
 {#if !mois.jours.length}<MoisVide {ouvert} />{:else}
 <div class="vue" bind:this={zone}>
@@ -243,7 +243,7 @@
           {#each colonnes as c (c.date)}
             {#if c.etat === "a-remplir" && !verrou}
               <td class={{ oubli: c.aCompleter }}><button type="button" class="remplir" tabindex="-1" data-rang={R_HEURES} data-date={c.date} data-etape="true" title="Appliquer l'horaire habituel" aria-label={`Remplir avec l'horaire habituel, ${dateLongue(c.date)}`} onclick={() => { void remplir(c.date); }}>{#if entier}<Icone nom="plus" />{:else}Remplir{/if}</button></td>
-            {:else if c.heuresSup}<td><b>+{horaire(c.heuresSup as Minutes)}</b></td>
+            {:else if c.heuresSup}<td><b>+{heure(c.heuresSup as Minutes)}</b></td>
             {:else}{@render rien(c)}{/if}
           {/each}
         </tr>
@@ -258,7 +258,7 @@
   <div class="pied">
     <ul class="legende">
       <li><i class="modifie"></i>Modifié</li><li><i class="manque"></i>À compléter</li><li><i class="ferie"></i>Férié</li>
-      <li><i class="absente"></i><span>Assistante maternelle : <b>CA</b> congés, <b>AM</b> arrêt maladie, <b>FO</b> formation, {#if ouvert.reglages.rtt?.actif}<b>RTT</b>, {/if}<b>AU</b> autre</span></li>
+      <li><i class="absente"></i><span>Assistante maternelle : <b>CA</b> congés, <b>AM</b> arrêt maladie, <b>FO</b> formation, {#if ouvert.reglages.rtt?.actif}<b>RTT</b>,{" "}{/if}<b>AU</b> autre</span></li>
       <li><i class="enfant-absent"></i><span>Enfant : <b>EM</b> malade, <b>EC</b> en congé</span></li>
     </ul>
     {#if !verrou}<p id={`${id}-aide`} class="petit doux">Au clavier : 830 pour 8h30. Tab ou Entrée passe à la case suivante du même jour, les flèches vont partout, Échap annule la frappe.</p>{/if}
@@ -297,12 +297,11 @@
   .nom{ padding: 0 .5rem; text-align: left; font-weight: 700; overflow-wrap: anywhere; }
   .nom small{ display: block; font-size: var(--t-note); font-weight: 500; }
   .champ{ left: var(--l-nom); font-size: var(--t-note); }
-  .fin > *, .nom.fin, td.fin{ border-bottom: 3px solid var(--surface); }
-  .fin > .nom[colspan]{ border-bottom-color: var(--surface); }
+  tr.fin > *, .nom.fin, td.fin{ border-bottom: 3px solid var(--surface); }
   .enfant .nom{ background: var(--k); color: #201b2e; }
   .enfant .champ{ background: color-mix(in oklab, var(--k) 32%, var(--papier)); }
   .enfant td{ background: color-mix(in oklab, var(--k) 10%, var(--papier)); }
-  td b{ font-weight: 800; font-size: var(--t-petit); }
+  td b{ font-weight: 800; font-size: var(--t-petit); white-space: nowrap; }
   .choisi:not(.alerte, .repos){ background: var(--survol); }
 
   thead button{ display: grid; place-content: center; width: 100%; height: 100%; padding: 0; border: 0; background: transparent; line-height: 1.15; }
@@ -331,15 +330,15 @@
   td:hover > .plus, .plus:focus-visible{ opacity: 1; }
   .remplir{ color: var(--alerte); font-weight: 800; text-decoration: underline; text-underline-offset: .15em; }
 
-  .entier{ min-width: 64.5rem; font-size: .8rem; }
-  .entier .etroite{ width: 1.15rem; }
+  .entier{ min-width: 66rem; font-size: .77rem; letter-spacing: -.035em; }
+  .entier .etroite{ width: 1rem; }
   .entier :is(.nom, .champ){ font-size: .8rem; }
   .entier .nom{ padding-inline: .35rem; }
   .entier :is(thead small, td b, .code, .pastille, .plusieurs, .nom small){ font-size: .76rem; }
   .entier .repos .petit{ font-size: .7rem; letter-spacing: -.05em; }
   .entier .pastille{ padding-inline: 0; }
   .entier .absente .code{ width: 2rem; }
-  .vue:has(.entier){ --l-nom: 4.1rem; --l-champ: 3.2rem; }
+  .vue:has(.entier){ --l-nom: 3.7rem; --l-champ: 2.9rem; }
 
   .erreur{ position: sticky; bottom: .5rem; z-index: 5; display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: .2rem 1rem; padding: .4rem .9rem; border: 2px solid var(--alerte); border-radius: var(--r-petit); background: var(--papier); }
   .erreur p{ color: var(--alerte); }
