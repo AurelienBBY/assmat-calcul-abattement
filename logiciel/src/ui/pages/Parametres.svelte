@@ -15,9 +15,9 @@
 <div class="contenu">
   <Carte titre="Assistante maternelle">
     <div class="champs">
-      <ChampTexte etiquette="Prénom" valeur={d.prenom} onchange={(v) => changer({ prenom: v.trim() })} longueurMax={100} />
-      <ChampTexte etiquette="Nom" valeur={d.nom} onchange={(v) => changer({ nom: v.trim() })} longueurMax={100} />
-      <ChampTexte etiquette="Employeur" exemple="Exemple : CCAS" valeur={d.employeur} onchange={(v) => changer({ employeur: v.trim() })} longueurMax={100} />
+      <ChampTexte etiquette="Prénom" valeur={d.prenom} onchange={(v) => changer({ prenom: v })} longueurMax={100} />
+      <ChampTexte etiquette="Nom" valeur={d.nom} onchange={(v) => changer({ nom: v })} longueurMax={100} />
+      <ChampTexte etiquette="Employeur" exemple="Exemple : CCAS" valeur={d.employeur} onchange={(v) => changer({ employeur: v })} longueurMax={100} />
     </div>
   </Carte>
 </div>

@@ -19,7 +19,7 @@
     copie?.remove();
     const r = el.getBoundingClientRect(), boite = document.createElement("div"), double = el.cloneNode(true) as HTMLElement;
     // Sans cela, la copie prendrait les étiquettes et décocherait les vrais boutons radio.
-    for (const x of [double, ...double.querySelectorAll("[id], [name], [aria-live], [role=status]")]) for (const a of ["id", "name", "aria-live", "role"]) x.removeAttribute(a);
+    for (const x of [double, ...double.querySelectorAll("[id], [name], [aria-live], [role=status], [data-incompris]")]) for (const a of ["id", "name", "data-incompris", "aria-live", "role"]) x.removeAttribute(a);
     boite.className = "fantome";
     boite.inert = true;
     boite.setAttribute("aria-hidden", "true");

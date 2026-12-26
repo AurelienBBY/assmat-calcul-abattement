@@ -1,9 +1,15 @@
 <script lang="ts">
-  import { tick, type Snippet } from "svelte";
+  import { tick, untrack, type Snippet } from "svelte";
   import BoutonRond from "./BoutonRond.svelte";
   import Icone from "./Icone.svelte";
+  import { tableau } from "./messages.svelte.ts";
+  import { peutQuitter } from "./quitter.ts";
+  import ZoneMessages from "./ZoneMessages.svelte";
 
   /**
+   * Règle : une fenêtre qui a un bouton « Enregistrer » travaille sur un brouillon local, copié à l'ouverture. Seul « Enregistrer »
+   * écrit ; « Annuler », la croix, Échap et le fond abandonnent le brouillon. Sans ce bouton, chaque choix s'applique tout de suite.
+   * Un champ incompris retient la croix, Échap, le fond et « Retour » ; « Annuler » ferme toujours.
    * Le foyer va sur l'élément marqué `data-premier`, sinon sur la fenêtre elle-même, et revient d'où il venait à la fermeture.
    * Entrée dans un champ déclenche le premier bouton principal. Aucun bouton principal n'agit tant qu'un champ est incompris.
    */
@@ -21,17 +27,21 @@
   const id = $props.id();
   let boite: HTMLDialogElement | undefined = $state();
 
+  const fermer = (): void => { if (boite && peutQuitter(boite)) onfermer(); };
+
   $effect(() => {
     const d = boite;
     if (!ouverte || !d) return;
     const avant = document.activeElement;
     d.showModal();
+    const retirer = untrack(() => tableau.ouvrirFenetre(id));
     (d.querySelector<HTMLElement>("[data-premier]") ?? d).focus({ preventScroll: true });
     // Changement d'étape : si le bouton pressé a disparu, le clavier reste dans la fenêtre.
     const garde = new MutationObserver(() => { if (document.activeElement === document.body) d.focus({ preventScroll: true }); });
     garde.observe(d, { childList: true, subtree: true });
     return () => {
       garde.disconnect();
+      untrack(retirer);
       d.close();
       if (avant instanceof HTMLElement && avant.isConnected) avant.focus({ preventScroll: true });
     };
@@ -40,7 +50,7 @@
   const VISABLES = "button:not(:disabled), input:not(:disabled), select:not(:disabled), textarea:not(:disabled), summary, a[href], [tabindex]";
   async function clavier(e: KeyboardEvent): Promise<void> {
     if (!boite || e.defaultPrevented || (e.target instanceof Element && e.target.closest("dialog") !== boite)) return;
-    if (e.key === "Escape") { e.preventDefault(); onfermer(); return; }
+    if (e.key === "Escape") { e.preventDefault(); fermer(); return; }
     if (e.key === "Tab") {
       // Un groupe de boutons radio ne compte que pour un arrêt : celui qui est choisi.
       const l = [...boite.querySelectorAll<HTMLElement>(VISABLES)].filter((x) => x.tabIndex >= 0 && x.getClientRects().length > 0 && !(x instanceof HTMLInputElement && x.type === "radio" && !x.checked));
@@ -63,11 +73,9 @@
   /** Un montant ou une heure incompris retient la fenêtre : valider ferait perdre ce qui a été tapé. */
   function retenir(e: MouseEvent): void {
     if (!(e.target instanceof Element) || !e.target.closest('[data-genre="principal"]')) return;
-    const champ = boite?.querySelector<HTMLElement>("[data-incompris]");
-    if (!champ) return;
+    if (!boite || peutQuitter(boite)) return;
     e.preventDefault();
     e.stopPropagation();
-    champ.focus();
   }
   /** Fermer seulement si le clic a commencé ET fini sur le fond : sélectionner du texte ne ferme pas. */
   let fond = false;
@@ -80,22 +88,23 @@
 
 <!-- svelte-ignore a11y_no_noninteractive_element_interactions, a11y_click_events_have_key_events (le clavier passe par Échap et « Fermer ») -->
 <dialog bind:this={boite} class={{ large }} aria-labelledby={id} tabindex="-1" onkeydown={clavier} onclickcapture={retenir}
-  oncancel={(e) => { if (e.target === boite) { e.preventDefault(); onfermer(); } }}
+  oncancel={(e) => { if (e.target === boite) { e.preventDefault(); fermer(); } }}
   onclose={(e) => { if (e.target === boite && ouverte) onfermer(); }}
-  onpointerdown={(e) => { fond = surFond(e); }} onclick={(e) => { if (fond && surFond(e)) onfermer(); fond = false; }}>
+  onpointerdown={(e) => { fond = surFond(e); }} onclick={(e) => { if (fond && surFond(e)) fermer(); fond = false; }}>
   {#if ouverte}
     <div class="tete">
-      {#if onretour}<button type="button" class="retour" onclick={onretour}><Icone nom="precedent" />Retour</button>{/if}
+      {#if onretour}<button type="button" class="retour" onclick={() => { if (boite && peutQuitter(boite)) onretour(); }}><Icone nom="precedent" />Retour</button>{/if}
       <h2 {id}>{titre}</h2>
-      <BoutonRond nom="Fermer" icone="fermer" onclick={onfermer} />
+      <BoutonRond nom="Fermer" icone="fermer" onclick={fermer} />
     </div>
     <div class="corps">{@render children()}</div>
     {#if pied}<div class="pied">{@render pied()}</div>{/if}
+    <ZoneMessages fenetre={id} />
   {/if}
 </dialog>
 
 <style>
-  dialog{ width: min(34rem, calc(100vw - 2rem)); max-width: none; max-height: calc(100vh - 2.8rem); padding: 0; border: 0; border-radius: 1.2rem; background: var(--surface); color: var(--encre); box-shadow: var(--ombre); overflow-y: auto; overscroll-behavior: contain; }
+  dialog{ width: min(34rem, calc(100vw - 2rem)); max-width: none; max-height: calc(100vh - 2.8rem); padding: 0; border: 1px solid transparent; border-radius: 1.2rem; background: var(--surface); color: var(--encre); box-shadow: var(--ombre); overflow-y: auto; overscroll-behavior: contain; }
   dialog.large{ width: min(52rem, calc(100vw - 2rem)); }
   dialog:focus{ outline: none; box-shadow: var(--ombre); }
   dialog[open]{ animation: ouvre .24s var(--courbe); }

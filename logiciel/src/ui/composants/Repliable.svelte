@@ -18,7 +18,7 @@
   summary:hover .titre{ text-decoration: underline; text-underline-offset: .2em; }
   i{ flex: none; width: .6rem; height: .6rem; border: solid var(--encre); border-width: 0 .15rem .15rem 0; transform: rotate(-45deg); transition: transform .2s; }
   details[open] i{ transform: rotate(45deg); }
-  .textes{ display: grid; gap: .1rem; min-width: 0; }
+  .textes{ flex: 1; display: grid; grid-template-columns: minmax(0, 1fr); gap: .1rem; min-width: 0; }
   .ligne{ display: flex; flex-wrap: wrap; align-items: center; gap: var(--e-1) var(--e-3); }
   .titre{ font-family: var(--police-titre); font-weight: 800; font-size: var(--t-carte); letter-spacing: -.02em; line-height: 1.2; }
   .corps{ display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--e-4); padding: .2rem 1.4rem 1.4rem; }
@@ -31,4 +31,6 @@
     details[open]:not(:has(:focus-visible))::details-content{ overflow: clip; overflow-clip-margin: 10px; }
     details[open]:has(:focus-visible)::details-content{ overflow: visible; }
   }
+  .titre{ min-width: 0; }
+  @media (forced-colors: active){ details{ border: 1px solid; } }
 </style>

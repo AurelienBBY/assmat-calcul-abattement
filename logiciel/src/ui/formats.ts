@@ -19,13 +19,15 @@ export function montantNu(m: Centimes): string {
 export const montant = (m: Centimes): string => `${montantNu(m)}${ESPACE}€`;
 
 /**
- * « 1 850,40 », « 1850.4 », « 1.850,40 € ». Un doute = incompris : « 1.850 » peut valoir 1,85 ou 1850.
+ * « 1 850,40 », « 1850.4 », « 1.850,40 € », « € 12,50 », « ,50 ». Un doute = incompris : « 1.850 » peut valoir 1,85 ou 1850,
+ * « 45 50 » peut valoir 45,50 ou 4550. Les espaces ne séparent donc que des milliers.
  * Les montants négatifs sont refusés : aucun ne se saisit.
  */
 export function lireMontant(texte: string): Lecture<Centimes> {
-  const t = texte.trim().replace(/\s*(€|euros?)$/i, "");
-  if (texte.trim() === "") return VIDE;
-  const m = /^(\d[\d\s]*?|\d{1,3}(?:\.\d{3})+(?=,))(?:[,.](\d{1,2}))?$/.exec(t);
+  const brut = texte.trim();
+  if (brut === "") return VIDE;
+  const t = brut.startsWith("€") ? brut.slice(1).trim() : brut.replace(/\s*(€|euros?)$/i, "");
+  const m = /^(?=.*\d)(\d*|\d{1,3}(?:\s\d{3})+|\d{1,3}(?:\.\d{3})+(?=,))(?:[,.](\d{0,2}))?$/.exec(t);
   if (!m) return INCOMPRIS;
   const euros = (m[1] ?? "").replace(/[\s.]/g, "");
   if (euros.length > 9) return INCOMPRIS;
@@ -36,11 +38,11 @@ export function lireMontant(texte: string): Lecture<Centimes> {
 /** « 8h30 », « 17h » */
 export const heure = (m: Minutes): string => `${Math.floor(m / 60)}h${m % 60 ? deux(m % 60) : ""}`;
 
-/** « 8h30 », « 830 », « 8:30 », « 8.30 », « 8 h », « 8 ». « 8h5 » est refusé : 8h05 ou 8h50 ? */
+/** « 8h30 », « 830 », « 8:30 », « 8.30 », « 8 h », « 8 », « 8h30min ». « 8h5 » est refusé : 8h05 ou 8h50 ? */
 export function lireHeureSaisie(texte: string): Lecture<Minutes> {
   const t = texte.toLowerCase().replace(/\s+/g, "");
   if (t === "") return VIDE;
-  const m = /^(\d{1,2})(?:[h:.,](\d{2})?)?$/.exec(t) ?? /^(\d{1,2})(\d{2})$/.exec(t);
+  const m = /^(\d{1,2})(?:[h:.,](?:(\d{2})(?:min)?)?)?$/.exec(t) ?? /^(\d{1,2})(\d{2})$/.exec(t);
   if (!m) return INCOMPRIS;
   const h = Number(m[1]), min = Number(m[2] ?? 0);
   return h < 24 && min < 60 ? ok((h * 60 + min) as Minutes) : INCOMPRIS;

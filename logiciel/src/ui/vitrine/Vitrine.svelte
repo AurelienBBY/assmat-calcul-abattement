@@ -1,7 +1,7 @@
 <script lang="ts">
   import { appliquerAffichage, appliquerPage, type Page } from "../affichage.ts";
   import type { Reglages } from "../../core/modele.ts";
-  import { Bouton, BoutonRond, Carte, Case, EnTete, Etapes, Fenetre, Message, Segment, TitrePage, Train, Transition, type CleEtape, type Etape, type MessageBref } from "../composants/index.ts";
+  import { Bouton, BoutonRond, Carte, Case, EnTete, Etapes, Fenetre, Message, Segment, TitrePage, Train, Transition, peutQuitter, type CleEtape, type Etape, type MessageBref } from "../composants/index.ts";
   import Catalogue from "./Catalogue.svelte";
 
   let page = $state<Page>("accueil");
@@ -20,16 +20,17 @@
     { cle: "bilan", detail: cloture ? "clôturé" : "pour la déclaration", etat: cloture ? "faite" : "a-faire" },
   ]);
   const TITRES: Record<Page, string> = { accueil: "Décembre 2026", saisie: "Décembre 2026, saisie", annees: "Années", parametres: "Paramètres" };
+  const aller = (p: Page): void => { if (peutQuitter()) page = p; };
   const annoncer = (m: MessageBref): void => { message = m; };
 </script>
 
-<EnTete {page} onaller={(p) => { page = p; }} onsauvegarde={() => annoncer({ texte: "Copie enregistrée." })} onaffichage={() => { affichage = true; }} onaide={() => annoncer({ texte: "L'aide s'ouvrira ici." })}
+<EnTete {page} onaller={aller} onsauvegarde={() => annoncer({ texte: "Copie enregistrée." })} onaffichage={() => { affichage = true; }} onaide={() => annoncer({ texte: "L'aide s'ouvrira ici." })}
   signalPage={{ page: "parametres", texte: "mise à jour disponible" }} />
 
 <Transition cle={page} {page}>
   {#if page === "accueil"}
     <TitrePage {page} titre={TITRES[page]} salut={soir ? "Bonsoir Sylvie" : "Bonjour Sylvie"} phrase="Plus que décembre, et l'année 2026 sera complète." {soir}>
-      <Bouton genre="principal" gros onclick={() => { page = "saisie"; }}>Saisir décembre</Bouton>
+      <Bouton genre="principal" gros onclick={() => aller("saisie")}>Saisir décembre</Bouton>
     </TitrePage>
   {:else if page === "saisie"}
     <TitrePage {page} titre={TITRES[page]} titreCache>

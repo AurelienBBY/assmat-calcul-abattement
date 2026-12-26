@@ -30,19 +30,23 @@
     const v = (sens > 0 ? Math.floor(valeur / n) + 1 : Math.ceil(valeur / n) - 1) * n;
     if (v >= 0 && v <= FIN) onchange(v as Minutes);
   }
-  function clavier(e: KeyboardEvent): void {
+  function clavier(e: KeyboardEvent & { currentTarget: HTMLInputElement }): void {
     if (e.key === "ArrowUp" || e.key === "ArrowDown") { e.preventDefault(); avancer(e.key === "ArrowUp" ? 1 : -1, e.shiftKey ? 1 : 5); }
-    else if (e.key === "Enter") { if (!s.valider()) e.preventDefault(); }
-    else if (e.key === "Escape" && s.annuler()) e.preventDefault();
+    else s.clavier(e);
   }
-  const vocal = $derived(valeur === null ? "non renseignée" : `${Math.floor(valeur / 60)} heures ${valeur % 60 || ""}`.trim());
+  // Un champ vide n'est qu'un champ de texte : un compteur sans valeur serait lu « 0 ».
+  const compteur = $derived.by(() => {
+    if (valeur === null) return {};
+    const h = Math.floor(valeur / 60), vocal = `${h} ${h > 1 ? "heures" : "heure"} ${valeur % 60 || ""}`.trim();
+    return { role: "spinbutton", "aria-valuemin": 0, "aria-valuemax": FIN, "aria-valuenow": valeur, "aria-valuetext": s.enCours ? s.texte : vocal } as const;
+  });
 </script>
 
-<Champ {...champ} centre erreur={s.incompris ? "Heure non comprise. Exemple : 8h30." : erreur}>
+<Champ {...champ} centre erreur={s.signale ? "Heure non comprise. Exemple : 8h30." : erreur} onretablir={s.signale ? () => { s.annuler(); entree?.focus(); } : undefined}>
   {#snippet children(lien)}
     <div class={["cadre", { faux: lien["aria-invalid"] || (attendue && valeur === null && !s.enCours), desactive }]}>
       <button type="button" tabindex="-1" aria-label={`${champ.etiquette} : ${pas} minutes plus tôt`} disabled={desactive} onclick={() => avancer(-1, pas)}><Icone nom="moins" /></button>
-      <input {...lien} data-incompris={s.incompris || undefined} bind:this={entree} type="text" role="spinbutton" aria-valuemin={0} aria-valuemax={FIN} aria-valuenow={valeur ?? undefined} aria-valuetext={s.enCours ? s.texte : vocal}
+      <input {...lien} data-incompris={s.incompris || undefined} bind:this={entree} type="text" {...compteur}
         autocomplete="off" class="nombre" placeholder={attendue ? "?" : undefined} disabled={desactive} value={s.texte}
         onfocus={(e) => e.currentTarget.select()} oninput={(e) => s.frapper(e.currentTarget.value)} onblur={() => s.valider()} onkeydown={clavier} />
       <button type="button" tabindex="-1" aria-label={`${champ.etiquette} : ${pas} minutes plus tard`} disabled={desactive} onclick={() => avancer(1, pas)}><Icone nom="plus" /></button>

@@ -30,7 +30,7 @@ test("fenêtre : bouton Fermer, clic sur le fond, clic dedans", async () => {
 test("fenêtre : Entrée enregistre le champ puis valide ; un texte incompris retient la fenêtre", async () => {
   const p = await a.ouvrir();
   await p.getByRole("button", { name: "Ouvrir une fenêtre" }).click();
-  const m = p.getByRole("dialog").getByLabel("Net imposable");
+  const m = p.getByRole("dialog").getByLabel("Net imposable", { exact: true });
   await m.fill("12,345"); await p.keyboard.press("Enter");
   assert.equal(await p.locator("dialog[open]").count(), 1); assert.equal(await m.inputValue(), "12,345");
   await p.getByRole("button", { name: "Enregistrer" }).click(); // à la souris aussi

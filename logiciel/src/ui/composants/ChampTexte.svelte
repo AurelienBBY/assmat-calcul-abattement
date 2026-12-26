@@ -1,10 +1,11 @@
 <script lang="ts">
   import type { HTMLInputAttributes } from "svelte/elements";
   import Champ, { type ProprietesChamp } from "./Champ.svelte";
+  import { creerSaisie } from "./saisie.svelte.ts";
 
   interface Props extends ProprietesChamp {
     valeur: string;
-    /** En quittant le champ ou avec Entrée. */
+    /** En quittant le champ ou avec Entrée, sans les espaces du début et de la fin. */
     onchange: (valeur: string) => void;
     /** À chaque touche, si besoin. */
     onfrappe?: ((valeur: string) => void) | undefined;
@@ -13,12 +14,15 @@
     autocomplete?: HTMLInputAttributes["autocomplete"];
   }
   let { valeur, onchange, onfrappe, exemple, longueurMax, autocomplete = "off", desactive = false, ...champ }: Props = $props();
+  const s = creerSaisie<string>(() => ({ valeur: () => valeur || null, lire: (t) => (t.trim() ? { etat: "ok", valeur: t.trim() } : { etat: "vide" }), ecrire: (t) => t, onchange: (v) => onchange(v ?? ""), onincompris: undefined }));
+  let entree: HTMLInputElement | undefined = $state();
+  $effect(() => { void valeur; s.suivre(document.activeElement === entree && s.enCours); });
 </script>
 
 <Champ {...champ}>
   {#snippet children(lien)}
-    <input {...lien} type="text" {autocomplete} placeholder={exemple} maxlength={longueurMax} disabled={desactive} value={valeur}
-      oninput={(e) => onfrappe?.(e.currentTarget.value)} onchange={(e) => onchange(e.currentTarget.value)} />
+    <input {...lien} bind:this={entree} type="text" {autocomplete} placeholder={exemple} maxlength={longueurMax} disabled={desactive} value={s.texte}
+      oninput={(e) => { s.frapper(e.currentTarget.value); onfrappe?.(e.currentTarget.value); }} onblur={() => s.valider()} onkeydown={(e) => s.clavier(e)} />
   {/snippet}
 </Champ>
 
