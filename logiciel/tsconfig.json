@@ -25,11 +25,12 @@
     "skipLibCheck": true
   },
   "include": [
-    "src/core",
     "src/bascule",
+    "src/core",
+    "src/exemple",
     "src/stockage",
     "tests",
-    "tests-ui",
-    "tests-fenetre"
+    "tests-fenetre",
+    "tests-ui"
   ]
 }

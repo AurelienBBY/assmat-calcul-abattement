@@ -6,6 +6,7 @@
   import type { Etat } from "./etat.svelte.ts";
   import Accueil from "./pages/Accueil.svelte";
   import Parametres from "./pages/Parametres.svelte";
+  import Saisie from "./pages/Saisie.svelte";
   import EnConstruction from "./pages/EnConstruction.svelte";
 
   const { etat }: { etat: Etat } = $props();
@@ -16,7 +17,7 @@
   $effect.pre(() => { appliquerAffichage(reglages); });
   onMount(() => {
     void etat.ouvrir();
-    const minute = setInterval(() => { etat.instant = new Date(); }, 60_000);
+    const minute = setInterval(() => { etat.relireHeure(); }, 60_000);
     return () => clearInterval(minute);
   });
 
@@ -35,9 +36,10 @@
 </script>
 
 {#if etat.phase === "pret"}
-  <EnTete page={etat.page} onaller={(p) => { if (peutQuitter()) etat.page = p; }} onsauvegarde={() => { sauvegarde = true; }} onaffichage={() => { affichage = true; }} onaide={() => { aide = true; }} />
+  <EnTete page={etat.page} onaller={(p) => { if (peutQuitter()) etat.aller(p); }} onsauvegarde={() => { sauvegarde = true; }} onaffichage={() => { affichage = true; }} onaide={() => { aide = true; }} />
   <Transition cle={etat.page} page={etat.page}>
     {#if etat.page === "accueil"}<Accueil {etat} />
+    {:else if etat.page === "saisie"}<Saisie {etat} />
     {:else if etat.page === "parametres"}<Parametres {etat} />
     {:else}<EnConstruction page={etat.page} />{/if}
   </Transition>

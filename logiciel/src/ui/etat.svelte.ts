@@ -4,6 +4,7 @@ import { lireDate, type DateIso } from "../core/types.ts";
 import type { Contexte } from "../core/contexte.ts";
 import { ErreurStockage, type InfoPhoto, type Stockage } from "../stockage/contrat.ts";
 import type { Page } from "./affichage.ts";
+import { MoisOuvert } from "./saisie/ouvert.svelte.ts";
 import type { MessageBref } from "./composants/index.ts";
 
 /** Date de l'ordinateur, à l'heure locale (et non en temps universel : le soir, la date serait fausse). */
@@ -27,10 +28,20 @@ export class Etat {
   message = $state.raw<MessageBref | null>(null);
   /** Relue à chaque minute : le logiciel peut rester ouvert après minuit. */
   instant = $state.raw(new Date());
+  readonly #horloge: () => Date;
+  readonly saisie = new MoisOuvert(this);
 
-  constructor(stockage: Stockage) { this.#stockage = stockage; }
+  /** `horloge` : fixée par les essais seulement. */
+  constructor(stockage: Stockage, horloge: () => Date = () => new Date()) { this.#stockage = stockage; this.#horloge = horloge; this.instant = horloge(); }
 
-  get contexte(): Contexte { return { ...this.dossier, aujourdhui: dateLocale(this.instant), maintenant: new Date().toISOString() }; }
+  /** Seul moyen de changer de page depuis un écran, une fois `peutQuitter()` demandé. */
+  aller(page: Page): void { if (page === "saisie") this.saisie.ouvrirParDefaut(); this.page = page; }
+  /** Remplace toutes les données (exemple, reprise, restauration). */
+  remplacer(d: Dossier): Promise<boolean> { this.saisie.annee = 0; return this.enregistrer(d, (s) => s.remplacerDossier(d)); }
+
+  relireHeure(): void { this.instant = this.#horloge(); }
+
+  get contexte(): Contexte { return { ...this.dossier, aujourdhui: dateLocale(this.instant), maintenant: this.#horloge().toISOString() }; }
 
   async ouvrir(): Promise<void> {
     this.phase = "ouverture";
