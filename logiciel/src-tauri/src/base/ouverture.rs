@@ -77,14 +77,21 @@ fn effacer(chemin: &Path) -> Resultat<()> {
     }
 }
 
+/// Zéro si le fichier n'existe pas.
+fn longueur(chemin: &Path) -> Resultat<u64> {
+    match fs::metadata(chemin) {
+        Ok(m) => Ok(m.len()),
+        Err(e) if e.kind() == std::io::ErrorKind::NotFound => Ok(0),
+        Err(e) => Err(e.into()),
+    }
+}
+
 /// La base neuve ne prend son nom qu'une fois complète : un fichier vide portant ce nom est donc
 /// toujours une base abîmée, jamais une base à créer.
 fn creer(dossier: &Path, fichier: &Path, montees: &[&str]) -> Resultat<()> {
     // Un journal sans sa base : la base a disparu, en créer une autre mélangerait les deux.
-    match fs::metadata(a_cote(fichier, "-wal")) {
-        Ok(m) if m.len() > 0 => return Err(Erreur::abime("journal sans base")),
-        Err(e) if e.kind() != std::io::ErrorKind::NotFound => return Err(e.into()),
-        _ => {}
+    if longueur(&a_cote(fichier, "-wal"))? > 0 {
+        return Err(Erreur::abime("journal sans base"));
     }
     let neuf = dossier.join("donnees-nouvelles.partiel");
     effacer(&neuf)?;
@@ -114,6 +121,14 @@ fn controler(fichier: &Path, version_connue: usize) -> Resultat<usize> {
         return Err(Erreur::abime("base sans version"));
     }
     verifier(&cx)?;
+    // `quick_check` ne voit pas la fin manquante d'une photo : SQLite la remplace par des zéros.
+    // Avec un journal en attente, le fichier peut être court sans être abîmé.
+    if longueur(&a_cote(fichier, "-wal"))? == 0 {
+        let attendue: u64 = cx.query_row("SELECT page_count * page_size FROM pragma_page_count, pragma_page_size", [], |l| l.get(0))?;
+        if longueur(fichier)? < attendue {
+            return Err(Erreur::abime("fichier trop court"));
+        }
+    }
     Ok(version)
 }
 
