@@ -1,7 +1,7 @@
 /** Absences de l'assistante maternelle, et périodes d'absence d'un enfant ou d'accueil relais. */
 import { anneeDe, dateDe, joursOuvres, moisDe } from "./calendrier.ts";
 import { estDeclaree, identique, jourDu, moisVide, reglagesAnnee, remplacerJours, verrou, vivants, type Contexte } from "./contexte.ts";
-import { absenceLe, jourOuRien, jourSansAccueil, presencesHabituelles } from "./horaires.ts";
+import { absenceLe, estHabituelle, jourOuRien, jourSansAccueil, presencesHabituelles } from "./horaires.ts";
 import { preremplir } from "./mois.ts";
 import { rttUtilisable } from "./rtt.ts";
 import type { AbsencePrevue, Annee, Creneau, Jour, Mois, MotifEnfant, MotifSansAccueil, Presence } from "./modele.ts";
@@ -110,15 +110,16 @@ export function bilanRtt(mois: readonly Mois[], ctx: Contexte, annee: number): {
 
 // --- Périodes d'un enfant ou d'un relais
 /** Absence d'un enfant : seuls changent les jours où il est noté. */
-export function poserAbsenceEnfant(mois: readonly Mois[], ctx: Contexte, x: { readonly enfant: Id; readonly du: DateIso; readonly au: DateIso; readonly motif: MotifEnfant }): { readonly etat: "posee"; readonly mois: readonly Mois[]; readonly jours: number } | Refus {
+export function poserAbsenceEnfant(mois: readonly Mois[], ctx: Contexte, x: { readonly enfant: Id; readonly du: DateIso; readonly au: DateIso; readonly motif: MotifEnfant }): { readonly etat: "posee"; readonly mois: readonly Mois[]; readonly jours: number; readonly saisiesEffacees: readonly DateIso[] } | Refus {
   const p = periode(mois, ctx, x.du, x.au); if (p.etat === "refuse") return p;
-  const lui = (q: Presence) => q.qui.type === "enfant" && q.qui.enfant === x.enfant; let jours = 0;
+  const lui = (q: Presence) => q.qui.type === "enfant" && q.qui.enfant === x.enfant, saisiesEffacees: DateIso[] = []; let jours = 0;
   const change = changerMois(preparer(mois, ctx, p.dates), ctx, p.dates, (m, d) => {
-    const j = jourDu(m, d); if (!j?.presences.some(lui)) return undefined;
+    const j = jourDu(m, d), p = j?.presences.find(lui); if (!j || !p) return undefined;
     jours++;
+    if (!p.absent && (j.confirme || !estHabituelle(p, d, ctx.enfants))) saisiesEffacees.push(d);
     return { ...j, presences: j.presences.map((q) => (lui(q) ? { qui: q.qui, absent: true, motif: x.motif } : q)) };
   });
-  return jours ? { etat: "posee", mois: change, jours } : refus("aucun-jour-concerne");
+  return jours ? { etat: "posee", mois: change, jours, saisiesEffacees } : refus("aucun-jour-concerne");
 }
 
 /** Au-delà, il s'agit d'un enfant à ajouter à la liste. */

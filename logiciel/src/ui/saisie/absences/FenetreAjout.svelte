@@ -31,7 +31,7 @@
   let du = $state.raw<DateIso | null>(null), au = $state.raw<DateIso | null>(null), motif = $state<Motif>("conges");
   let enfant = $state.raw<Id | null>(null), motifEnfant = $state<Exclude<MotifEnfant, "inconnu">>("malade");
   let prenom = $state(""), arrivee = $state.raw<Minutes | null>(null), depart = $state.raw<Minutes | null>(null);
-  let enAttente = $state.raw<{ readonly ecrire: Ensemble; readonly phrase: string; readonly effacees: readonly DateIso[] } | null>(null);
+  let enAttente = $state.raw<{ readonly ecrire: Ensemble; readonly phrase: string; readonly effacees: readonly DateIso[]; readonly depuis: "absence" | "enfant" } | null>(null);
 
   const dossier = $derived(ouvert.etat.dossier), premier = $derived(bornesMois(ouvert.annee, ouvert.numero).premier), fin = $derived(au ?? du);
   const enfants = $derived(ouvert.enfants.filter((e) => e.dernierJour === null || e.dernierJour >= premier));
@@ -77,12 +77,13 @@
       if (r.etat === "refuse") { void refuser(expliquer(r, { rtt: rtt?.droit })); return; }
       const remplis = new Set(vivants(mois).filter((m) => m.jours.length).map((m) => `${m.annee}-${m.mois}`)), plusTard = r.dates.some((d) => !remplis.has(`${anneeDe(d)}-${moisDe(d)}`));
       const phrase = `${MOTIFS[motif].nom} : ${enregistres(r.dates.length)}${plusTard ? " Les mois à venir seront remplis avec cette absence." : ""}`, e: Ensemble = { mois: r.mois, absences: [r.absence] };
-      if (r.saisiesEffacees.length) { enAttente = { ecrire: e, phrase, effacees: r.saisiesEffacees }; void aller("confirmer"); } else ecrire(e, phrase);
+      if (r.saisiesEffacees.length) { enAttente = { ecrire: e, phrase, effacees: r.saisiesEffacees, depuis: "absence" }; void aller("confirmer"); } else ecrire(e, phrase);
     } else if (etape === "enfant") {
       if (!enfant) return;
       const r = poserAbsenceEnfant(mois, ctx, { enfant, du, au: fin, motif: motifEnfant });
       if (r.etat === "refuse") { void refuser(expliquer(r, { prenom: prenomEnfant })); return; }
-      ecrire({ mois: r.mois }, `${prenomEnfant ?? "Enfant"}, ${MOTIFS_ENFANT[motifEnfant].nom} : ${enregistres(r.jours)}`);
+      const phrase = `${prenomEnfant ?? "Enfant"}, ${MOTIFS_ENFANT[motifEnfant].nom} : ${enregistres(r.jours)}`;
+      if (r.saisiesEffacees.length) { enAttente = { ecrire: { mois: r.mois }, phrase, effacees: r.saisiesEffacees, depuis: "enfant" }; void aller("confirmer"); } else ecrire({ mois: r.mois }, phrase);
     } else if (etape === "relais") {
       const r = poserRelais(mois, ctx, { prenom, du, au: fin, creneau: { arrivee, depart } });
       if (r.etat === "refuse") { void refuser(r.raison === "horaire-invalide" && (arrivee === null || depart === null) ? { champ: "depart", texte: "Indiquer l'heure d'arrivée et l'heure de départ." } : expliquer(r, { prenom })); return; }
@@ -133,7 +134,7 @@
   <Bouton genre="principal" onclick={enregistrer}>{etape === "confirmer" ? "Effacer et enregistrer l'absence" : "Enregistrer"}</Bouton>
 {/snippet}
 
-<Fenetre {ouverte} titre={TITRES[etape]} {onfermer} onretour={etape === "choix" ? undefined : () => { void aller(etape === "confirmer" ? "absence" : "choix"); }} pied={etape === "choix" || etape === "liste" ? undefined : boutons}>
+<Fenetre {ouverte} titre={TITRES[etape]} {onfermer} onretour={etape === "choix" ? undefined : () => { void aller(etape === "confirmer" ? enAttente?.depuis ?? "choix" : "choix"); }} pied={etape === "choix" || etape === "liste" ? undefined : boutons}>
   <!-- L'erreur s'efface dès la frappe, jamais en quittant le champ : la fenêtre changerait de hauteur sous la souris et le clic sur « Enregistrer » serait perdu. -->
   <div class="zone" bind:this={zone} oninput={() => { faute = null; }}>
     {#if etape === "choix"}
@@ -167,7 +168,7 @@
       {@render heures("Début", "Fin")}
       <p class="petit doux">Une réunion un samedi compte entièrement en heures supplémentaires.</p>
     {:else if etape === "confirmer" && enAttente}
-      <p>Ces jours contiennent des présences notées à la main. L'absence les effacerait :</p>
+      <p>Ces jours contiennent des présences notées à la main. L'absence {enAttente.depuis === "enfant" ? `de ${prenomEnfant ?? "l'enfant"} remplacerait ses horaires` : "les effacerait"} :</p>
       <ul>{#each enAttente.effacees as d (d)}<li><b>{titreJour(d)}</b> : {contenu(d)}</li>{/each}</ul>
       <p class="petit doux">« Retour » permet de choisir d'autres dates.</p>
     {:else if etape === "liste"}<ListeAbsences {ouvert} />{/if}

@@ -37,7 +37,12 @@ export class Etat {
   /** Seul moyen de changer de page depuis un écran, une fois `peutQuitter()` demandé. */
   aller(page: Page): void { if (page === "saisie") this.saisie.ouvrirParDefaut(); this.page = page; }
   /** Remplace toutes les données (exemple, reprise, restauration). */
-  remplacer(d: Dossier): Promise<boolean> { this.saisie.annee = 0; return this.enregistrer(d, (s) => s.remplacerDossier(d)); }
+  remplacer(d: Dossier): Promise<boolean> {
+    const fini = this.enregistrer(d, (s) => s.remplacerDossier(d));
+    this.saisie.oublier();
+    if (this.page === "saisie") this.saisie.ouvrirParDefaut();
+    return fini;
+  }
 
   relireHeure(): void { this.instant = this.#horloge(); }
 

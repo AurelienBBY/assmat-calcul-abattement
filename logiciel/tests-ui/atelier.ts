@@ -57,7 +57,7 @@ export function atelier(): Atelier {
       pages.push({ page, erreurs });
       page.on("pageerror", (e) => erreurs.push(String(e)));
       page.on("console", (m) => { if (m.type() === "error" || m.type() === "warning") erreurs.push(m.text()); });
-      page.on("request", (r) => { if (!r.url().startsWith(adresse) && !r.url().startsWith("data:")) erreurs.push(`Ressource externe : ${r.url()}`); });
+      page.on("request", (r) => { if (!r.url().startsWith(adresse) && !/^(data|blob):/.test(r.url())) erreurs.push(`Ressource externe : ${r.url()}`); });
       await page.goto(adresse + (o.chemin ?? "/vitrine.html"));
       await page.getByRole("heading", { level: 1 }).waitFor();
       await page.evaluate(() => document.fonts.ready);

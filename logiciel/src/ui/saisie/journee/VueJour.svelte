@@ -78,8 +78,6 @@
   </div>
   <div class="droite">
     <div class="rangee navigue">
-      <Bouton icone="precedent" disabled={place <= 0} onclick={() => { void choisir(jours[place - 1]?.date); }}>Jour précédent</Bouton>
-      <Bouton icone="suivant" disabled={place < 0 || place >= jours.length - 1} onclick={() => { void choisir(jours[place + 1]?.date); }}>Jour suivant</Bouton>
       {#if suivantACompleter}<Bouton genre="principal" onclick={() => { void choisir(suivantACompleter, "journee"); }}>Suivant à compléter : {dateLongue(suivantACompleter)}</Bouton>{/if}
     </div>
     {#if date}<section bind:this={journee} tabindex="-1" aria-label={`Journée du ${dateLongue(date)}`}><FicheJour {ouvert} {date} large /></section>{/if}

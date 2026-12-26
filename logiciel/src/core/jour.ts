@@ -2,7 +2,7 @@
 import { enfantParId, jourDu, ModificationRefusee, remplacerJours, reglagesAnnee, type Contexte } from "./contexte.ts";
 import { rttUtilisable } from "./rtt.ts";
 import { horaireType, jourOuRien, jourSansAccueil, presenceDe, presencesHabituelles, ranger } from "./horaires.ts";
-import type { Creneau, Jour, Mois, MotifEnfant, MotifSansAccueil, Presence } from "./modele.ts";
+import { cleMois, type Creneau, type Jour, type Mois, type MotifEnfant, type MotifSansAccueil, type Presence } from "./modele.ts";
 import type { DateIso, Id, Minutes } from "./types.ts";
 
 /** Comme l'ancien outil. */
@@ -80,7 +80,12 @@ export const nommerRelais = (mois: Mois, ctx: Contexte, date: DateIso, rang: num
   changerPresence(mois, ctx, date, { type: "relais", rang }, (p) => (p.qui.type === "relais" ? { ...p, qui: { ...p.qui, prenom: prenom.trim() } } : p));
 
 // --- Réunions
-export const ajouterReunion = (mois: Mois, ctx: Contexte, date: DateIso, creneau: Creneau = VIDE): Mois => { const j = ouvert(mois, date); return mettre(mois, ctx, { ...j, reunions: [...j.reunions, creneau] }); };
+/** Refusé un jour où des enfants étaient attendus et où rien n'est noté : la réunion ferait passer l'oubli pour une journée complète. */
+export const ajouterReunion = (mois: Mois, ctx: Contexte, date: DateIso, creneau: Creneau = VIDE): Mois => {
+  if (date.startsWith(cleMois(mois.annee, mois.mois)) && !jourDu(mois, date) && presencesHabituelles(date, ctx.enfants).length) throw new ModificationRefusee("jour-a-noter");
+  const j = ouvert(mois, date);
+  return mettre(mois, ctx, { ...j, reunions: [...j.reunions, creneau] });
+};
 export function changerReunion(mois: Mois, ctx: Contexte, date: DateIso, rang: number, champ: keyof Creneau, heure: Minutes | null): Mois {
   const j = ouvert(mois, date); if (!j.reunions[rang]) throw new ModificationRefusee("introuvable");
   return mettre(mois, ctx, { ...j, reunions: changer(j.reunions, rang, champ, heure) });

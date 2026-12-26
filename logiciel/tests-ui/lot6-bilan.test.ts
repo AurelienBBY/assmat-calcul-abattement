@@ -106,7 +106,7 @@ test("chaque manque mène au bon endroit", async () => {
   // Plus de quatre jours : un seul bouton, vers le premier.
   await essai(p, "o.changer((m) => ({ ...m, jours: m.jours.slice(6) }))"); await mener("Ouvrir : Présences", ["presences", "2026-12-01"]);
   // Rien de noté du tout.
-  await essai(p, "(etat.dossier = { ...etat.dossier, mois: etat.dossier.mois.map((m) => m.annee === 2026 && m.mois === 12 ? { ...m, jours: [] } : m) }, null)"); await p.getByText("rien n'est encore noté").waitFor(); await mener("Ouvrir : Présences", ["presences", null]);
+  await essai(p, "(etat.dossier = { ...etat.dossier, mois: etat.dossier.mois.map((m) => m.annee === 2026 && m.mois === 12 ? { ...m, jours: [] } : m) }, null)"); await p.getByText("rien n'est encore noté").waitFor(); await bouton(p, "Ouvrir : Présences").click(); assert.equal((await ici() as unknown[])[0], "presences");
   await p.close();
 });
 test("présences complètes mais pas relues : vers la première semaine à relire ; mois en cours : pas de clôture", async () => {

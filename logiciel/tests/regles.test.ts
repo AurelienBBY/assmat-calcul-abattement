@@ -305,3 +305,14 @@ test("comparaison à égalité : avec l'abattement ; un changement de repas seul
   const l = [mois(2026, 1, { cloture: true, netImposable: centimes(100000), indemnites: centimes(3606), jours: [jour("2026-01-05", [present("c1", c("08:00", "17:00"))])] })], ctx = deux(), d = declaration(bilanAnnee(l, annee(2026), ctx, B)); assert.equal(d?.choix, "avec"); assert.equal(bilanAnnee(l, annee(2026), ctx, B).resteImposable, 100000);
   const avant = { ...ctx, mois: l }, apres = { ...avant, enfants: [enfant("c1", { repasFournis: [{ du: D("2026-01-01"), au: null }] })] }; assert.deepEqual(effetReglage(avant, apres, "t"), { etat: "a-confirmer", mois: [{ annee: 2026, mois: 1 }], avant: { abattement: 3606, repas: 0 }, apres: { abattement: 3606, repas: 550 } });
 });
+
+test("une réunion ne fait pas passer un jour oublié pour complet ; une absence d'enfant signale les horaires saisis à la main", async () => {
+  const { dossierExemple } = await import("../src/exemple/exemple.ts"), { ajouterReunion, changerHeure } = await import("../src/core/jour.ts"), { poserAbsenceEnfant } = await import("../src/core/absences.ts"), { ModificationRefusee } = await import("../src/core/contexte.ts"), { joursOuvres } = await import("../src/core/calendrier.ts");
+  const jour = "2027-01-05" as import("../src/core/types.ts").DateIso, d = dossierExemple(jour), ctx = { ...d, aujourdhui: jour, maintenant: "2027-01-05T10:00:00.000Z" }, m = d.mois.find((x) => x.annee === 2026 && x.mois === 12)!;
+  const oublie = joursOuvres("2026-12-01" as typeof jour, "2026-12-24" as typeof jour).find((x) => !m.jours.some((j) => j.date === x))!, c = { arrivee: 1140, depart: 1200 } as never;
+  assert.throws(() => ajouterReunion(m, ctx, oublie, c), (e) => e instanceof ModificationRefusee && e.code === "jour-a-noter");
+  assert.equal(ajouterReunion(m, ctx, "2026-12-05" as typeof jour, c).jours.some((j) => j.date === "2026-12-05"), true, "un samedi reste possible");
+  const tom = d.enfants[1]!, libre = m.jours.find((j) => j.date > "2026-12-20" && j.presences.length)!.date, n = changerHeure(m, ctx, libre, { type: "enfant", enfant: tom.id }, 0, "arrivee", 500 as never);
+  const poser = (x: typeof m) => { const r = poserAbsenceEnfant([x], ctx, { enfant: tom.id, du: libre, au: libre, motif: "malade" }); assert.equal(r.etat, "posee"); return r.etat === "posee" ? r.saisiesEffacees : []; };
+  assert.deepEqual(poser(m), []); assert.deepEqual(poser(n), [libre]);
+});

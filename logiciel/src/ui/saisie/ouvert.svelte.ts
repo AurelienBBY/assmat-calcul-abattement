@@ -23,6 +23,7 @@ export const PHRASES: Record<CodeRefus, string> = {
   "dates-inversees": "La date de fin est avant la date de début.",
   "date-manquante": "Une date manque.",
   "jour-sans-accueil": "Ce jour est noté sans accueil. Le rétablir d'abord.",
+  "jour-a-noter": "Rien n'est noté ce jour-là. Noter d'abord les présences.",
   "deja-note": "Cet enfant est déjà noté ce jour-là.",
   "enfant-avec-presences": "Cet enfant a des présences : indiquer plutôt son dernier jour d'accueil."
 };
@@ -32,7 +33,7 @@ export interface Ensemble { readonly mois?: readonly Mois[]; readonly absences?:
 
 export class MoisOuvert {
   readonly etat: Etat;
-  annee = $state(0);
+  annee = $state(2000);
   numero = $state(1);
   etape = $state<CleEtape>("presences");
   /** Jour choisi, commun aux trois vues. */
@@ -54,13 +55,16 @@ export class MoisOuvert {
 
   /** Ouvre un mois. Encore vide et déjà commencé (ou le suivant) : il est prérempli avec les horaires habituels. */
   ouvrir(annee: number, numero: number, etape: CleEtape = "presences", jour: DateIso | null = null): void {
-    this.annee = annee; this.numero = numero; this.etape = etape; this.jour = jour;
+    this.#choisi = true; this.annee = annee; this.numero = numero; this.etape = etape; this.jour = jour;
     const { aujourdhui } = this.ctx, [a, n] = [Number(aujourdhui.slice(0, 4)), Number(aujourdhui.slice(5, 7))], suivant = n === 12 ? cleMois(a + 1, 1) : cleMois(a, n + 1);
     if (!commence(this.mois) && this.cle <= suivant && !this.verrou) this.preremplir();
   }
+  /** Les données ont été remplacées : le mois et le jour choisis n'ont plus de sens. */
+  oublier(): void { this.#choisi = false; this.etape = "presences"; this.jour = null; }
+  #choisi = false;
   /** Premier passage dans la page : le plus ancien mois à finir, sinon le mois en cours. */
   ouvrirParDefaut(): void {
-    if (this.annee) return;
+    if (this.#choisi) return;
     const { aujourdhui } = this.ctx, m = donneesAccueil(this.etat.dossier.mois, this.ctx, this.bareme, this.etat.photos).moisAFinir[0];
     this.ouvrir(m?.annee ?? Number(aujourdhui.slice(0, 4)), m?.mois ?? Number(aujourdhui.slice(5, 7)));
   }

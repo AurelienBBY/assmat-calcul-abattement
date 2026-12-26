@@ -4,9 +4,12 @@
   import type { Reglages } from "../../core/modele.ts";
   import { Bouton, BoutonRond, Carte, Etapes, Segment, TitrePage, Train, Transition, peutQuitter, type CleEtape, type Etape } from "../composants/index.ts";
   import type { Etat } from "../etat.svelte.ts";
-  import { majuscule, moisAnnee, pluriel } from "../formats.ts";
+  import { duree, majuscule, moisAnnee, montant, pluriel } from "../formats.ts";
   import FenetreAjout from "../saisie/absences/FenetreAjout.svelte";
   import EtapeBilan from "../saisie/bilan/EtapeBilan.svelte";
+  import FenetreCalcul from "../saisie/bilan/FenetreCalcul.svelte";
+  import FenetreHeures from "../saisie/bilan/FenetreHeures.svelte";
+  import { bilanDe, heuresDe, titreAbattement } from "../saisie/bilan/lecture.ts";
   import FenetreFiche from "../saisie/fiche/FenetreFiche.svelte";
   import VueJour from "../saisie/journee/VueJour.svelte";
   import EtapeSalaire from "../saisie/salaire/EtapeSalaire.svelte";
@@ -17,7 +20,7 @@
   const { etat }: { etat: Etat } = $props();
   const o = $derived(etat.saisie), mois = $derived(o.mois), titre = $derived(majuscule(moisAnnee(o.annee, o.numero)));
   const vue = $derived(etat.dossier.reglages.vueSaisie);
-  let choix = $state(false), ajout = $state(false), fiche = $state(false);
+  let choix = $state(false), ajout = $state(false), fiche = $state(false), calcul = $state(false), heures = $state(false);
 
   const reste = $derived(nombreDeJours(pointsACompleter(mois, etat.dossier.enfants, etat.contexte.aujourdhui)));
   const relues = $derived(o.semaines.filter((s) => s.relue).length), presences = $derived(mois.presencesValidees && !reste);
@@ -64,17 +67,29 @@
         </div>
         {#if vue === "semaine"}<VueSemaine ouvert={o} />{:else if vue === "tableau"}<VueTableau ouvert={o} />{:else}<VueJour ouvert={o} />{/if}
       </Carte>
+      <Carte>
+        <div class="totaux">
+          <p><span class="petit doux">{titreAbattement(o)}</span><b class="nombre">{montant(bilanDe(o).abattement)}</b><Bouton genre="discret" aria-label="Détail de l'abattement" onclick={() => { calcul = true; }}>Détail</Bouton></p>
+          <p><span class="petit doux">Heures sup., pour information</span><b class="nombre">{duree(heuresDe(o).duesMinutes)}</b><Bouton genre="discret" aria-label="Détail des heures supplémentaires" onclick={() => { heures = true; }}>Détail</Bouton></p>
+        </div>
+      </Carte>
     {:else if o.etape === "salaire"}<EtapeSalaire ouvert={o} />
     {:else}<EtapeBilan ouvert={o} />{/if}
   </Transition>
 </div>
 <FenetreMois ouvert={o} ouverte={choix} onfermer={() => { choix = false; }} />
 <FenetreAjout ouvert={o} ouverte={ajout} onfermer={() => { ajout = false; }} />
+<FenetreCalcul ouvert={o} ouverte={calcul} onfermer={() => { calcul = false; }} />
+<FenetreHeures ouvert={o} ouverte={heures} onfermer={() => { heures = false; }} />
 <FenetreFiche ouvert={o} ouverte={fiche} onfermer={() => { fiche = false; }} />
 
 <style>
   .mois { display: flex; align-items: center; gap: .6rem; }
   .nom { border: 0; background: rgb(255 255 255 / .35); border-radius: 14px; padding: .4rem 1rem; min-height: 2.75rem; font-family: var(--police-titre); font-weight: 800; font-size: 1.6rem; letter-spacing: -.02em; }
   .nom:hover { background: rgb(255 255 255 / .55); }
+  .totaux { display: flex; flex-wrap: wrap; gap: .75rem 3rem; }
+  .totaux p { display: grid; grid-template-columns: auto auto; justify-content: start; align-items: center; column-gap: .75rem; }
+  .totaux span { grid-column: 1 / -1; }
+  .totaux b { font-size: 1.4rem; }
   .outils { display: flex; flex-wrap: wrap; justify-content: space-between; gap: .75rem; margin-bottom: 1rem; }
 </style>

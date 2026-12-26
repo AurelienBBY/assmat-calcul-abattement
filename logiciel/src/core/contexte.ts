@@ -34,7 +34,7 @@ export type Verrou = "annee-declaree" | "mois-cloture";
 /** Pourquoi ce mois ne peut pas changer ; null s'il est ouvert. */
 export const verrou = (mois: Mois, annees: readonly Annee[]): Verrou | null => (estDeclaree(annees, mois.annee) ? "annee-declaree" : mois.cloture ? "mois-cloture" : null);
 
-export type CodeRefus = Verrou | "date-hors-du-mois" | "introuvable" | "trop-de-creneaux" | "rtt-indisponible" | "rtt-hors-annee" | "montant-negatif" | "dates-inversees" | "date-manquante" | "jour-sans-accueil" | "deja-note" | "enfant-avec-presences";
+export type CodeRefus = Verrou | "date-hors-du-mois" | "introuvable" | "trop-de-creneaux" | "rtt-indisponible" | "rtt-hors-annee" | "montant-negatif" | "dates-inversees" | "date-manquante" | "jour-sans-accueil" | "jour-a-noter" | "deja-note" | "enfant-avec-presences";
 /** Action que l'écran n'aurait pas dû proposer. Rien n'a été changé. */
 export class ModificationRefusee extends Error {
   readonly code: CodeRefus;
