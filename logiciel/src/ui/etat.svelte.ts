@@ -35,7 +35,14 @@ export class Etat {
   async ouvrir(): Promise<void> {
     this.phase = "ouverture";
     await this.#file;
-    try { await this.#relire(); this.blocage = null; this.phase = "pret"; } catch (e) { this.blocage = enErreur(e); this.phase = "bloque"; }
+    // Rouvert juste après avoir été fermé : l'ancien finit de se fermer, on patiente environ 3 s avant de l'annoncer.
+    for (let essai = 0; ; essai++) {
+      try { await this.#relire(); this.blocage = null; this.phase = "pret"; return; } catch (e) {
+        const erreur = enErreur(e);
+        if (erreur.code === "deja-ouvert" && essai < 10) { await new Promise((r) => { setTimeout(r, 300); }); continue; }
+        this.blocage = erreur; this.phase = "bloque"; return;
+      }
+    }
   }
   /** Quand la base a disparu, et seulement sur demande. */
   async repartirDeZero(): Promise<void> {

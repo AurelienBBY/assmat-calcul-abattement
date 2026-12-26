@@ -24,3 +24,15 @@ test("après un échec, l'écran et l'ordinateur disent la même chose et rien n
   assert.match(r.message.texte, /^Non enregistré/); assert.equal(r.message.genre, "erreur");
   assert.deepEqual(r.ecran, ["Sylvie", "", "CCAS"]); assert.deepEqual(r.disque, r.ecran);
 });
+
+test("rouvert juste après fermeture : patiente, puis s'ouvre sans message", async () => {
+  const page = await a.ouvrir();
+  const r = await page.evaluate(async () => {
+    const charger = (f: string) => import(/* @vite-ignore */ f);
+    const { Etat } = await charger("/src/ui/etat.svelte.ts"), { stockageMemoire } = await charger("/src/stockage/memoire.ts"), { ErreurStockage } = await charger("/src/stockage/contrat.ts");
+    const vrai = stockageMemoire(); let refus = 3;
+    const etat = new Etat({ ...vrai, lireDossier: async () => { if (refus-- > 0) throw new ErreurStockage("deja-ouvert", "Déjà ouvert."); return vrai.lireDossier(); } });
+    await etat.ouvrir(); return [etat.phase, etat.blocage];
+  });
+  assert.deepEqual(r, ["pret", null]);
+});

@@ -38,7 +38,7 @@ test("ce qui est saisi est retrouvé après fermeture", async () => {
   const donnees = mkdtempSync(join(tmpdir(), "abassmat-é ")), photos = process.env["PHOTOS"];
   try {
     await avecFenetre(donnees, async (js, photo) => {
-      await jusqua(js, "document.querySelector('h1')");
+      await jusqua(js, "document.querySelector('nav button')");
       if (photos) await photo(join(photos, "fenetre-1.png"));
       await js("[...document.querySelectorAll('nav button')].find(b=>b.textContent.includes('Paramètres')).click()");
       await jusqua(js, `${CHAMP}.length===3`);
@@ -47,11 +47,22 @@ test("ce qui est saisi est retrouvé après fermeture", async () => {
       if (photos) await photo(join(photos, "fenetre-2.png"));
     });
     await avecFenetre(donnees, async (js, photo) => {
-      await jusqua(js, "document.querySelector('h1')");
+      await jusqua(js, "document.querySelector('nav button')");
       assert.match(String(await js("return document.querySelector('main').innerText")), /(Bonjour|Bonsoir) Sylvie-Zoé/);
       if (photos) await photo(join(photos, "fenetre-3.png"));
+      // Fermer pendant la frappe : la valeur est gardée.
+      await js("[...document.querySelectorAll('nav button')].find(b=>b.textContent.includes('Paramètres')).click()");
+      await jusqua(js, `${CHAMP}.length===3`);
       const refus = await js("return fetch('https://example.com').then(()=>'ouvert',()=>'fermé')");
       assert.equal(refus, "fermé", "aucun accès au réseau");
+      await js(`const c=${CHAMP}[1]; c.focus(); c.value='Martin'; c.dispatchEvent(new Event('input',{bubbles:true})); setTimeout(()=>window.__TAURI_INTERNALS__.invoke('plugin:window|close',{label:'main'}),50);`);
+      await attendre(1500);
+    });
+    await avecFenetre(donnees, async (js) => {
+      await jusqua(js, "document.querySelector('nav button')");
+      await js("[...document.querySelectorAll('nav button')].find(b=>b.textContent.includes('Paramètres')).click()");
+      await jusqua(js, `${CHAMP}.length===3`);
+      assert.deepEqual(await js(`return [...${CHAMP}].map(c=>c.value)`), ["Sylvie-Zoé", "Martin", ""]);
     });
   } finally { rmSync(donnees, { recursive: true, force: true }); }
 });
