@@ -2,13 +2,14 @@
   import { untrack } from "svelte";
   import { saisirSalaire, salaireSaisi } from "../../../core/mois.ts";
   import type { Centimes } from "../../../core/types.ts";
-  import { BORNES } from "../../../stockage/contrat.ts";
-  import { Bouton, Carte, ChampMontant, peutQuitter } from "../../composants/index.ts";
+  import { Bouton, Carte, peutQuitter } from "../../composants/index.ts";
   import { duree, montant } from "../../formats.ts";
   import FenetreCalcul from "../bilan/FenetreCalcul.svelte";
   import FenetreHeures from "../bilan/FenetreHeures.svelte";
   import { bilanDe, heuresDe, inhabituel, titreAbattement } from "../bilan/lecture.ts";
   import type { MoisOuvert } from "../ouvert.svelte.ts";
+  import { garder } from "../bilan/garder.ts";
+  import ChampSalaire from "./ChampSalaire.svelte";
   import ExempleFiche from "./ExempleFiche.svelte";
 
   const { ouvert }: { ouvert: MoisOuvert } = $props();
@@ -19,12 +20,7 @@
   ] as const;
   const b = $derived(bilanDe(ouvert)), heures = $derived(heuresDe(ouvert)), saisi = $derived(salaireSaisi(ouvert.mois));
   let actif = $state<1 | 2 | null>(null), calcul = $state(false), detail = $state(false);
-  let trop = $state<Record<Champ, string>>({ netImposable: "", indemnites: "" });
-
-  function saisir(champ: Champ, v: Centimes | null): void {
-    trop[champ] = v !== null && v > BORNES.montant[1] ? `${montant(v)} : montant trop élevé, non enregistré.` : "";
-    if (!trop[champ]) ouvert.changer((m, ctx) => saisirSalaire(m, ctx, { [champ]: v }));
-  }
+  const saisir = (champ: Champ, v: Centimes | null): void => { void garder(ouvert, champ, () => ouvert.changer((m, ctx) => saisirSalaire(m, ctx, { [champ]: v }))); };
 
   // Ces textes déplacent la suite de la page : changés entre l'appui et le relâcher, ils feraient manquer le bouton visé.
   let appui = $state(false), signale = $state.raw<Record<Champ, Centimes | null>>({ netImposable: null, indemnites: null }), attente = $state(untrack(() => !saisi));
@@ -47,8 +43,8 @@
       <div class="colonnes">
         <div class="champs">
           {#each CHAMPS as c (c.champ)}
-            <div onfocusin={() => { actif = c.rang; }} oninput={() => { trop[c.champ] = ""; }} onfocusout={() => { actif = null; }}>
-              <ChampMontant etiquette={c.titre} aide={c.aide} grand valeur={ouvert.mois[c.champ]} erreur={trop[c.champ] || undefined} onchange={(v) => saisir(c.champ, v)} />
+            <div onfocusin={() => { actif = c.rang; }} onfocusout={() => { actif = null; }}>
+              <ChampSalaire etiquette={c.titre} aide={c.aide} valeur={ouvert.mois[c.champ]} onchange={(v) => saisir(c.champ, v)} />
               <p class="signale" role="status">{#if signale[c.champ] !== null}Les autres mois : environ {montant(signale[c.champ] as Centimes)}. La virgule est-elle bien placée ? Le montant est enregistré tel quel.{/if}</p>
             </div>
           {/each}

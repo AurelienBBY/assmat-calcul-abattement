@@ -5,7 +5,7 @@
   import type { MoisOuvert } from "../ouvert.svelte.ts";
   import FenetreCalcul from "./FenetreCalcul.svelte";
   import FenetreHeures from "./FenetreHeures.svelte";
-  import { bilanDe, heuresDe, periodesSmic, smicDouteux, titreAbattement } from "./lecture.ts";
+  import { bilanDe, heuresDe, periodesSmic, smicDouteux, titreAbattement, titreReste } from "./lecture.ts";
 
   const { ouvert }: { ouvert: MoisOuvert } = $props();
   const b = $derived(bilanDe(ouvert)), heures = $derived(heuresDe(ouvert)), negatif = $derived(b.resteImposable < 0), connu = $derived(b.salaireSaisi && !b.smicManquant);
@@ -19,7 +19,7 @@
     <i role="img" aria-label="moins">−</i>
     <div class="part abattement"><small>Étape 1, les présences</small><span>{titreAbattement(ouvert)}</span><b class="nombre">{b.smicManquant ? "non calculé" : montant(b.abattement)}</b><button type="button" aria-haspopup="dialog" onclick={() => { calcul = true; }}>Voir le calcul</button></div>
     <i role="img" aria-label="égale">=</i>
-    <div class="part reste"><small>Pour la déclaration</small><span>Reste imposable</span><b class="nombre">{#if connu}{montant(b.resteImposable)}{:else}<span aria-hidden="true">–</span><span class="lecteur">pas encore connu</span>{/if}</b>
+    <div class="part reste"><small>Pour la déclaration</small><span>{titreReste(ouvert)}</span><b class="nombre">{#if connu}{montant(b.resteImposable)}{:else}<span aria-hidden="true">–</span><span class="lecteur">pas encore connu</span>{/if}</b>
       <small>{connu ? (negatif ? "Négatif : se déduit des autres mois" : "S'ajoute aux autres mois") : b.smicManquant ? "Quand le SMIC sera connu" : "Quand le salaire sera saisi"}</small></div>
   </div>
   {#if connu && negatif}<p>L'abattement dépasse ce qui a été reçu ce mois-ci. C'est normal : la différence se retire des autres mois de l'année.</p>{/if}

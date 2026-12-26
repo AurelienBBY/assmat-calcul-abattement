@@ -1,20 +1,19 @@
 <script lang="ts">
   /** Mois clôturé : la petite fête, la réouverture. Année déclarée : pourquoi rien ne bouge. */
-  import { tick } from "svelte";
   import { rouvrir } from "../../../core/mois.ts";
   import { Bouton, Carte, Fenetre, Icone } from "../../composants/index.ts";
   import { majuscule, moisAnnee } from "../../formats.ts";
   import type { MoisOuvert } from "../ouvert.svelte.ts";
+  import { bilanDe, smicDouteux } from "./lecture.ts";
 
-  const { ouvert, fete }: { ouvert: MoisOuvert; fete: boolean } = $props();
+  const { ouvert, fete, onenregistrer }: { ouvert: MoisOuvert; fete: boolean; onenregistrer: (faire: () => boolean, annonce: string) => void } = $props();
   const nom = $derived(moisAnnee(ouvert.annee, ouvert.numero)), declaree = $derived(ouvert.verrou === "annee-declaree");
   const ECLATS = ["#ff7a5c", "#ffd45e", "#5aa9ff", "#8bd9b0", "#b79bf5"];
   let demande = $state(false);
 
-  async function confirmer(): Promise<void> {
+  function confirmer(): void {
     demande = false;
-    await tick(); // la fenêtre rend d'abord le foyer
-    if (ouvert.changer((m, ctx) => { const r = rouvrir(m, ctx); return r.etat === "rouvert" ? r.mois : m; })) { ouvert.etat.message = { texte: `${majuscule(nom)} est rouvert.` }; }
+    onenregistrer(() => ouvert.changer((m, ctx) => { const r = rouvrir(m, ctx); return r.etat === "rouvert" ? r.mois : m; }), `${majuscule(nom)} est rouvert.`);
   }
 </script>
 
@@ -27,6 +26,8 @@
     <div class="textes">
       <h2>{declaree ? `Année ${ouvert.annee} déclarée` : `${majuscule(nom)} est clôturé`}</h2>
       {#if declaree}<p>Les montants de ce mois ont servi à la déclaration : ils ne changent plus. Pour une correction, rouvrir l'année dans la page Années. La déclaration devra alors être corrigée aussi.</p>
+      {:else if bilanDe(ouvert).smicManquant}<p>Tout est enregistré. Il reste à ajouter le SMIC {ouvert.annee} dans les Paramètres : sans lui, l'abattement n'est pas calculé.</p>
+      {:else if smicDouteux(ouvert)}<p>Tout est enregistré. Il reste à vérifier le SMIC {ouvert.annee} dans les Paramètres avant la déclaration : l'abattement est provisoire.</p>
       {:else}<p>Tout est enregistré. Rien d'autre à faire pour ce mois.</p>{/if}
     </div>
   </div>
@@ -42,7 +43,7 @@
   <p>Le mois redevient modifiable. Il faudra le clôturer de nouveau avant de déclarer l'année.</p>
   {#snippet pied()}
     <Bouton onclick={() => { demande = false; }}>Annuler</Bouton>
-    <Bouton genre="principal" onclick={() => { void confirmer(); }}>Rouvrir le mois</Bouton>
+    <Bouton genre="principal" onclick={() => { confirmer(); }}>Rouvrir le mois</Bouton>
   {/snippet}
 </Fenetre>
 

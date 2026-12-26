@@ -8,9 +8,9 @@
   import { dateLongue, montant, nomMois, pluriel } from "../../formats.ts";
   import FenetreFiche from "../fiche/FenetreFiche.svelte";
   import type { MoisOuvert } from "../ouvert.svelte.ts";
-  import { inhabituel, nomDe } from "./lecture.ts";
+  import { aVenir, bilanDe, inhabituel, nomDe, smicDouteux } from "./lecture.ts";
 
-  const { ouvert, oncloture }: { ouvert: MoisOuvert; oncloture: () => void } = $props();
+  const { ouvert, onenregistrer }: { ouvert: MoisOuvert; onenregistrer: (faire: () => boolean) => void } = $props();
   interface Ligne { cle: string; ton: "fait" | "manque" | "conseil"; titre: string; detail: string; bouton?: string; aller?: () => void }
   /** Au-delà, le bouton « Ouvrir » suffit : les jours sont signalés dans les présences. */
   const JOURS_MAX = 4;
@@ -46,15 +46,17 @@
       else if (habituel !== null) l.push({ cle: champ, ton: "conseil", titre, detail: `${montant(v)}, contre environ ${montant(habituel)} les autres mois. La virgule est-elle bien placée ?`, bouton: "Vérifier", aller: salaire });
       else l.push({ cle: champ, ton: "fait", titre, detail: montant(v) });
     }
+    const inconnu = bilanDe(ouvert).smicManquant;
+    if (inconnu || smicDouteux(ouvert)) l.push({ cle: "smic", ton: "conseil", titre: `SMIC ${ouvert.annee}`, detail: inconnu ? "non connu : l'abattement n'est pas calculé. Le mois peut être clôturé, mais il faudra l'ajouter avant la déclaration" : "à vérifier : l'abattement reste provisoire. Le mois peut être clôturé", bouton: "Ouvrir les Paramètres", aller: () => ouvert.etat.aller("parametres") });
     l.push(faces.length ? { cle: "fiche", ton: "conseil", titre: "Fiche de présence", detail: `${faces.length === 2 ? "photo" : `photo du ${faces[0]}`} à ajouter, facultative`, bouton: "Ajouter", aller: () => { fiche = true; } } : { cle: "fiche", ton: "fait", titre: "Fiche de présence", detail: "photo enregistrée" });
     return l;
   });
   function clore(): void {
-    if (ouvert.changer((m, ctx) => { const r = cloturer(m, ctx); return r.etat === "cloture" ? r.mois : m; })) oncloture();
+    onenregistrer(() => ouvert.changer((m, ctx) => { const r = cloturer(m, ctx); return r.etat === "cloture" ? r.mois : m; }));
   }
 </script>
 
-<Carte titre={enCours ? "Mois en cours" : "Avant de clôturer"}>
+<Carte titre={aVenir(ouvert) ? "Mois à venir" : enCours ? "Mois en cours" : "Avant de clôturer"}>
   <ul>
     {#each lignes as l (l.cle)}
       <li class={{ jour: l.cle.startsWith("20") }}>

@@ -6,6 +6,7 @@ import { ErreurStockage, type Face, type InfoPhoto, type Stockage } from "../sto
 import type { Page } from "./affichage.ts";
 import { MoisOuvert } from "./saisie/ouvert.svelte.ts";
 import type { MessageBref } from "./composants/index.ts";
+import { tableau } from "./composants/messages.svelte.ts";
 
 /** Date de l'ordinateur, à l'heure locale (et non en temps universel : le soir, la date serait fausse). */
 export function dateLocale(d: Date): DateIso {
@@ -65,11 +66,14 @@ export class Etat {
     try { await this.#stockage.repartirDeZero(); } catch (e) { this.blocage = enErreur(e); return; }
     await this.ouvrir();
   }
-  /** Avant de fermer : le champ en cours est validé, puis on attend la fin des enregistrements. */
+  /** Avant de fermer : le champ en cours est validé, puis on attend la fin des enregistrements, photos en préparation comprises. */
   async terminer(): Promise<void> {
     if (document.activeElement instanceof HTMLElement) document.activeElement.blur();
+    while (this.#gestes.size) await Promise.all([...this.#gestes.values()]);
     await this.#file;
   }
+  /** Se termine quand tout ce qui a été demandé jusqu'ici est enregistré ou refusé. */
+  enregistre(): Promise<void> { return this.#file; }
   async #relire(): Promise<void> {
     const [d, p] = [await this.#stockage.lireDossier(), await this.#stockage.listerPhotos()];
     this.dossier = d; this.photos = p;
@@ -98,25 +102,44 @@ export class Etat {
 
   // --- Photos de la fiche de présence. Même file que les autres écritures : une lecture voit toujours la dernière photo demandée.
   // Rien n'est montré avant d'être sur l'ordinateur ; un échec est affiché et ne touche pas aux saisies en attente.
+  readonly #gestes = new Map<string, Promise<void>>();
+  readonly #echecsPhoto = new Map<string, MessageBref>();
+  /** Faces dont un geste n'est pas fini (`clePhoto`), même si la fenêtre a été refermée. */
+  photosEnCours = $state.raw<ReadonlySet<string>>(new Set());
+  clePhoto(annee: number, mois: number, face: Face): string { return `${annee}-${mois}-${face}`; }
+  /** Les gestes sur une même face se suivent. `depasse()` : un autre a été demandé depuis, celui-ci ne doit plus rien écrire. */
+  gestePhoto(annee: number, mois: number, face: Face, geste: (depasse: () => boolean) => Promise<void>): Promise<void> {
+    const cle = this.clePhoto(annee, mois, face), fait = (this.#gestes.get(cle) ?? Promise.resolve()).then(() => geste(() => this.#gestes.get(cle) !== tour));
+    const finir = (): void => { if (this.#gestes.get(cle) === tour) { this.#gestes.delete(cle); this.photosEnCours = new Set(this.#gestes.keys()); } };
+    const tour: Promise<void> = fait.then(finir, finir);
+    this.#gestes.set(cle, tour); this.photosEnCours = new Set(this.#gestes.keys());
+    return fait;
+  }
   ecrirePhoto(annee: number, mois: number, face: Face, contenu: Uint8Array): Promise<boolean> {
-    return this.#photo("Photo non enregistrée.", async (s) => {
+    return this.#photo(this.clePhoto(annee, mois, face), "Photo non enregistrée.", async (s) => {
       const info = await s.ecrirePhoto(annee, mois, face, contenu, this.#horloge().toISOString());
       this.photos = [...this.#sansPhoto(annee, mois, face), info];
       return true;
     }, false);
   }
   supprimerPhoto(annee: number, mois: number, face: Face): Promise<boolean> {
-    return this.#photo("Photo non supprimée.", async (s) => { await s.supprimerPhoto(annee, mois, face); this.photos = this.#sansPhoto(annee, mois, face); return true; }, false);
+    return this.#photo(this.clePhoto(annee, mois, face), "Photo non supprimée.", async (s) => { await s.supprimerPhoto(annee, mois, face); this.photos = this.#sansPhoto(annee, mois, face); return true; }, false);
   }
   /** null si elle n'a pas pu être lue (la raison est affichée). */
   lirePhoto(annee: number, mois: number, face: Face): Promise<Uint8Array | null> {
-    return this.#photo("Photo non affichée.", (s) => s.lirePhoto(annee, mois, face), null);
+    return this.#photo(`lecture ${this.clePhoto(annee, mois, face)}`, "Photo non affichée.", (s) => s.lirePhoto(annee, mois, face), null);
   }
   #sansPhoto(annee: number, mois: number, face: Face): InfoPhoto[] { return this.photos.filter((p) => !(p.annee === annee && p.mois === mois && p.face === face)); }
-  #photo<T>(echec: string, faire: (s: Stockage) => Promise<T>, sinon: T): Promise<T> {
+  /** `quoi` : une réussite retire l'erreur restée affichée pour la même chose. */
+  #photo<T>(quoi: string, echec: string, faire: (s: Stockage) => Promise<T>, sinon: T): Promise<T> {
     const tour = this.#file.then(async () => {
-      try { return await faire(this.#stockage); } catch (e) {
-        this.message = { texte: `${echec} ${enErreur(e).message}`, genre: "erreur" };
+      try {
+        const r = await faire(this.#stockage), ancien = this.#echecsPhoto.get(quoi);
+        if (ancien) { this.#echecsPhoto.delete(quoi); tableau.fermer(ancien); }
+        return r;
+      } catch (e) {
+        const m: MessageBref = { texte: `${echec} ${enErreur(e).message}`, genre: "erreur" };
+        this.#echecsPhoto.set(quoi, m); this.message = m;
         // Seule la liste est relue : le dossier affiché peut avoir de l'avance sur des saisies encore en attente.
         try { this.photos = await this.#stockage.listerPhotos(); } catch (e2) { this.blocage = enErreur(e2); this.phase = "bloque"; }
         return sinon;

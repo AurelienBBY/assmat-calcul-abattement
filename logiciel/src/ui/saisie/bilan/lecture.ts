@@ -13,8 +13,15 @@ export const bilanDe = (o: MoisOuvert): BilanMois => bilanMois(o.mois, o.reglage
 /** Comme dans le bilan de l'année : les jours à venir ne comptent pas encore. */
 export const heuresDe = (o: MoisOuvert): HeuresSupMois => heuresSupMois(o.mois, o.mois.cloture ? null : o.ctx.aujourdhui);
 export const enCours = (o: MoisOuvert): boolean => !o.verrou && moisEnCours(o.mois, o.ctx.aujourdhui);
-/** Montant encore susceptible de changer : jours oubliés, horaires à revoir ou SMIC de l'année inconnu. */
-export const aRevoir = (o: MoisOuvert): boolean => !o.verrou && (nombreDeJours(pointsACompleter(o.mois, o.etat.dossier.enfants, o.ctx.aujourdhui)) > 0 || bilanDe(o).horairesIncomplets > 0 || smicDouteux(o));
+export const aVenir = (o: MoisOuvert): boolean => !o.verrou && bornesMois(o.annee, o.numero).premier > o.ctx.aujourdhui;
+/** Montant encore susceptible de changer. Clôturer n'y change rien si le SMIC manque ou reste à vérifier. */
+export function aRevoir(o: MoisOuvert): boolean {
+  if (o.reglages.declaree) return false;
+  if (smicDouteux(o) || bilanDe(o).smicManquant) return true;
+  if (o.mois.cloture) return false;
+  return nombreDeJours(pointsACompleter(o.mois, o.etat.dossier.enfants, o.ctx.aujourdhui)) > 0 || bilanDe(o).horairesIncomplets > 0 || (!enCours(o) && !o.mois.presencesValidees);
+}
+export const titreReste = (o: MoisOuvert): string => (aRevoir(o) || enCours(o) ? "Reste imposable provisoire" : "Reste imposable");
 export const smicDouteux = (o: MoisOuvert): boolean => o.reglages.declaree ? false : smicAVerifier(o.reglages, o.bareme);
 export const titreAbattement = (o: MoisOuvert): string => (aRevoir(o) ? "Abattement provisoire" : enCours(o) ? "Abattement prévu" : "Abattement");
 export const inhabituel = (o: MoisOuvert, champ: "netImposable" | "indemnites"): Centimes | null => montantInhabituel(o.etat.dossier.mois, o.mois, champ, o.mois[champ]);
