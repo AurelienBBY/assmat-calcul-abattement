@@ -35,10 +35,11 @@ test("montants : formes acceptées, 0, vide, incompris, enregistrés en quittant
   assert.equal(await p.getByRole("alert").innerText(), "");
   await p.close();
 });
-test("montant inhabituel : signalé, enregistré, et le clic qui suit n'est pas perdu", async () => {
-  const p = await aller({ largeur: 720 });
+for (const o of [{ largeur: 1280 }, { largeur: 720 }, { largeur: 720, taille: "tres-grande" }] as const) test(`montant inhabituel : signalé, enregistré, et le clic qui suit n'est pas perdu (${Object.values(o).join(", ")})`, async () => {
+  const p = await aller({ ...o, hauteur: 2200 });
   const autres = await essai<number[]>(p, "etat.dossier.mois.filter((m) => m.cloture).map((m) => m.netImposable).sort((x, y) => x - y)"), milieu = autres[Math.floor(autres.length / 2)] ?? 0;
-  await champ(p, NET).fill("18000"); await repos(p);
+  await champ(p, IND).fill("150"); await champ(p, IND).blur(); await bouton(p, /voir le bilan/).scrollIntoViewIfNeeded(); await repos(p);
+  await champ(p, NET).evaluate((e) => (e as HTMLElement).focus({ preventScroll: true })); await p.keyboard.type("18000");
   const b = await bouton(p, /voir le bilan/).boundingBox(); assert.ok(b);
   await p.mouse.move(b.x + b.width / 2, b.y + b.height / 2); await p.mouse.down(); await p.waitForTimeout(80); await p.mouse.up();
   await p.getByRole("heading", { name: "Avant de clôturer" }).waitFor();

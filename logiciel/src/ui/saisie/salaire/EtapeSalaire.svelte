@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { untrack } from "svelte";
   import { saisirSalaire, salaireSaisi } from "../../../core/mois.ts";
   import type { Centimes } from "../../../core/types.ts";
   import { BORNES } from "../../../stockage/contrat.ts";
@@ -25,10 +26,10 @@
     if (!trop[champ]) ouvert.changer((m, ctx) => saisirSalaire(m, ctx, { [champ]: v }));
   }
 
-  // Le signalement agrandit la page : affiché entre l'appui et le relâcher, il ferait manquer le bouton visé.
-  let appui = $state(false), signale = $state.raw<Record<Champ, Centimes | null>>({ netImposable: null, indemnites: null });
+  // Ces textes déplacent la suite de la page : changés entre l'appui et le relâcher, ils feraient manquer le bouton visé.
+  let appui = $state(false), signale = $state.raw<Record<Champ, Centimes | null>>({ netImposable: null, indemnites: null }), attente = $state(untrack(() => !saisi));
   const relacher = (): void => { setTimeout(() => { appui = false; }, 0); };
-  $effect(() => { const l = { netImposable: inhabituel(ouvert, "netImposable"), indemnites: inhabituel(ouvert, "indemnites") }; if (!appui) signale = l; });
+  $effect(() => { const l = { netImposable: inhabituel(ouvert, "netImposable"), indemnites: inhabituel(ouvert, "indemnites") }, reste = !saisi; if (!appui) { signale = l; attente = reste; } });
   const versBilan = (): void => { if (peutQuitter()) ouvert.etape = "bilan"; };
 </script>
 
@@ -63,7 +64,7 @@
         <div><dt>Heures sup.</dt><dd><b class="nombre">{heures.duesMinutes ? duree(heures.duesMinutes) : "0 h"}</b>{#if heures.duesMinutes || heures.incomplets.length}<Bouton genre="discret" aria-haspopup="dialog" aria-label="Détail des heures supplémentaires" onclick={() => { detail = true; }}>Détail</Bouton>{/if}</dd></div>
       </dl>
       <div class="suite">
-        {#if !saisi && !ouvert.verrou}<p class="doux">Fiche de paie pas encore reçue ? Rien ne presse : le mois reste enregistré, à compléter plus tard.</p>{/if}
+        {#if attente && !ouvert.verrou}<p class="doux">Fiche de paie pas encore reçue ? Rien ne presse : le mois reste enregistré, à compléter plus tard.</p>{/if}
         <Bouton genre={saisi ? "principal" : "simple"} onclick={versBilan}>Étape 3 : voir le bilan</Bouton>
       </div>
     </div>
