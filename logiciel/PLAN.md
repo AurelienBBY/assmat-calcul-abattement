@@ -31,6 +31,14 @@
 
 Une vague ne démarre que si la précédente est assemblée et verte.
 
+### Coupures et reprises
+Le travail peut s'arrêter à tout moment (limite du forfait). Pour ne rien perdre :
+1. Chaque lot est découpé en étapes courtes, enregistrées une par une dans l'historique.
+2. Un lot en cours est envoyé sur sa propre branche `logiciel-lot-N`. La branche `logiciel` ne reçoit que des lots vérifiés : elle fonctionne toujours.
+3. La section 9 est mise à jour à chaque étape : fait, en cours, prochaine action, défauts connus.
+4. Près de la limite, aucun nouveau sous-agent n'est lancé : on termine, on enregistre, on s'arrête.
+5. À la reprise : relire la section 9, vérifier que `main` est sur `e71aaa3`, comparer avec l'historique réel, relancer tous les tests, puis continuer. Le travail non enregistré d'un sous-agent interrompu est contrôlé ou refait, jamais supposé bon.
+
 ## 3. Contrats écrits avant de répartir (lot 0)
 - **Données** : tables SQLite, identifiants uniques, dates de modification, traces de suppression, numéro de version.
 - **Stockage** : liste des commandes entre les écrans et le disque. Une version en mémoire permet de construire les écrans avant la vraie base.
