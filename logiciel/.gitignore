@@ -1,0 +1,6 @@
+node_modules/
+dist/
+*.abbmat
+# Données réelles : jamais dans le dépôt (il est public)
+abattement-assmat-*.json
+donnees-reelles/
