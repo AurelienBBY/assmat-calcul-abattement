@@ -101,6 +101,18 @@ Les lots 4 et 5 se ressemblent : la fiche du jour appartient au lot 4, le lot 5 
 ## 9. Suivi
 | Lot | État |
 |---|---|
-| Calculs de base (abattement, heures sup., SMIC) | Fait, 15 tests |
-| Reprise des anciennes copies, sans contrôle des photos | Fait, à brancher au lot 9 |
-| Lots 0 à 12 | À faire |
+| 0. Socle | Fait. GitHub fabrique les versions Windows et Mac à chaque envoi sur `logiciel` |
+| 1. Stockage | Fait, contrôlé, corrigé |
+| 2. Calculs complets | Fait, contrôlé, corrigé |
+| 3. Composants | Fait, contrôlé, corrigé |
+| 4 à 12 | À faire |
+
+**Prochaine action** : essai du point d'arrêt A par le propriétaire, puis vague 2 (lots 4, 5, 6).
+
+### À ne pas oublier
+- **Lot 9** : garder tel quel le dossier rendu par la dernière reprise (`base` de `fusionner`), pour savoir ce qui a changé de quel côté. Le contrat de stockage doit l'ajouter.
+- **Lot 9** : restaurer par `remplacerDossier` et `ecrirePhoto`, jamais en copiant un fichier sur `donnees.sqlite`. Prévoir la restauration quand la base est abîmée.
+- **Lot 7** : enregistrer `montantsDeclares` au moment de déclarer (`declarerAnnee` le fait).
+- **Lots 5 et 8** : avant un changement de SMIC, de règle ou de majoration, appeler `effetReglage`.
+- **Règles à confirmer** : SMIC du jour, repas fournis par les parents (tarifs 5,45 € et 5,50 € non vérifiés).
+- Aucun essai n'a encore été fait avec un vrai lecteur d'écran, ni dans WebView2 autrement que par la fabrication.
