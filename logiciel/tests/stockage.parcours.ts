@@ -26,6 +26,7 @@ export function fauxOrdinateur(s: Stockage): Invoke {
       const r = d as unknown as Ref;
       switch (commande) {
         case "lire_dossier": return s.lireDossier();
+        case "repartir_de_zero": return s.repartirDeZero();
         case "ecrire_identite": return s.ecrireIdentite(d["identite"] as Identite);
         case "ecrire_reglages": return s.ecrireReglages(d["reglages"] as Reglages);
         case "ecrire_smic_ajoutes": return s.ecrireSmicAjoutes(d["liste"] as SmicAjoute[]);

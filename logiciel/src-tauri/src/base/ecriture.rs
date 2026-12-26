@@ -24,9 +24,11 @@ fn sans_doublon<C: Hash + Eq>(cles: impl Iterator<Item = C>) -> Resultat<()> {
 impl Base {
     /// Tout ou rien : la moindre erreur annule l'ensemble.
     pub(super) fn ecrire(&mut self, f: impl FnOnce(&Transaction) -> Resultat<()>) -> Resultat<()> {
+        self.reprendre_journal()?;
         let tx = self.cx.transaction_with_behavior(TransactionBehavior::Immediate)?;
         f(&tx)?;
         tx.commit()?;
+        self.alleger_journal();
         Ok(())
     }
 
@@ -181,11 +183,11 @@ fn absence(tx: &Transaction, a: &AbsencePrevue) -> Resultat<()> {
 }
 
 fn annee(tx: &Transaction, a: &Annee, rang: i64) -> Resultat<()> {
-    let rtt = a.rtt.as_ref();
+    let (rtt, declares) = (a.rtt.as_ref(), a.montants_declares.as_ref());
     faire(
         tx,
-        "INSERT OR REPLACE INTO annee (annee, rang, declaree, regle_smic, smic_impose_centimes, rtt_jours, rtt_du, rtt_au, modifie_le, supprime_le)
-         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
+        "INSERT OR REPLACE INTO annee (annee, rang, declaree, regle_smic, smic_impose_centimes, rtt_jours, rtt_du, rtt_au, modifie_le, supprime_le, rtt_actif, declare_recu_centimes, declare_abattement_centimes, declare_reste_imposable_centimes)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
         params![
             a.annee,
             rang,
@@ -196,7 +198,11 @@ fn annee(tx: &Transaction, a: &Annee, rang: i64) -> Resultat<()> {
             rtt.map(|r| &r.du),
             rtt.map(|r| &r.au),
             a.modifie_le,
-            a.supprime_le
+            a.supprime_le,
+            rtt.map(|r| r.actif),
+            declares.map(|d| d.recu),
+            declares.map(|d| d.abattement),
+            declares.map(|d| d.reste_imposable)
         ],
     )?;
     Ok(())
@@ -217,8 +223,8 @@ fn mois(tx: &Transaction, m: &Mois, rang: i64) -> Resultat<()> {
     for (rang, j) in (0i64..).zip(&m.jours) {
         faire(
             tx,
-            "INSERT INTO jour (date, annee, mois, rang, sans_accueil) VALUES (?, ?, ?, ?, ?)",
-            params![j.date, m.annee, m.mois, rang, j.sans_accueil],
+            "INSERT INTO jour (date, annee, mois, rang, sans_accueil, confirme) VALUES (?, ?, ?, ?, ?, ?)",
+            params![j.date, m.annee, m.mois, rang, j.sans_accueil, j.confirme],
         )?;
         for (rang, p) in (0i64..).zip(&j.presences) {
             presence(tx, &j.date, rang, p)?;

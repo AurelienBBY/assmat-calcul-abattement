@@ -15,6 +15,7 @@ pub fn brancher<R: Runtime>(logiciel: Builder<R>, dossier: Option<PathBuf>) -> B
         .manage(Etat::default())
         .invoke_handler(tauri::generate_handler![
             commandes::lire_dossier,
+            commandes::repartir_de_zero,
             commandes::ecrire_identite,
             commandes::ecrire_reglages,
             commandes::ecrire_smic_ajoutes,

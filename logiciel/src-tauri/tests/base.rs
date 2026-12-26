@@ -10,7 +10,7 @@ use std::process::{Command, Stdio};
 use std::time::{Duration, Instant};
 
 use abassmat_lib::base::modele::*;
-use abassmat_lib::base::{Base, Code, Erreur, Resultat, FICHIER, MONTEES, PHOTO_MAX};
+use abassmat_lib::base::{insister, Base, Code, Erreur, Resultat, FICHIER, MONTEES, PHOTO_MAX};
 use commun::pareil;
 use rusqlite::Connection;
 use serde_json::{json, Value};
@@ -65,7 +65,7 @@ fn fichiers(dossier: &Path) -> Vec<(String, Vec<u8>)> {
         .map(|f| f.unwrap())
         .map(|f| (f.file_name().into_string().unwrap(), fs::read(f.path()).unwrap()))
         // À côté de la base, lire peut créer un index provisoire (« -shm ») et un journal vide : sans contenu à protéger.
-        .filter(|(nom, contenu)| nom != "donnees.verrou" && !nom.ends_with("-shm") && !(nom.ends_with("-wal") && contenu.is_empty()))
+        .filter(|(nom, contenu)| !["donnees.verrou", "donnees.temoin"].contains(&nom.as_str()) && !nom.ends_with("-shm") && !(nom.ends_with("-wal") && contenu.is_empty()))
         .collect();
     l.sort();
     l
@@ -127,7 +127,7 @@ fn constantes_egales_a_celles_des_ecrans() {
 fn donnee_invalide_refusee_a_la_reception() {
     let origine = serde_json::to_value(gros_dossier()).unwrap();
     let mois = json!({ "annee": 2026, "mois": 2, "netImposable": null, "indemnites": 0, "presencesValidees": false, "semainesRelues": [], "cloture": false,
-        "jours": [{ "date": "2026-02-02", "sansAccueil": null, "reunions": [], "presences": [
+        "jours": [{ "date": "2026-02-02", "sansAccueil": null, "confirme": false, "reunions": [], "presences": [
             { "qui": { "type": "relais", "prenom": "", "ancienId": null }, "absent": false, "creneaux": [{ "arrivee": 0, "depart": 1439 }] },
             { "qui": { "type": "enfant", "enfant": "e" }, "absent": true, "motif": "malade" }] }],
         "modifieLe": "x", "supprimeLe": null });
@@ -281,8 +281,179 @@ fn base_abimee_signalee_et_laissee_intacte() {
 fn base_disparue_mais_journal_present() {
     let t = tempfile::tempdir().unwrap();
     fs::write(t.path().join("donnees.sqlite-wal"), "reste d'une base").unwrap();
-    assert_eq!(code(Base::ouvrir(t.path())), Code::FichierAbime);
+    disparue_puis_de_zero(t.path());
+    assert!(fichiers(t.path()).iter().any(|(nom, c)| nom.starts_with("donnees-journal-ecarte-") && c == b"reste d'une base"));
+}
+
+/// Rien n'est créé sans demande ; à la demande, une base neuve, et une seule fois.
+fn disparue_puis_de_zero(dossier: &Path) {
+    for _ in 0..2 {
+        assert_eq!(code(Base::ouvrir(dossier)), Code::DonneesDisparues);
+        assert!(!dossier.join(FICHIER).exists());
+    }
+    assert!(Base::repartir_de_zero(dossier).unwrap().lire_dossier().unwrap().mois.is_empty());
+    assert_eq!(code(Base::repartir_de_zero(dossier)), Code::Autre);
+    Base::ouvrir(dossier).unwrap();
+}
+
+#[test]
+fn base_disparue_jamais_recreee_sans_demande() {
+    let t = tempfile::tempdir().unwrap();
+    assert_eq!(code(Base::repartir_de_zero(t.path())), Code::Autre, "jamais ouverte : rien n'a disparu");
     assert!(!t.path().join(FICHIER).exists());
+    let mut b = Base::ouvrir(t.path()).unwrap();
+    b.remplacer_dossier(&gros_dossier()).unwrap();
+    assert_eq!(code(Base::repartir_de_zero(t.path())), Code::DejaOuvert);
+    drop(b);
+    assert_eq!(code(Base::repartir_de_zero(t.path())), Code::Autre);
+    assert_eq!(Base::ouvrir(t.path()).unwrap().lire_dossier().unwrap(), gros_dossier());
+    fs::remove_file(t.path().join(FICHIER)).unwrap();
+    disparue_puis_de_zero(t.path());
+
+    // Seule une copie de montée reste : elle suffit à le savoir, et n'est jamais perdue.
+    let t = tempfile::tempdir().unwrap();
+    fs::write(t.path().join("donnees-avant-montee-v1.sqlite"), "copie").unwrap();
+    disparue_puis_de_zero(t.path());
+    assert!(fichiers(t.path()).iter().any(|(nom, c)| nom.starts_with("donnees-perdues-") && c == b"copie"));
+}
+
+fn net(m: &Mois, centimes: i64) -> Mois {
+    Mois { net_imposable: Some(centimes.try_into().unwrap()), ..m.clone() }
+}
+
+/// Une coupure laisse un journal, puis quelqu'un remet à la main une base prise à un autre moment.
+#[test]
+fn journal_jamais_melange_a_une_autre_base() {
+    let t = tempfile::tempdir().unwrap();
+    let d = gros_dossier();
+    let mut versions = Vec::new();
+    // Trois moments de la même base : après une première fermeture, une deuxième, et en cours de route.
+    for n in 1..=2 {
+        let mut b = Base::ouvrir(t.path()).unwrap();
+        b.remplacer_dossier(&d).unwrap();
+        b.ecrire_ensemble(&Ensemble { mois: d.mois.iter().map(|m| net(m, n)).collect(), ..Ensemble::default() }).unwrap();
+        let etat = b.lire_dossier().unwrap();
+        drop(b);
+        versions.push((fs::read(t.path().join(FICHIER)).unwrap(), etat));
+    }
+    let mut b = Base::ouvrir(t.path()).unwrap();
+    let etat = b.lire_dossier().unwrap();
+    versions.push((fs::read(t.path().join(FICHIER)).unwrap(), etat));
+    b.ecrire_photo(cle(2026, 1, Face::Recto), &photo(5_000_000)).unwrap(); // Fait verser le journal.
+    b.ecrire_ensemble(&Ensemble { mois: vec![net(&d.mois[0], 888)], ..Ensemble::default() }).unwrap();
+    let journal = fs::read(t.path().join("donnees.sqlite-wal")).unwrap();
+    assert!(journal.len() > 4096);
+    let base = fs::read(t.path().join(FICHIER)).unwrap();
+    let attendu = b.lire_dossier().unwrap();
+
+    for (n, (vieille, etat)) in versions.iter().enumerate() {
+        let r = tempfile::tempdir().unwrap();
+        fs::write(r.path().join(FICHIER), vieille).unwrap();
+        fs::write(r.path().join("donnees.sqlite-wal"), &journal).unwrap();
+        assert!(Base::ouvrir(r.path()).unwrap().lire_dossier().unwrap() == *etat, "base {n} mélangée");
+        assert!(fichiers(r.path()).iter().any(|(nom, c)| nom.starts_with("donnees-journal-ecarte-") && *c == journal));
+    }
+    // Avec sa vraie base, le journal est repris.
+    let r = tempfile::tempdir().unwrap();
+    fs::write(r.path().join(FICHIER), &base).unwrap();
+    fs::write(r.path().join("donnees.sqlite-wal"), &journal).unwrap();
+    assert!(Base::ouvrir(r.path()).unwrap().lire_dossier().unwrap() == attendu);
+}
+
+#[test]
+fn base_trop_courte_meme_avec_un_journal() {
+    let t = tempfile::tempdir().unwrap();
+    Base::ouvrir(t.path()).unwrap().ecrire_photo(cle(2026, 1, Face::Recto), &photo(400_000)).unwrap();
+    let mut b = Base::ouvrir(t.path()).unwrap();
+    b.ecrire_identite(&Identite { prenom: texte("A"), nom: texte(""), employeur: texte("") }).unwrap();
+    let base = fs::read(t.path().join(FICHIER)).unwrap();
+    let r = tempfile::tempdir().unwrap();
+    fs::write(r.path().join(FICHIER), &base[..base.len() - 200_000]).unwrap();
+    fs::copy(t.path().join("donnees.sqlite-wal"), r.path().join("donnees.sqlite-wal")).unwrap();
+    for _ in 0..2 {
+        assert_eq!(code(Base::ouvrir(r.path())), Code::FichierAbime);
+    }
+}
+
+#[test]
+fn photo_alteree_reconnue_sans_bloquer_le_reste() {
+    let t = tempfile::tempdir().unwrap();
+    let saine = photo(400_000);
+    {
+        let mut b = Base::ouvrir(t.path()).unwrap();
+        b.ecrire_photo(cle(2026, 1, Face::Verso), &photo(1000)).unwrap();
+        b.ecrire_photo(cle(2026, 1, Face::Recto), &saine).unwrap();
+    }
+    let mut base = fs::read(t.path().join(FICHIER)).unwrap();
+    let morceau = &saine[200_000..200_020];
+    let place = base.windows(20).position(|f| f == morceau).unwrap();
+    base[place] ^= 1;
+    fs::write(t.path().join(FICHIER), base).unwrap();
+    let mut b = Base::ouvrir(t.path()).unwrap();
+    let e = b.lire_photo(2026.try_into().unwrap(), 1.try_into().unwrap(), Face::Recto).unwrap_err();
+    assert_eq!(e.code, Code::FichierAbime);
+    assert!(e.message.starts_with("Cette photo"));
+    assert_eq!(b.lister_photos().unwrap().len(), 2);
+    b.lire_photo(2026.try_into().unwrap(), 1.try_into().unwrap(), Face::Verso).unwrap();
+    b.ecrire_photo(cle(2026, 1, Face::Recto), &saine).unwrap();
+    assert!(lire_photo(&b) == saine);
+}
+
+#[test]
+fn lecture_seule_signalee_a_l_ouverture() {
+    let t = tempfile::tempdir().unwrap();
+    drop(Base::ouvrir(t.path()).unwrap());
+    let fichier = t.path().join(FICHIER);
+    let droits = fs::metadata(&fichier).unwrap().permissions();
+    let mut proteges = droits.clone();
+    proteges.set_readonly(true);
+    fs::set_permissions(&fichier, proteges).unwrap();
+    let avant = fichiers(t.path());
+    assert_eq!(code(Base::ouvrir(t.path())), Code::LectureSeule);
+    assert!(fichiers(t.path()) == avant);
+    fs::set_permissions(&fichier, droits).unwrap();
+    Base::ouvrir(t.path()).unwrap();
+}
+
+#[test]
+fn disque_plein_a_l_ouverture_sans_parler_d_un_changement() {
+    let t = tempfile::tempdir().unwrap();
+    Base::ouvrir(t.path()).unwrap().remplacer_dossier(&gros_dossier()).unwrap();
+    // Une montée qui n'a plus une seule page de libre.
+    let montee = "PRAGMA max_page_count = 1; CREATE TABLE a (x) STRICT;".replace("(x)", "(x BLOB)") + "INSERT INTO a VALUES (zeroblob(9000000));";
+    let e = Base::ouvrir_avec(t.path(), &[MONTEES[0], &montee]).err().unwrap();
+    assert_eq!(e.code, Code::DisquePlein);
+    assert!(!e.message.contains("changement") && e.message.contains("ouvrir"), "{}", e.message);
+    assert_eq!(Base::ouvrir(t.path()).unwrap().lire_dossier().unwrap(), gros_dossier());
+}
+
+#[test]
+fn fichier_tenu_un_instant_nouvel_essai() {
+    use std::io::{Error, ErrorKind};
+    let essais = |rates: u32, sorte: ErrorKind| {
+        let mut n = 0;
+        let r = insister(|| {
+            n += 1;
+            if n <= rates { Err(Error::from(sorte)) } else { Ok(()) }
+        });
+        (r.is_ok(), n)
+    };
+    assert_eq!(essais(3, ErrorKind::PermissionDenied), (true, 4));
+    assert_eq!(essais(99, ErrorKind::PermissionDenied), (false, 6));
+    assert_eq!(essais(1, ErrorKind::NotFound), (false, 1), "attendre n'y changerait rien");
+}
+
+#[test]
+fn deux_dernieres_copies_de_montee_gardees() {
+    let t = tempfile::tempdir().unwrap();
+    drop(Base::ouvrir(t.path()).unwrap());
+    let tables: Vec<_> = (2..=12).map(|n| format!("CREATE TABLE t{n} (x TEXT) STRICT;")).collect();
+    let montees: Vec<_> = MONTEES.iter().copied().chain(tables.iter().map(String::as_str)).collect();
+    for n in 2..=montees.len() {
+        drop(Base::ouvrir_avec(t.path(), &montees[..n]).unwrap());
+    }
+    let copies: Vec<_> = fichiers(t.path()).into_iter().map(|f| f.0).filter(|n| n.starts_with("donnees-avant")).collect();
+    assert_eq!(copies, ["donnees-avant-montee-v10.sqlite", "donnees-avant-montee-v11.sqlite"]);
 }
 
 #[test]
@@ -385,8 +556,8 @@ fn journal_coupe_n_importe_ou() {
     let ancien = gros_dossier();
     let nouveau = autre_dossier(&ancien);
     Base::ouvrir(t.path()).unwrap().remplacer_dossier(&ancien).unwrap();
-    let base = fs::read(t.path().join(FICHIER)).unwrap();
     let mut b = Base::ouvrir(t.path()).unwrap();
+    let base = fs::read(t.path().join(FICHIER)).unwrap();
     // Trois mois seulement : le journal ne doit pas être déjà reversé dans la base.
     let ensemble = Ensemble { mois: nouveau.mois[..3].to_vec(), ..Ensemble::default() };
     b.ecrire_ensemble(&ensemble).unwrap();
@@ -460,5 +631,15 @@ fn ouvrir_apres_arret(dossier: &Path) -> Result<Base, Erreur> {
             }
             r => return r,
         }
+    }
+}
+
+/// À la main, sur un vrai disque plein ou protégé : ABASSMAT_ESSAI_OU=dossier.
+#[test]
+fn ouvrir_un_dossier_donne() {
+    let Some(ou) = std::env::var_os("ABASSMAT_ESSAI_OU") else { return };
+    match Base::ouvrir(Path::new(&ou)) {
+        Ok(b) => println!("ouvert, {} mois", b.lire_dossier().unwrap().mois.len()),
+        Err(e) => println!("{:?} | {} | {}", e.code, e.message, e.cause),
     }
 }

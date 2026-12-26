@@ -2,11 +2,14 @@
 
 mod ecriture;
 mod erreur;
+mod journal;
 mod lecture;
 pub mod modele;
 mod ouverture;
 mod photos;
+mod trace;
 
-pub use erreur::{Code, Erreur, Resultat, DONNEE_REFUSEE};
-pub use ouverture::{Base, FICHIER, MONTEES};
+pub use erreur::{Code, Erreur, Resultat};
+pub use ouverture::{insister, Base, FICHIER, MONTEES};
 pub use photos::PHOTO_MAX;
+pub use trace::noter;

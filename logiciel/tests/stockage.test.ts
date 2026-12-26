@@ -11,6 +11,13 @@ import { brancher, enregistrer, fauxOrdinateur } from "./stockage.parcours.ts";
 conformite("mémoire", () => stockageMemoire());
 conformite("tauri.ts", () => { brancher(fauxOrdinateur(stockageMemoire())); return stockageTauri(); });
 
+/** Comme Tauri : les demandes en cours se font la course. Ici la première partie est la dernière servie. */
+conformite("tauri.ts, ordinateur qui sert dans le désordre", () => {
+  const reel = fauxOrdinateur(stockageMemoire()); let retard = 6;
+  brancher(async (c, d, o) => { await new Promise((r) => setTimeout(r, retard = retard > 0 ? retard - 1 : 6)); return reel(c, d, o); });
+  return stockageTauri();
+});
+
 const jeu = (nom: string) => new URL(`../src-tauri/tests/jeux/${nom}.json`, import.meta.url);
 for (const [nom, faire] of [["parcours", enregistrer], ["gros-dossier", async () => dossierInvente(100, { annees: 3, joursParMois: 23 })]] as const)
   test(`jeu d'essai de Rust à jour : ${nom}`, async () => {

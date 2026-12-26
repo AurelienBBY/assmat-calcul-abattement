@@ -3,7 +3,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { dossierVide, VERSION_DONNEES, type AbsencePrevue, type Annee, type Dossier, type Enfant, type Jour, type Mois, type MotifEnfant, type MotifSansAccueil, type Periode, type Presence, type Reglages, type Creneau, type Semaine } from "../src/core/modele.ts";
 import type { Centimes, DateIso, Id, Minutes } from "../src/core/types.ts";
-import { ErreurStockage, PHOTO_MAX, type CodeErreur, type Stockage } from "../src/stockage/contrat.ts";
+import { BORNES, ErreurStockage, PHOTO_MAX, type CodeErreur, type Stockage } from "../src/stockage/contrat.ts";
 import { hasard } from "./ancien.ts";
 
 const P = (n: number) => String(n).padStart(2, "0");
@@ -33,10 +33,10 @@ export function dossierInvente(graine: number, taille: { annees: number; joursPa
     const qui: Presence["qui"] = r() < .8 ? { type: "enfant", enfant: parmi(ids) } : { type: "relais", prenom: texte(), ancienId: parfois(() => "r1") };
     return r() < .25 ? { qui, absent: true, motif: parmi<MotifEnfant>(["malade", "conges", "autre", "inconnu"]) } : { qui, absent: false, creneaux: liste(3, creneau) };
   };
-  const jour = (d: DateIso): Jour => ({ date: d, sansAccueil: parfois(() => parmi<MotifSansAccueil>(["conges", "arret", "formation", "rtt", "autre", "inconnu"]), .85), presences: liste(5, presence), reunions: r() < .2 ? liste(2, creneau) : [] });
+  const jour = (d: DateIso): Jour => ({ date: d, sansAccueil: parfois(() => parmi<MotifSansAccueil>(["conges", "arret", "formation", "rtt", "autre", "inconnu"]), .85), confirme: r() < .5, presences: liste(5, presence), reunions: r() < .2 ? liste(2, creneau) : [] });
   const annees: Annee[] = [], mois: Mois[] = [];
   for (let a = 2025; a < 2025 + taille.annees; a++) {
-    annees.push({ annee: a, declaree: r() < .5, regleSmic: parmi(["janvier", "jour"]), smicImpose: parfois(() => entier(1, 1300) as Centimes), rtt: parfois(() => ({ jours: parfois(() => parmi([0, 10, 2.5, 7.1])), du: date(), au: date() }), .4), ...suivi() });
+    annees.push({ annee: a, declaree: r() < .5, regleSmic: parmi(["janvier", "jour"]), smicImpose: parfois(() => entier(1, 1300) as Centimes), rtt: parfois(() => ({ actif: r() < .6, jours: parfois(() => parmi([0, 10, 2.5, 7.1])), du: date(), au: date() }), .4), montantsDeclares: parfois(() => ({ recu: euros(), abattement: euros(), resteImposable: euros() }), .5), ...suivi() });
     for (let m = 1; m <= 12; m++) {
       if (r() < .15) continue;
       const jours = liste(taille.joursParMois, (i) => jour(`${a}-${P(m)}-${P(i + 1)}` as DateIso));
@@ -61,7 +61,7 @@ const refuse = (p: Promise<unknown>, code: CodeErreur) => assert.rejects(p, (e) 
 const premier = <T>(l: readonly T[]): T => { const x = l[0]; if (x === undefined) throw new Error("élément attendu"); return x; };
 const enfantSimple = (id: string, prenom: string): Enfant => ({ id: id as Id, prenom, premierJour: null, dernierJour: null, horaires: [], salaireMajore: [], repasFournis: [], ancienId: null, modifieLe: LE, supprimeLe: null });
 const moisSimple = (annee: number, mois: number, plus: Partial<Mois> = {}): Mois => ({ annee, mois, netImposable: null, indemnites: null, presencesValidees: false, semainesRelues: [], cloture: false, jours: [], modifieLe: LE, supprimeLe: null, ...plus });
-const anneeSimple = (annee: number, plus: Partial<Annee> = {}): Annee => ({ annee, declaree: false, regleSmic: "jour", smicImpose: null, rtt: null, modifieLe: LE, supprimeLe: null, ...plus });
+const anneeSimple = (annee: number, plus: Partial<Annee> = {}): Annee => ({ annee, declaree: false, regleSmic: "jour", smicImpose: null, rtt: null, montantsDeclares: null, modifieLe: LE, supprimeLe: null, ...plus });
 
 /** Chaque exigence reçoit un stockage neuf. */
 export const EXIGENCES: readonly { readonly nom: string; readonly verifier: (s: Stockage) => Promise<void> }[] = [
@@ -91,13 +91,13 @@ export const EXIGENCES: readonly { readonly nom: string; readonly verifier: (s: 
     const smicAjoutes = [{ du: "2026-06-01" as DateIso, montant: 1250 as Centimes }, { du: "2025-01-01" as DateIso, montant: 1 as Centimes }];
     await s.ecrireSmicAjoutes(smicAjoutes); d = { ...d, smicAjoutes }; await voir();
     await s.ecrireSmicAjoutes([]); d = { ...d, smicAjoutes: [] }; await voir();
-    const m = premier(d.mois), n: Mois = { ...premier(autre.mois), annee: m.annee, mois: m.mois, jours: [{ date: `${m.annee}-${P(m.mois)}-28` as DateIso, sansAccueil: "rtt", presences: [], reunions: [] }] };
+    const m = premier(d.mois), n: Mois = { ...premier(autre.mois), annee: m.annee, mois: m.mois, jours: [{ date: `${m.annee}-${P(m.mois)}-28` as DateIso, sansAccueil: "rtt", confirme: true, presences: [], reunions: [] }] };
     await s.ecrireMois(n); d = { ...d, mois: [n, ...d.mois.slice(1)] }; await voir();
   } },
 
   { nom: "un élément déjà connu est remplacé en gardant sa place, un nouveau va à la fin", verifier: async (s) => {
     for (const [id, p] of [["z", "Zoé"], ["m", "Max"], ["a", "Ana"]] as const) await s.ecrireEnfant(enfantSimple(id, p));
-    await s.ecrireMois(moisSimple(2026, 3, { jours: [{ date: "2026-03-02" as DateIso, sansAccueil: null, presences: [{ qui: { type: "enfant", enfant: "z" as Id }, absent: false, creneaux: [{ arrivee: 480 as Minutes, depart: null }] }], reunions: [] }] }));
+    await s.ecrireMois(moisSimple(2026, 3, { jours: [{ date: "2026-03-02" as DateIso, sansAccueil: null, confirme: false, presences: [{ qui: { type: "enfant", enfant: "z" as Id }, absent: false, creneaux: [{ arrivee: 480 as Minutes, depart: null }] }], reunions: [] }] }));
     const jours = (await s.lireDossier()).mois;
     await s.ecrireEnfant({ ...enfantSimple("z", "Zoé B."), horaires: [{ du: null, semaine: [null, { arrivee: null, depart: null }, null, null, null] }] });
     const d = await s.lireDossier();
@@ -110,8 +110,8 @@ export const EXIGENCES: readonly { readonly nom: string; readonly verifier: (s: 
 
   { nom: "vide, zéro et liste vide restent différents", verifier: async (s) => {
     const presences: Presence[] = [{ qui: { type: "relais", prenom: "", ancienId: null }, absent: false, creneaux: [] }, { qui: { type: "relais", prenom: "", ancienId: "r1" }, absent: false, creneaux: [{ arrivee: 0 as Minutes, depart: null }, { arrivee: null, depart: null }] }];
-    const l = [moisSimple(2026, 1), moisSimple(2026, 2, { netImposable: 0 as Centimes, indemnites: null }), moisSimple(2026, 3, { netImposable: null, indemnites: 0 as Centimes, jours: [{ date: "2026-03-02" as DateIso, sansAccueil: null, presences, reunions: [{ arrivee: null, depart: 0 as Minutes }] }, { date: "2026-03-03" as DateIso, sansAccueil: null, presences: [], reunions: [] }] })];
-    const rtt = { du: "2026-01-01" as DateIso, au: "2026-12-31" as DateIso }, a = [anneeSimple(2024), anneeSimple(2025, { rtt: { jours: null, ...rtt } }), anneeSimple(2026, { rtt: { jours: 0, ...rtt } })];
+    const l = [moisSimple(2026, 1), moisSimple(2026, 2, { netImposable: 0 as Centimes, indemnites: null }), moisSimple(2026, 3, { netImposable: null, indemnites: 0 as Centimes, jours: [{ date: "2026-03-02" as DateIso, sansAccueil: null, confirme: false, presences, reunions: [{ arrivee: null, depart: 0 as Minutes }] }, { date: "2026-03-03" as DateIso, sansAccueil: null, confirme: false, presences: [], reunions: [] }] })];
+    const rtt = { du: "2026-01-01" as DateIso, au: "2026-12-31" as DateIso }, a = [anneeSimple(2024), anneeSimple(2025, { rtt: { actif: true, jours: null, ...rtt } }), anneeSimple(2026, { rtt: { actif: false, jours: 0, ...rtt }, montantsDeclares: { recu: 0 as Centimes, abattement: 0 as Centimes, resteImposable: 0 as Centimes } })];
     await s.ecrireEnsemble({ mois: l, annees: a }); const d = await s.lireDossier(); assert.deepEqual(d.mois, l); assert.deepEqual(d.annees, a);
   } },
 
@@ -167,6 +167,55 @@ export const EXIGENCES: readonly { readonly nom: string; readonly verifier: (s: 
 
   { nom: "écritures lancées sans attendre : toutes faites, la dernière l'emporte", verifier: async (s) => {
     await Promise.all([1, 2, 3, 4, 5, 6].map((n) => s.ecrireMois(moisSimple(2026, n)))); assert.equal((await s.lireDossier()).mois.length, 6);
+    for (let tour = 0; tour < 5; tour++) {
+      const l = Array.from({ length: 12 }, (_, n) => (n % 2 ? s.ecrireMois(moisSimple(2026, 1, { netImposable: tour * 100 + n as Centimes })) : s.ecrireIdentite({ prenom: `${tour}-${n}`, nom: "", employeur: "" })));
+      const lu = await s.lireDossier(); await Promise.all(l);
+      assert.deepEqual([lu.mois[0]?.netImposable, lu.prenom], [tour * 100 + 11, `${tour}-10`], "la lecture demandée après voit tout");
+    }
+  } },
+
+  { nom: "ce qui est écrit est ce qui était demandé, même si l'écran change la donnée juste après", verifier: async (s) => {
+    const i = { prenom: "avant", nom: "", employeur: "" }, p = photoInventee("image/jpeg", 40, 5), l = [s.ecrireReglages(dossierVide().reglages), s.ecrireIdentite(i), s.ecrirePhoto(2026, 1, "recto", p, LE)];
+    i.prenom = "après"; p.fill(0); await Promise.all(l);
+    assert.equal((await s.lireDossier()).prenom, "avant"); assert.ok(Buffer.from(await s.lirePhoto(2026, 1, "recto")).equals(photoInventee("image/jpeg", 40, 5)));
+  } },
+
+  { nom: "une écriture refusée n'empêche pas les suivantes", verifier: async (s) => {
+    const refus = refuse(s.ecrireAnnee(anneeSimple(1999)), "autre"), suite = s.ecrireAnnee(anneeSimple(2026)); await refus; await suite;
+    assert.deepEqual((await s.lireDossier()).annees, [anneeSimple(2026)]);
+  } },
+
+  { nom: "repartir de zéro est refusé tant que les données sont là", verifier: async (s) => {
+    const d = dossierInvente(56); await s.remplacerDossier(d); await refuse(s.repartirDeZero(), "autre"); assert.deepEqual(await s.lireDossier(), d);
+  } },
+
+  { nom: "données non valables : refusées en bloc", verifier: async (s) => {
+    const D = (t: string) => t as DateIso, C = (n: number) => n as Centimes, M = (n: number) => n as Minutes, long = "é".repeat(BORNES.texte), e = { ...enfantSimple("e", long), ancienId: "x".repeat(BORNES.identifiant) }, max = C(BORNES.montant[1]);
+    const jour = (date: string, plus: Partial<Jour> = {}): Jour => ({ date: D(date), sansAccueil: null, confirme: false, presences: [], reunions: [], ...plus });
+    const m = moisSimple(2026, 2, { netImposable: max, jours: [jour("2026-02-02", { presences: [{ qui: { type: "enfant", enfant: e.id }, absent: false, creneaux: [{ arrivee: M(0), depart: M(1439) }] }] })] });
+    const a = anneeSimple(2100, { smicImpose: C(1), rtt: { actif: true, jours: 366, du: D("2028-02-29"), au: D("2028-12-31") } }), limites: Dossier = { ...dossierVide(), nom: long, enfants: [e], annees: [anneeSimple(2000), a], mois: [m] };
+    await s.remplacerDossier(limites); assert.deepEqual(await s.lireDossier(), limites, "les limites elles-mêmes sont acceptées");
+    const relais = (prenom: string, ancienId: string | null): Presence => ({ qui: { type: "relais", prenom, ancienId }, absent: true, motif: "malade" }), rtt = { actif: true, jours: 1, du: D("2026-01-01"), au: D("2026-01-31") }, zero = C(0);
+    const enfants: Enfant[] = [{ ...e, id: "" as Id }, { ...e, id: "x".repeat(101) as Id }, { ...e, prenom: `${long}é` }, { ...e, prenom: "\ud83d" }, { ...e, ancienId: "" }, { ...e, premierJour: D("2026-02-29") }, { ...e, dernierJour: D("") }, { ...e, modifieLe: "" }, { ...e, supprimeLe: "x".repeat(65) },
+      { ...e, horaires: [{ du: D("2026-13-01"), semaine: [null, null, null, null, null] }] }, { ...e, horaires: [{ du: null, semaine: [null, null, { arrivee: M(1440), depart: null }, null, null] }] }, { ...e, salaireMajore: [{ du: D("2026-01-32"), au: null }] }, { ...e, repasFournis: [{ du: D("2026-01-01"), au: D("hier") }] }];
+    const mois: Mois[] = [{ ...m, annee: 1999, jours: [] }, { ...m, annee: 2101, jours: [] }, { ...m, mois: 0, jours: [] }, { ...m, mois: 13, jours: [] }, { ...m, netImposable: C(-1) }, { ...m, indemnites: C(max + 1) }, { ...m, netImposable: C(10.5) }, { ...m, semainesRelues: [D("2026-02-30")] }, { ...m, modifieLe: "" },
+      ...[[jour("2026-03-02")], [jour("2025-02-02")], [jour("2026-02-30")], [jour("2026-02-02"), jour("2026-02-03"), jour("2026-02-02")], [jour("2026-02-02", { reunions: [{ arrivee: M(-1), depart: null }] })], [jour("2026-02-02", { reunions: [{ arrivee: null, depart: M(1.5) }] })],
+        [jour("2026-02-02", { presences: [{ qui: { type: "enfant", enfant: "personne" as Id }, absent: true, motif: "autre" }] })], [jour("2026-02-02", { presences: [relais(`${long}é`, null)] })], [jour("2026-02-02", { presences: [relais("", "")] })]].map((jours) => ({ ...m, jours }))];
+    const annees: Annee[] = [anneeSimple(1999), anneeSimple(2101), anneeSimple(2026.5), anneeSimple(2026, { smicImpose: zero }), anneeSimple(2026, { rtt: { ...rtt, jours: -1 } }), anneeSimple(2026, { rtt: { ...rtt, jours: 366.5 } }), anneeSimple(2026, { rtt: { ...rtt, au: D("2026-02-30") } }), anneeSimple(2026, { montantsDeclares: { recu: zero, abattement: zero, resteImposable: C(-1) } })];
+    const b: AbsencePrevue = { id: "b" as Id, du: D("2026-01-01"), au: D("2026-01-02"), motif: "rtt", modifieLe: LE, supprimeLe: null }, absences: AbsencePrevue[] = [{ ...b, id: "" as Id }, { ...b, au: D("2026-00-10") }];
+    const bon = { enfants: [enfantSimple("n", "Nina")], annees: [anneeSimple(2030)] };
+    // Mêlée à des données valables : elles ne passent pas non plus.
+    for (const x of enfants) await refuse(s.ecrireEnsemble({ ...bon, enfants: [...bon.enfants, x] }), "autre");
+    for (const x of mois) await refuse(s.ecrireEnsemble({ ...bon, mois: [moisSimple(2030, 1), x] }), "autre");
+    for (const x of annees) await refuse(s.ecrireEnsemble({ ...bon, annees: [...bon.annees, x] }), "autre");
+    for (const x of absences) await refuse(s.ecrireEnsemble({ ...bon, absences: [b, x] }), "autre");
+    await refuse(s.ecrireIdentite({ prenom: "", nom: "", employeur: `${long}é` }), "autre");
+    for (const x of [{ du: D("2026-01-01"), montant: zero }, { du: D("2026-1-1"), montant: C(1) }]) await refuse(s.ecrireSmicAjoutes([{ du: D("2026-01-01"), montant: C(1) }, x]), "autre");
+    for (const x of [{ enfants: [e, e] }, { annees: [a, a] }, { mois: [m, m] }, { absences: [b, b] }, { enfants: [] }, { version: 0 }]) await refuse(s.remplacerDossier({ ...limites, prenom: "faux", ...x }), "autre");
+    await refuse(s.remplacerDossier({ ...limites, version: VERSION_DONNEES + 1 }), "version-recente");
+    const p = photoInventee("image/jpeg", 10, 0);
+    await refuse(s.ecrirePhoto(2026, 13, "recto", p, LE), "autre"); await refuse(s.ecrirePhoto(1999, 1, "recto", p, LE), "autre"); await refuse(s.ecrirePhoto(2026, 1, "recto", p, ""), "autre");
+    assert.deepEqual(await s.lireDossier(), limites); assert.deepEqual(await s.listerPhotos(), []);
   } }
 ];
 

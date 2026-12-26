@@ -1,9 +1,11 @@
 use std::fs::{self, File, TryLockError};
+use std::io::ErrorKind;
 use std::path::{Path, PathBuf};
 use std::time::Duration;
 
 use rusqlite::{backup::Backup, Connection, OpenFlags, TransactionBehavior};
 
+use super::journal::{ecarter, Contenu};
 use super::{Code, Erreur, Resultat};
 
 pub const FICHIER: &str = "donnees.sqlite";
@@ -13,9 +15,16 @@ const VERROU: &str = "donnees.verrou";
 /// change plus jamais : toute évolution s'ajoute à la fin.
 pub const MONTEES: &[&str] = &[include_str!("001.sql")];
 
+const COPIE: &str = "donnees-avant-montee-v";
+const COPIES_GARDEES: usize = 2;
+/// Sa seule présence compte : une base a déjà existé ici.
+const TEMOIN: &str = "donnees.temoin";
+
 /// Base ouverte. Le verrou est rendu après la fermeture de la connexion (ordre des champs).
 pub struct Base {
     pub(super) cx: Connection,
+    pub(super) fichier: PathBuf,
+    pub(super) journal_a_marquer: bool,
     _verrou: File,
 }
 
@@ -24,14 +33,40 @@ impl Base {
         Self::ouvrir_avec(dossier, MONTEES)
     }
 
+    /// Seulement quand `ouvrir` répond « données disparues ». Ce qui reste de l'ancienne base est gardé.
+    pub fn repartir_de_zero(dossier: &Path) -> Resultat<Self> {
+        Self::demarrer(dossier, MONTEES, true).map_err(Erreur::a_l_ouverture)
+    }
+
     /// Séparé pour essayer les montées de version futures.
     #[doc(hidden)]
     pub fn ouvrir_avec(dossier: &Path, montees: &[&str]) -> Resultat<Self> {
+        Self::demarrer(dossier, montees, false).map_err(Erreur::a_l_ouverture)
+    }
+
+    fn demarrer(dossier: &Path, montees: &[&str], de_zero: bool) -> Resultat<Self> {
         fs::create_dir_all(dossier)?;
         let verrou = verrouiller(&dossier.join(VERROU))?;
         let fichier = dossier.join(FICHIER);
-        if !fichier.try_exists()? {
+        let existe = fichier.try_exists()?;
+        let disparue = !existe && a_existe(dossier, &fichier)?;
+        if de_zero && !disparue {
+            return Err(Erreur::toujours_la());
+        }
+        if disparue {
+            if !de_zero {
+                return Err(Erreur::disparues());
+            }
+            mettre_les_restes_de_cote(dossier, &fichier)?;
+        }
+        if !existe {
             creer(dossier, &fichier, montees)?;
+        }
+        if fs::metadata(&fichier)?.permissions().readonly() {
+            return Err(Erreur::lecture_seule("base en lecture seule"));
+        }
+        if Contenu::lire(&fichier)?.etranger_a(&fichier)? {
+            ecarter(dossier, &fichier)?;
         }
         let version = controler(&fichier, montees.len())?;
 
@@ -42,7 +77,10 @@ impl Base {
             monter(&mut cx, version, montees)?;
         }
         cx.pragma_update(None, "foreign_keys", true)?;
-        Ok(Self { cx, _verrou: verrou })
+        let mut base = Self { cx, fichier, journal_a_marquer: true, _verrou: verrou };
+        base.verser_journal()?;
+        poser_temoin(dossier)?;
+        Ok(base)
     }
 
     /// Limite la taille du fichier, pour les essais de disque plein.
@@ -56,7 +94,7 @@ impl Base {
 
 /// Le système rend ce verrou tout seul si le logiciel est coupé.
 fn verrouiller(chemin: &Path) -> Resultat<File> {
-    let f = File::options().create(true).truncate(false).write(true).open(chemin)?;
+    let f = insister(|| File::options().create(true).truncate(false).write(true).open(chemin))?;
     match f.try_lock() {
         Ok(()) => Ok(f),
         Err(TryLockError::WouldBlock) => Err(Erreur::deja_ouvert("verrou pris")),
@@ -64,35 +102,97 @@ fn verrouiller(chemin: &Path) -> Resultat<File> {
     }
 }
 
-fn a_cote(fichier: &Path, suffixe: &str) -> PathBuf {
+/// Sous Windows, un antivirus peut tenir un fichier un court instant : on réessaie pendant une demi-seconde.
+#[doc(hidden)]
+pub fn insister<T>(mut f: impl FnMut() -> std::io::Result<T>) -> std::io::Result<T> {
+    const FICHIER_TENU: [i32; 2] = [32, 33]; // ERROR_SHARING_VIOLATION, ERROR_LOCK_VIOLATION
+    for attente in [20, 40, 80, 160, 320] {
+        match f() {
+            Err(e)
+                if e.kind() == ErrorKind::PermissionDenied
+                    || cfg!(windows) && e.raw_os_error().is_some_and(|n| FICHIER_TENU.contains(&n)) =>
+            {
+                std::thread::sleep(Duration::from_millis(attente));
+            }
+            r => return r,
+        }
+    }
+    f()
+}
+
+pub(super) fn a_cote(fichier: &Path, suffixe: &str) -> PathBuf {
     let mut nom = fichier.as_os_str().to_owned();
     nom.push(suffixe);
     nom.into()
 }
 
 fn effacer(chemin: &Path) -> Resultat<()> {
-    match fs::remove_file(chemin) {
-        Err(e) if e.kind() != std::io::ErrorKind::NotFound => Err(e.into()),
+    match insister(|| fs::remove_file(chemin)) {
+        Err(e) if e.kind() != ErrorKind::NotFound => Err(e.into()),
         _ => Ok(()),
     }
 }
 
 /// Zéro si le fichier n'existe pas.
-fn longueur(chemin: &Path) -> Resultat<u64> {
+pub(super) fn longueur(chemin: &Path) -> Resultat<u64> {
     match fs::metadata(chemin) {
         Ok(m) => Ok(m.len()),
-        Err(e) if e.kind() == std::io::ErrorKind::NotFound => Ok(0),
+        Err(e) if e.kind() == ErrorKind::NotFound => Ok(0),
         Err(e) => Err(e.into()),
     }
+}
+
+/// Rend durable un changement de nom. Windows et NTFS s'en chargent seuls.
+fn graver(dossier: &Path) -> Resultat<()> {
+    if cfg!(unix) {
+        File::open(dossier)?.sync_all()?;
+    }
+    Ok(())
+}
+
+/// Copies faites avant une montée de version, de la plus récente à la plus ancienne.
+fn copies(dossier: &Path) -> Resultat<Vec<(usize, PathBuf)>> {
+    let mut l = Vec::new();
+    for f in fs::read_dir(dossier)? {
+        let f = f?;
+        let version = f.file_name().to_str().and_then(|n| n.strip_prefix(COPIE)?.strip_suffix(".sqlite")?.parse().ok());
+        l.extend(version.map(|v| (v, f.path())));
+    }
+    l.sort_by(|a, b| b.cmp(a));
+    Ok(l)
+}
+
+fn a_existe(dossier: &Path, fichier: &Path) -> Resultat<bool> {
+    Ok(dossier.join(TEMOIN).try_exists()? || longueur(&a_cote(fichier, "-wal"))? > 0 || !copies(dossier)?.is_empty())
+}
+
+fn poser_temoin(dossier: &Path) -> Resultat<()> {
+    let chemin = dossier.join(TEMOIN);
+    if !chemin.try_exists()? {
+        fs::write(&chemin, "Ne pas supprimer : ce fichier indique que des données ont été enregistrées ici.\n")?;
+        graver(dossier)?;
+    }
+    Ok(())
+}
+
+/// Le journal ne doit pas s'appliquer à la base neuve, et les copies, seules traces des données perdues,
+/// ne doivent pas être remplacées à la prochaine montée de version.
+fn mettre_les_restes_de_cote(dossier: &Path, fichier: &Path) -> Resultat<()> {
+    // Avant de déplacer la dernière trace : une coupure ici ne doit pas faire oublier la disparition.
+    poser_temoin(dossier)?;
+    if longueur(&a_cote(fichier, "-wal"))? > 0 {
+        ecarter(dossier, fichier)?;
+    }
+    let secondes = std::time::UNIX_EPOCH.elapsed().map_or(0, |d| d.as_secs());
+    for (version, copie) in copies(dossier)? {
+        insister(|| fs::rename(&copie, dossier.join(format!("donnees-perdues-{secondes}-v{version}.sqlite"))))?;
+    }
+    Ok(())
 }
 
 /// La base neuve ne prend son nom qu'une fois complète : un fichier vide portant ce nom est donc
 /// toujours une base abîmée, jamais une base à créer.
 fn creer(dossier: &Path, fichier: &Path, montees: &[&str]) -> Resultat<()> {
-    // Un journal sans sa base : la base a disparu, en créer une autre mélangerait les deux.
-    if longueur(&a_cote(fichier, "-wal"))? > 0 {
-        return Err(Erreur::abime("journal sans base"));
-    }
     let neuf = dossier.join("donnees-nouvelles.partiel");
     effacer(&neuf)?;
     effacer(&a_cote(&neuf, "-journal"))?;
@@ -100,8 +200,8 @@ fn creer(dossier: &Path, fichier: &Path, montees: &[&str]) -> Resultat<()> {
     cx.pragma_update(None, "synchronous", "FULL")?;
     monter(&mut cx, 0, montees)?;
     cx.close().map_err(|(_, e)| e)?;
-    fs::rename(&neuf, fichier)?;
-    Ok(())
+    insister(|| fs::rename(&neuf, fichier))?;
+    graver(dossier)
 }
 
 /// Tout est vérifié en lecture seule, avant la moindre écriture dans le fichier.
@@ -109,7 +209,7 @@ fn controler(fichier: &Path, version_connue: usize) -> Resultat<usize> {
     let cx = Connection::open_with_flags(fichier, OpenFlags::SQLITE_OPEN_READ_ONLY)?;
     cx.busy_timeout(Duration::from_secs(3))?;
     let version: i64 = cx.pragma_query_value(None, "user_version", |l| l.get(0))?;
-    let version = usize::try_from(version).map_err(Erreur::abime)?;
+    let version = usize::try_from(version).map_err(|_| Erreur::abime("version négative"))?;
     if version > version_connue {
         return Err(Erreur::nouvelle(
             Code::VersionRecente,
@@ -121,13 +221,8 @@ fn controler(fichier: &Path, version_connue: usize) -> Resultat<usize> {
         return Err(Erreur::abime("base sans version"));
     }
     verifier(&cx)?;
-    // `quick_check` ne voit pas la fin manquante d'une photo : SQLite la remplace par des zéros.
-    // Avec un journal en attente, le fichier peut être court sans être abîmé.
-    if longueur(&a_cote(fichier, "-wal"))? == 0 {
-        let attendue: u64 = cx.query_row("SELECT page_count * page_size FROM pragma_page_count, pragma_page_size", [], |l| l.get(0))?;
-        if longueur(fichier)? < attendue {
-            return Err(Erreur::abime("fichier trop court"));
-        }
+    if !Contenu::lire(fichier)?.complete(fichier, &cx)? {
+        return Err(Erreur::abime("fichier trop court"));
     }
     Ok(version)
 }
@@ -147,6 +242,8 @@ fn regler(cx: &Connection) -> Resultat<()> {
     // Sur Mac, sans ces deux réglages, le disque peut garder l'écriture en attente.
     cx.pragma_update(None, "fullfsync", true)?;
     cx.pragma_update(None, "checkpoint_fullfsync", true)?;
+    // Le journal est versé par `verser_journal`, qui change aussi le jeton.
+    cx.pragma_update(None, "wal_autocheckpoint", 0)?;
     cx.pragma_update(None, "trusted_schema", false)?;
     Ok(())
 }
@@ -162,7 +259,11 @@ fn copier(source: &Connection, dossier: &Path, version: usize) -> Resultat<()> {
     Backup::new(source, &mut copie)?.run_to_completion(1000, Duration::ZERO, None)?;
     verifier(&copie)?;
     copie.close().map_err(|(_, e)| e)?;
-    fs::rename(&partiel, dossier.join(format!("donnees-avant-montee-v{version}.sqlite")))?;
+    insister(|| fs::rename(&partiel, dossier.join(format!("{COPIE}{version}.sqlite"))))?;
+    graver(dossier)?;
+    for (_, ancienne) in copies(dossier)?.into_iter().skip(COPIES_GARDEES) {
+        effacer(&ancienne)?;
+    }
     Ok(())
 }
 

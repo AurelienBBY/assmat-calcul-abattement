@@ -125,11 +125,18 @@ fn enfants(cx: &Connection) -> Resultat<Vec<Enfant>> {
 fn annees(cx: &Connection) -> Resultat<Vec<Annee>> {
     liste(
         cx,
-        "SELECT annee, declaree, regle_smic, smic_impose_centimes, rtt_jours, rtt_du, rtt_au, modifie_le, supprime_le
+        "SELECT annee, declaree, regle_smic, smic_impose_centimes, rtt_jours, rtt_du, rtt_au, modifie_le, supprime_le,
+                rtt_actif, declare_recu_centimes, declare_abattement_centimes, declare_reste_imposable_centimes
          FROM annee ORDER BY rang",
         |l| {
-            let rtt = match (l.get(5)?, l.get(6)?) {
-                (Some(du), Some(au)) => Some(Rtt { jours: l.get(4)?, du, au }),
+            let rtt = match (l.get(9)?, l.get(5)?, l.get(6)?) {
+                (Some(actif), Some(du), Some(au)) => Some(Rtt { actif, jours: l.get(4)?, du, au }),
+                _ => None,
+            };
+            let montants_declares = match (l.get(10)?, l.get(11)?, l.get(12)?) {
+                (Some(recu), Some(abattement), Some(reste_imposable)) => {
+                    Some(MontantsDeclares { recu, abattement, reste_imposable })
+                }
                 _ => None,
             };
             Ok(Annee {
@@ -138,6 +145,7 @@ fn annees(cx: &Connection) -> Resultat<Vec<Annee>> {
                 regle_smic: l.get(2)?,
                 smic_impose: l.get(3)?,
                 rtt,
+                montants_declares,
                 modifie_le: l.get(7)?,
                 supprime_le: l.get(8)?,
             })
@@ -171,10 +179,10 @@ fn mois(cx: &Connection) -> Resultat<Vec<Mois>> {
             Ok((l.get(0)?, creneau(l, 1)?))
         })?;
     let mut jours: Groupes<(NumeroAnnee, NumeroMois), Jour> =
-        Groupes::lire(cx, "SELECT annee, mois, date, sans_accueil FROM jour ORDER BY annee, mois, rang", |l| {
+        Groupes::lire(cx, "SELECT annee, mois, date, sans_accueil, confirme FROM jour ORDER BY annee, mois, rang", |l| {
             let date: DateIso = l.get(2)?;
             let (presences, reunions) = (presences.prendre(&date), reunions.prendre(&date));
-            Ok(((l.get(0)?, l.get(1)?), Jour { date, sans_accueil: l.get(3)?, presences, reunions }))
+            Ok(((l.get(0)?, l.get(1)?), Jour { date, sans_accueil: l.get(3)?, confirme: l.get(4)?, presences, reunions }))
         })?;
     let mut relues: Groupes<(NumeroAnnee, NumeroMois), DateIso> =
         Groupes::lire(cx, "SELECT annee, mois, lundi FROM semaine_relue ORDER BY annee, mois, rang", |l| {

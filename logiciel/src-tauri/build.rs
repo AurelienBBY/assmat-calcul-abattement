@@ -1,6 +1,7 @@
 /// Seules commandes que la fenêtre peut demander ; chacune est aussi autorisée dans capabilities/.
 const COMMANDES: &[&str] = &[
     "lire_dossier",
+    "repartir_de_zero",
     "ecrire_identite",
     "ecrire_reglages",
     "ecrire_smic_ajoutes",
