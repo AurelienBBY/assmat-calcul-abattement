@@ -27,4 +27,4 @@ Cœur du futur logiciel (Tauri + TypeScript). Aucun écran pour l'instant.
 | Indemnités à 0 | « Pas saisi » si le mois est ouvert, « zéro » s'il est terminé |
 | Mois modifié dans les deux outils | Jamais écrasé : la question est posée |
 
-Reste à faire : contrôle des photos à la lecture, enregistrement sur l'ordinateur (SQLite), fenêtre Tauri.
+Suite du travail : voir `PLAN.md`.

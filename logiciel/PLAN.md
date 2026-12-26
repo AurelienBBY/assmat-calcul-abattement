@@ -1,0 +1,98 @@
+# Plan de travail — logiciel AB'assmat
+
+État au 26 décembre 2026. La maquette « Chapitres » est validée, les calculs de base et la reprise des anciennes données sont écrits et testés. Il reste à construire le vrai logiciel.
+
+## 1. Règles qui ne changent pas
+1. **`main` et la page en ligne ne sont jamais touchées**, jusqu'à nouvel ordre du propriétaire : ni envoi, ni fusion, ni réglage Pages.
+2. Un seul endroit de travail : la branche `logiciel`, dossier `logiciel/`. Seule exception, si le propriétaire l'accepte : un fichier `.github/workflows/logiciel.yml` **sur cette branche uniquement**, en lecture seule, pour fabriquer les installateurs.
+3. Dépôt public : données inventées seulement. Les essais avec les vraies données se font sur l'ordinateur du propriétaire.
+4. Aucune connexion réseau, sauf la recherche de mise à jour.
+5. En cas de doute sur un écran, la maquette fait foi. En cas de doute sur un montant, l'ancien outil fait foi, hors règle du SMIC.
+
+## 2. Organisation
+**Chef de chantier (session principale)** : écrit les contrats, distribue les lots, relit, assemble, lance tous les tests et fait seul les envois.
+
+**Constructeurs** : un lot chacun, dans une copie de travail séparée, trois en même temps au plus (la machine a deux cœurs et Rust est lourd à compiler).
+
+**Contrôleur** : n'a pas participé au lot. Il part du contrat et cherche à le mettre en défaut.
+
+### Fiche donnée à chaque sous-agent
+- le but et les écrans de la maquette concernés ;
+- les fichiers qu'il peut modifier, tous les autres sont en lecture seule ;
+- les contrats à respecter, sans les changer : s'il en manque un, il s'arrête et le signale ;
+- les tests à écrire et le résultat attendu ;
+- interdits : `git push`, `main`, changement de branche, nouvelle dépendance sans accord du chef, donnée réelle.
+
+### Passage d'un lot
+1. Le constructeur rend son travail avec ses tests.
+2. Le contrôleur l'examine et liste les défauts, preuves à l'appui.
+3. Le chef fait corriger, assemble et relance **tous** les tests, pas seulement ceux du lot.
+4. Le chef vérifie que `main` est toujours sur `e71aaa3` et qu'aucun fichier hors périmètre n'a changé, puis envoie sur `logiciel`.
+
+Une vague ne démarre que si la précédente est assemblée et verte.
+
+## 3. Contrats écrits avant de répartir (lot 0)
+- **Données** : tables SQLite, identifiants uniques, dates de modification, traces de suppression, numéro de version.
+- **Stockage** : liste des commandes entre les écrans et le disque. Une version en mémoire permet de construire les écrans avant la vraie base.
+- **Calculs** : fonctions pures ; aucun montant n'est calculé dans un écran.
+- **Apparence** : couleurs claires et sombres, tailles, composants, animations.
+- **Textes** : vocabulaire unique (présences, salaire, bilan, clôturer, copie).
+
+## 4. Les lots
+
+| Vague | Lot | Contenu | Dépend de |
+|---|---|---|---|
+| 0 | **0. Socle** (chef) | Maquette rangée dans `maquette/`, contrats, projet Svelte + Tauri, fenêtre vide, vérifications automatiques | – |
+| 1 | **1. Stockage** | SQLite en Rust, enregistrement immédiat et sûr en cas de coupure, photos, montée de version des données | 0 |
+| 1 | **2. Calculs complets** | Mois prérempli, horaires qui changent, absences, relais, repas, clôture, total d'année | 0 |
+| 1 | **3. Composants** | Boutons, fenêtres, champs d'heure et de montant, menu, train, clair/sombre, taille du texte, clavier | 0 |
+| 2 | **4. Saisie semaine** | Barres à tirer, minute par minute, fiche du jour, relecture des semaines | 1, 2, 3 |
+| 2 | **5. Tableau et jour par jour** | Les deux autres vues, choix du mois, absences sur plusieurs jours | 1, 2, 3 |
+| 2 | **6. Salaire et bilan** | Deux montants, bilan, heures sup. pour information, clôture et réouverture | 1, 2, 3 |
+| 3 | **7. Accueil et années** | Bonjour, points à traiter, années, déclaration, comparaison, justificatifs | 2, 6 |
+| 3 | **8. Première ouverture et paramètres** | Assistante maternelle, enfants, RTT, SMIC, affichage | 1, 3 |
+| 3 | **9. Bascule et copies** | Reprise de l'ancien outil avec photos, copie `.abbmat`, double-clic, restauration | 1, 2 |
+| 4 | **10. PDF** | Mois, année, dossier de contrôle, économie d'encre | 7 |
+| 4 | **11. Aide** | Questions fréquentes, visite guidée sur un mois d'exercice | 4 à 8 |
+| 4 | **12. Installation et mises à jour** | Installateurs Windows et Mac, mises à jour signées, icônes | 0, 9 |
+
+Les lots 4 et 5 se ressemblent : la fiche du jour appartient au lot 4, le lot 5 l'utilise sans la modifier.
+
+## 5. Points d'arrêt avec le propriétaire
+| Point d'arrêt | Après | Ce qu'il essaie |
+|---|---|---|
+| **A. Ça s'ouvre** | Vague 1 | Le logiciel s'ouvre sur son Mac, une saisie est retrouvée après fermeture |
+| **B. Un mois complet** | Vague 2 | Saisir, relire, clôturer un mois |
+| **C. Une année et la bascule** | Vague 3 | Ouvrir ses vraies copies sur son ordinateur et comparer les totaux |
+| **D. Version d'essai** | Vague 4 | Installation sur le PC Windows de l'utilisatrice |
+
+## 6. Contrôles généraux avant la version d'essai
+1. **Montants** : comparaison avec l'ancien outil sur des années inventées, au centime.
+2. **Pannes** : coupure pendant un enregistrement, disque plein, fichier abîmé, copie interrompue.
+3. **Données** : aller-retour saisie → copie → restauration identique, photos comprises.
+4. **Confidentialité et sécurité** : rien n'est envoyé, droits de la fenêtre au minimum, dépendances vérifiées.
+5. **Accessibilité** : clavier seul, lecteur d'écran, texte très grand, contrastes clair et sombre.
+6. **Usage** : parcours des six profils de la maquette, visite guidée jusqu'au bout.
+7. **Windows et Mac** : installation, mise à jour, désinstallation sans perte de données.
+
+## 7. Passage de l'ancien au nouveau
+1. L'utilisatrice fait une copie complète de l'ancien outil, photos comprises.
+2. Le logiciel la reprend et affiche les totaux des deux outils côte à côte.
+3. Les deux outils servent en parallèle pendant un mois réel clôturé.
+4. L'ancien lien reste en ligne tant que le propriétaire n'en décide pas autrement. Son arrêt n'est pas dans ce plan.
+
+## 8. Risques suivis
+| Risque | Parade |
+|---|---|
+| Règle du SMIC du jour non confirmée | Règle réglable par année, les deux montants affichés, à trancher avant la déclaration du printemps 2027 |
+| Affichage différent entre Windows et Mac | Essais automatiques sur les deux dès la vague 1 |
+| Avertissement de Windows à l'installation | Installation accompagnée au début, signature payante à décider plus tard |
+| Perte de l'ordinateur | Rappel de copie, restauration testée |
+| Deux lots modifient le même fichier | Fichiers réservés par lot, contrats figés, assemblage par le chef seul |
+
+## 9. Suivi
+| Lot | État |
+|---|---|
+| Calculs de base (abattement, heures sup., SMIC) | Fait, 15 tests |
+| Reprise des anciennes copies, sans contrôle des photos | Fait, à brancher au lot 9 |
+| Lots 0 à 12 | À faire |
