@@ -1,0 +1,65 @@
+/* Jetons du style « Chapitres ». --teinte est la couleur de la page.
+   Les jetons sont posés aussi sur [data-page] : ceux qui dépendent de la teinte y sont recalculés. */
+@property --teinte{ syntax: "<color>"; inherits: true; initial-value: #ff7a5c; }
+
+:root{
+  /* Tout est en rem : la taille du texte agrandit aussi les boutons et les espacements. 1rem = 17 px. */
+  font-size: 106.25%;
+  --police: "Figtree Variable", "Segoe UI", system-ui, sans-serif;
+  --police-titre: "Gabarito Variable", "Figtree Variable", system-ui, sans-serif;
+
+  --t-note: .825rem; --t-petit: .885rem; --t-texte: 1rem; --t-moyen: 1.06rem; --t-carte: 1.3rem; --t-fenetre: 1.24rem; --t-page: 3.53rem;
+  --e-1: .25rem; --e-2: .5rem; --e-3: .75rem; --e-4: 1.05rem; --e-5: 1.5rem; --e-6: 2rem;
+  --r-carte: 1.53rem; --r-moyen: .95rem; --r-petit: .7rem; --r-rond: 999px;
+  --cible: max(44px, 2.6rem);
+  --largeur: 67rem;
+  --courbe: cubic-bezier(.2, .8, .3, 1);
+  --rebond: cubic-bezier(.3, 1.6, .5, 1);
+
+  /* Une couleur par enfant, identiques en clair et en sombre : leur encre est toujours foncée. */
+  --enfant-0: #f7a9c6; --enfant-1: #8bd9b0; --enfant-2: #e6cf9a; --enfant-3: #c9b8f7; --enfant-4: #d3d5de;
+}
+:root[data-taille="grande"]{ font-size: 119%; }
+:root[data-taille="tres-grande"]{ font-size: 132.8%; }
+
+:root, [data-page="accueil"]{ --teinte: #ff7a5c; }
+[data-page="saisie"]{ --teinte: #5aa9ff; }
+[data-page="annees"]{ --teinte: #ffc93c; }
+[data-page="parametres"]{ --teinte: #b79bf5; }
+
+:root, [data-page], .ilot{
+  --surface: #fff; --surface-2: #f2f1f6; --papier: #fff; --creux: #e7e5ec;
+  --encre: #201b2e; --sur-encre: #fff; --plein: #201b2e; --sur-plein: #fff; --doux: #575166;
+  --trait: #dfdce6; --trait-champ: #857f93; --survol: color-mix(in oklab, var(--teinte) 30%, #fff);
+  --ok: #0f6b3f; --ok-fond: #d5f2df; --alerte: #a3123a; --foyer: #120f2b;
+  --ombre: 0 1.4rem 3.5rem rgb(32 27 46 / .3);
+}
+:root, [data-page]{ --fond: color-mix(in oklab, var(--teinte) 16%, #fff); color-scheme: light; }
+
+@media (prefers-color-scheme: dark){
+  :root, [data-page="accueil"]{ --teinte: #ef7257; }
+  [data-page="saisie"]{ --teinte: #5a9fe8; }
+  [data-page="annees"]{ --teinte: #ecba3c; }
+  [data-page="parametres"]{ --teinte: #a88de6; }
+  :root, [data-page]{
+    --fond: color-mix(in oklab, var(--teinte) 7%, #15121c);
+    --surface: #231f2e; --surface-2: #2f2a3c; --papier: #393348; --creux: #3a3448;
+    --encre: #f3f0f8; --sur-encre: #1b1726; --plein: #453d5c; --sur-plein: #fff; --doux: #bdb6cc;
+    --trait: #474057; --trait-champ: #8d85a3; --survol: color-mix(in oklab, var(--teinte) 26%, #231f2e);
+    --ok: #7fdca6; --ok-fond: #1d4431; --alerte: #ff9db3; --foyer: #fff;
+    --ombre: 0 1.4rem 3.5rem rgb(0 0 0 / .6);
+    color-scheme: dark;
+  }
+  /* Aplats colorés et papier : ils restent clairs, donc leur encre reste foncée. */
+  .ilot{
+    --surface: #fff; --surface-2: #f2f1f6; --papier: #fff; --creux: #e7e5ec;
+    --encre: #201b2e; --sur-encre: #fff; --plein: #201b2e; --sur-plein: #fff; --doux: #575166;
+    --trait: #dfdce6; --trait-champ: #857f93; --survol: color-mix(in oklab, var(--teinte) 30%, #fff);
+    --ok: #0f6b3f; --ok-fond: #d5f2df; --alerte: #a3123a; --foyer: #120f2b;
+    color-scheme: light;
+  }
+}
+.ilot{ color: var(--encre); }
+
+/* La couleur de la page glisse en même temps que le fondu. */
+html{ transition: --teinte .17s ease-out; }
