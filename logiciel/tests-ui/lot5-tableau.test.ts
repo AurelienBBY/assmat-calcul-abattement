@@ -105,8 +105,8 @@ test("lecture seule : mois clôturé, aucune case ni bouton qui échoue", async 
 
 test("une frappe ne redessine que sa colonne, vite, même avec six enfants", async () => {
   const p = await saisie(a);
-  await p.evaluate(() => { const e = (window as unknown as Fenetre).etat, l = e.dossier.enfants[1]; if (!l) return; const plus = [1, 2, 3, 4].map((n) => ({ ...l, id: `plus-${n}` as typeof l.id, prenom: `Enfant${n}` }));
-    e.dossier = { ...e.dossier, enfants: [...e.dossier.enfants, ...plus], mois: e.dossier.mois.map((m) => (m.annee === 2026 && m.mois === 12 ? { ...m, jours: m.jours.map((j) => (j.sansAccueil ? j : { ...j, presences: [...j.presences, ...plus.map((x) => ({ qui: { type: "enfant" as const, enfant: x.id }, absent: false as const, creneaux: [{ arrivee: 510, depart: 990 }] as never }))] })) } : m)) }; });
+  await p.evaluate(async () => { const e = (window as unknown as Fenetre).etat, l = e.dossier.enfants[1]; if (!l) return; e.aller("accueil"); const plus = [1, 2, 3, 4].map((n) => ({ ...l, id: `plus-${n}` as typeof l.id, prenom: `Enfant${n}` }));
+    await e.remplacer({ ...e.dossier, enfants: [...e.dossier.enfants, ...plus], mois: e.dossier.mois.map((m) => (m.annee === 2026 && m.mois === 12 ? { ...m, jours: m.jours.map((j) => (j.sansAccueil ? j : { ...j, presences: [...j.presences, ...plus.map((x) => ({ qui: { type: "enfant" as const, enfant: x.id }, absent: false as const, creneaux: [{ arrivee: 510, depart: 990 }] as never }))] })) } : m)) }); e.saisie.ouvrir(2026, 12); e.aller("saisie"); });
   await plage(p, "Mois entier"); await repos(p); assert.ok(await p.getByRole("table").getByRole("textbox").count() > 200);
   await c(p, "Tom, jeudi 10 décembre, arrivée").focus();
   const r = await p.evaluate(async () => {
@@ -145,4 +145,10 @@ for (const [nom, o] of [["clair", {}], ["sombre", { sombre: true }], ["forcé cl
 test("la case ouverte garde son jour pour les autres vues", async () => {
   const p = await saisie(a); await c(p, "Tom, jeudi 10 décembre, arrivée").click(); await p.getByText("Jour par jour").click();
   assert.equal(await p.getByRole("group", { name: "Choisir un jour" }).locator("[aria-pressed=true]").getAttribute("aria-label"), "jeudi 10 décembre"); assert.ok(await jour(p, "2026-12-10")); await p.close();
+});
+
+test("une heure tapée puis un clic sur l'autre point : les deux comptent", async () => {
+  const p = await saisie(a, { largeur: 720, hauteur: 1700 }); await c(p, "Tom, mercredi 9 décembre, départ").click(); await p.keyboard.type("1630");
+  const b = await p.getByRole("button", { name: /journée non saisie/ }).boundingBox(); assert.ok(b); await p.mouse.move(b.x + b.width / 2, b.y + b.height / 2); await p.mouse.down(); await p.waitForTimeout(80); await p.mouse.up();
+  await p.getByRole("button", { name: "Valider les présences" }).waitFor(); assert.match(await resume(p, "2026-12-09"), /Tom 510-990/); assert.match(await resume(p, "2026-12-18"), /Tom 510-990/); await p.close();
 });

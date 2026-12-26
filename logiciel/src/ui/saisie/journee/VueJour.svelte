@@ -8,6 +8,7 @@
   import { dateLongue, pluriel } from "../../formats.ts";
   import FicheJour from "../jour/FicheJour.svelte";
   import type { MoisOuvert } from "../ouvert.svelte.ts";
+  import { figer } from "../tableau/figer.svelte.ts";
   import FinPresences from "../tableau/FinPresences.svelte";
   import { creerColonnes, etatEnMots, MOTIFS, MOTIFS_ENFANT, type Colonne } from "../tableau/grille.ts";
   import MoisVide from "../tableau/MoisVide.svelte";
@@ -18,6 +19,8 @@
   const calculer = creerColonnes();
   const tous = $derived(calculer(mois, datesDuMois(ouvert.annee, ouvert.numero), { enfants }, limite));
   const aCompleter = $derived(ouvert.verrou ? [] : [...new Set(pointsACompleter(mois, enfants, limite).map((p) => p.date))]);
+
+  const reste = figer(() => aCompleter);
 
   /** Jour choisi dans une autre vue, sinon le premier à compléter, sinon aujourd'hui, sinon le premier jour d'accueil. */
   const date = $derived.by((): DateIso | null => {
@@ -66,10 +69,10 @@
     <ul class="legende">
       <li><i class="manque"></i>À compléter</li><li><i class="modifie"></i>Modifié</li><li><i class="absente"></i>Ass. mat. absente</li><li><i class="enfant-absent"></i>Enfant absent</li>
     </ul>
-    {#if aCompleter.length}
+    {#if reste.valeur.length}
       <div class="reste">
-        <p>{pluriel(aCompleter.length, "jour")} à compléter :</p>
-        <div class="rangee">{#each aCompleter as d (d)}<button type="button" aria-label={dateLongue(d)} aria-pressed={d === date} onclick={() => { void choisir(d); }}>le {Number(d.slice(8))}</button>{/each}</div>
+        <p>{pluriel(reste.valeur.length, "jour")} à compléter :</p>
+        <div class="rangee">{#each reste.valeur as d (d)}<button type="button" aria-label={dateLongue(d)} aria-pressed={d === date} onclick={() => { void choisir(d); }}>le {Number(d.slice(8))}</button>{/each}</div>
       </div>
     {/if}
   </div>
@@ -80,7 +83,7 @@
       {#if suivantACompleter}<Bouton genre="principal" onclick={() => { void choisir(suivantACompleter, "journee"); }}>Suivant à compléter : {dateLongue(suivantACompleter)}</Bouton>{/if}
     </div>
     {#if date}<section bind:this={journee} tabindex="-1" aria-label={`Journée du ${dateLongue(date)}`}><FicheJour {ouvert} {date} large /></section>{/if}
-    {#if !aCompleter.length}<FinPresences {ouvert} />{/if}
+    {#if !reste.valeur.length}<FinPresences {ouvert} />{/if}
   </div>
 </div>
 {/if}

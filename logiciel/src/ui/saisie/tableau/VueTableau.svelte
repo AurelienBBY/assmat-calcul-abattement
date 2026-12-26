@@ -14,6 +14,7 @@
   import FicheJour from "../jour/FicheJour.svelte";
   import type { MoisOuvert } from "../ouvert.svelte.ts";
   import CaseSaisie from "./CaseSaisie.svelte";
+  import { figer } from "./figer.svelte.ts";
   import FinPresences from "./FinPresences.svelte";
   import { celluleDe, creerColonnes, ecrireCase, etatEnMots, jourCourt, lignes as lignesDe, lireCase, lireCode, MOTIFS, MOTIFS_ENFANT, raison, textePoint, titreJour, type Cellule, type Colonne, type Ligne, type Valeur } from "./grille.ts";
   import MoisVide from "./MoisVide.svelte";
@@ -28,6 +29,7 @@
   const dates = $derived(datesDuMois(ouvert.annee, ouvert.numero));
   const limite = $derived(moisEnCours({ annee: ouvert.annee, mois: ouvert.numero }, aujourdhui) ? aujourdhui : null);
   const points = $derived(verrou ? [] : pointsACompleter(mois, enfants, limite));
+  const liste = figer(() => points);
   const moitie = (d: DateIso): Plage => (Number(d.slice(8)) <= 15 ? "debut" : "fin");
   /** À l'ouverture d'un mois : la moitié du jour choisi, sinon du premier point à compléter, sinon d'aujourd'hui. */
   let plage = $derived.by<Plage>(() => { void ouvert.cle; return untrack(() => moitie(ouvert.jour ?? points[0]?.date ?? (aujourdhui.startsWith(ouvert.cle) ? aujourdhui : dates[0] ?? aujourdhui))); });
@@ -40,7 +42,7 @@
   let avant: readonly Ligne[] = [];
   const lignes = $derived.by(() => { const l = lignesDe(mois, dates, enfants, gardes); if (!identique(l, avant)) avant = l; return avant; });
   const entier = $derived(plage === "mois");
-  const nombre = (p: Plage): string => { const n = new Set(points.filter((x) => moitie(x.date) === p).map((x) => x.date)).size; return n ? ` · ${n} à compléter` : ""; };
+  const nombre = (p: Plage): string => { const n = new Set(liste.valeur.filter((x) => moitie(x.date) === p).map((x) => x.date)).size; return n ? ` · ${n} à compléter` : ""; };
   const plages = $derived([{ valeur: "debut" as const, texte: `1–15${nombre("debut")}` }, { valeur: "fin" as const, texte: `16–${dates.length}${nombre("fin")}` }, { valeur: "mois" as const, texte: "Mois entier" }]);
 
   let zone: HTMLElement | undefined = $state(), table: HTMLTableElement | undefined = $state();
@@ -264,12 +266,12 @@
     {#if !verrou}<p id={`${id}-aide`} class="petit doux">Au clavier : 830 pour 8h30. Tab ou Entrée passe à la case suivante du même jour, les flèches vont partout, Échap annule la frappe.</p>{/if}
   </div>
 
-  {#if points.length}
+  {#if liste.valeur.length}
     <ul class="points" aria-label="À compléter">
-      {#each toutVoir ? points : points.slice(0, POINTS_MONTRES) as p, n (`${p.date}-${n}`)}
+      {#each toutVoir ? liste.valeur : liste.valeur.slice(0, POINTS_MONTRES) as p, n (`${p.date}-${n}`)}
         <li><button type="button" onclick={() => traiter(p)}><span><b>{titreJour(p.date)}</b> : {p.type === "jour-vide" ? "journée non saisie" : textePoint(p, enfants)}</span><span class="action">{actionPoint(p)}</span></button></li>
       {/each}
-      {#if !toutVoir && points.length > POINTS_MONTRES}<li><button type="button" onclick={() => { toutVoir = true; }}><span></span><span class="action">Voir les {points.length - POINTS_MONTRES} autres</span></button></li>{/if}
+      {#if !toutVoir && liste.valeur.length > POINTS_MONTRES}<li><button type="button" onclick={() => { toutVoir = true; }}><span></span><span class="action">Voir les {liste.valeur.length - POINTS_MONTRES} autres</span></button></li>{/if}
     </ul>
   {:else}<FinPresences {ouvert} />{/if}
 </div>

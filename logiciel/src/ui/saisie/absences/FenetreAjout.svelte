@@ -134,7 +134,8 @@
 {/snippet}
 
 <Fenetre {ouverte} titre={TITRES[etape]} {onfermer} onretour={etape === "choix" ? undefined : () => { void aller(etape === "confirmer" ? "absence" : "choix"); }} pied={etape === "choix" || etape === "liste" ? undefined : boutons}>
-  <div class="zone" bind:this={zone}>
+  <!-- L'erreur s'efface dès la frappe, jamais en quittant le champ : la fenêtre changerait de hauteur sous la souris et le clic sur « Enregistrer » serait perdu. -->
+  <div class="zone" bind:this={zone} oninput={() => { faute = null; }}>
     {#if etape === "choix"}
       {@render choix("absence", "Absence de l'assistante maternelle", "Congés, arrêt maladie, formation, RTT : aucun accueil ces jours-là")}
       {#if enfants.length}{@render choix("enfant", "Absence d'un enfant", "Malade ou en congé, un jour ou plusieurs")}{/if}

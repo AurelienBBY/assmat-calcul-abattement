@@ -60,7 +60,7 @@
       </div>
     {/snippet}
   </Champ>
-  <p id={`${id}-lu`} class="petit doux" aria-live="polite">{valeur && !s.enCours ? majuscule(dateLongue(valeur)) : ""}</p>
+  <p id={`${id}-lu`} class="lu petit doux" aria-live="polite">{valeur && !s.enCours ? majuscule(dateLongue(valeur)) : ""}</p>
   {#if ouvert}
     <!-- svelte-ignore a11y_no_noninteractive_element_interactions (les flèches passent d'un vrai bouton à l'autre) -->
     <div class="calendrier" role="group" aria-label={`${etiquette}, calendrier`} onkeydown={clavier}>
@@ -82,6 +82,7 @@
 
 <style>
   .date{ display: grid; grid-template-columns: minmax(0, 1fr); align-content: start; gap: .25rem; min-width: 0; }
+  .lu{ min-height: 1.45em; } /* place réservée : la fenêtre ne bouge pas quand on quitte le champ */
   .cadre{ display: flex; border: 1px solid var(--trait-champ); border-radius: var(--r-petit); background: var(--papier); }
   .cadre:focus-within{ outline: 3px solid var(--foyer); outline-offset: 2px; }
   .faux{ border: 2px solid var(--alerte); }
