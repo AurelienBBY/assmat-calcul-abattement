@@ -6,10 +6,10 @@
   import { Icone } from "../../composants/index.ts";
   import { pluriel } from "../../formats.ts";
   import type { Genre } from "../jour/outils.ts";
-  import { periode } from "./textes.ts";
+  import { enCours, periode } from "./textes.ts";
 
-  interface Props { semaines: readonly EtatSemaine[]; courante: DateIso; genre: (d: DateIso) => Genre; onchoisir: (s: EtatSemaine) => void }
-  const { semaines, courante, genre, onchoisir }: Props = $props();
+  interface Props { semaines: readonly EtatSemaine[]; courante: DateIso; aujourdhui: DateIso; genre: (d: DateIso) => Genre; onchoisir: (s: EtatSemaine) => void }
+  const { semaines, courante, aujourdhui, genre, onchoisir }: Props = $props();
   const jour = (d: DateIso | undefined): number => Number(d?.slice(8));
   const court = (s: EtatSemaine): string => (s.dates.length > 1 ? `${jour(s.dates[0])}–${jour(s.dates.at(-1))}` : String(jour(s.dates[0])));
 </script>
@@ -18,7 +18,7 @@
   {#each semaines as s (s.lundi)}
     {const n = $derived(nombreDeJours(s.points))}
     <li>
-      <button type="button" aria-current={s.lundi === courante ? "true" : undefined} aria-label={`${court(s)} : semaine ${periode(s.dates)}, ${s.relue ? "relue" : n ? `${pluriel(n, "jour")} à compléter` : s.aVenir ? "à venir" : "à relire"}`} onclick={() => onchoisir(s)}>
+      <button type="button" aria-current={s.lundi === courante ? "true" : undefined} aria-label={`${court(s)} : semaine ${periode(s.dates)}, ${s.relue ? "relue" : n ? `${pluriel(n, "jour")} à compléter` : enCours(s, aujourdhui) ? "en cours" : s.aVenir ? "à venir" : "à relire"}`} onclick={() => onchoisir(s)}>
         <span class="nombre">{court(s)}</span>
         <span class="points">{#each s.dates as d (d)}<i class={genre(d)}></i>{/each}</span>
         {#if s.relue}<span class="relue"><Icone nom="valide" /></span>{:else if n}<span class="manque">?</span>{/if}

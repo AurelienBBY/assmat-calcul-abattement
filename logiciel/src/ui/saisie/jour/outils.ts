@@ -90,9 +90,21 @@ export function nomBord(jour: Jour | null, b: Bord, enfants: readonly Enfant[]):
   const nom = jour ? lignes(jour, enfants).find((l) => l.cle === b.ligne)?.nom : undefined;
   return `${nom ?? "Enfant"}, ${b.champ === "arrivee" ? "arrivée" : "départ"}`;
 }
-/** Une seule écriture, avec « Annuler ». */
+/** Réglages de suite dans la même bulle : « Annuler » rend l'heure d'avant le premier. */
+let suite: { readonly avant: Mois; readonly apres: Mois } | null = null;
+export const finirSuite = (): void => { suite = null; };
 export function poserHeure(ouvert: MoisOuvert, b: Bord, v: Minutes): void {
-  ouvert.changer((m, ctx) => changerBord(m, ctx, b, v), `${nomBord(jourDu(ouvert.mois, b.date), b, ouvert.etat.dossier.enfants)} : ${heure(v)}.`);
+  const nom = nomBord(jourDu(ouvert.mois, b.date), b, ouvert.etat.dossier.enfants), avant = suite?.apres === ouvert.mois ? suite.avant : ouvert.mois;
+  if (!ouvert.changer((m, ctx) => changerBord(m, ctx, b, v))) return;
+  suite = { avant, apres: ouvert.mois };
+  const { etat } = ouvert, ecrit = etat.dossier;
+  etat.message = { texte: `${nom} : ${heure(v)}.`, action: { texte: "Annuler", faire: () => {
+    const d = etat.dossier;
+    if (d.mois !== ecrit.mois || d.absences !== ecrit.absences || d.enfants !== ecrit.enfants) { etat.message = { texte: "Une autre saisie a été faite depuis : à corriger à la main." }; return; }
+    suite = null;
+    ouvert.changerEnsemble({ mois: [{ ...avant, modifieLe: ouvert.ctx.maintenant }] });
+    etat.message = { texte: "Annulé." };
+  } } };
 }
 
 // --- État d'un jour
@@ -109,12 +121,18 @@ export function etatAffiche(mois: Mois, date: DateIso, ctx: Pick<Contexte, "enfa
     case "rien-note": return !e.attendu ? { genre: "ferme", texte: "Pas d'accueil" } : e.aVenir ? { genre: "a-venir", texte: "Rien de prévu" } : { genre: "a-completer", texte: "Rien de noté" };
   }
 }
+const vide = (c: Creneau): boolean => c.arrivee === null && c.depart === null;
+/** Horaires qui comptent, avec leur rang : une ligne ouverte et laissée vide à côté d'un horaire rempli n'en est pas un. */
+export function utiles(l: readonly Creneau[]): { readonly c: Creneau; readonly rang: number }[] {
+  const tous = (l.length ? l : [{ arrivee: null, depart: null }]).map((c, rang) => ({ c, rang })), remplis = tous.filter((x) => !vide(x.c));
+  return remplis.length ? remplis : tous.slice(0, 1);
+}
 const lireCreneau = (c: Creneau): string => `${c.arrivee === null ? "arrivée manquante" : heure(c.arrivee)} à ${c.depart === null ? "départ manquant" : heure(c.depart)}`;
 /** Le jour en une phrase, pour la lecture à voix haute. */
 export function decrire(jour: Jour | null, date: DateIso, etat: EtatAffiche, enfants: readonly Enfant[]): string {
   const debut = `${dateLongue(date)}, ${etat.genre === "ferme" && ferieLe(date) ? "férié" : etat.texte.toLowerCase()}`;
   if (!jour || jour.sansAccueil !== null) return debut;
-  const l = [...lignes(jour, enfants).map(({ nom, presence: p }) => `${nom} ${p.absent ? ABSENT[p.motif] : p.creneaux.map(lireCreneau).join(" puis ")}`), ...jour.reunions.map((r) => `réunion ${lireCreneau(r)}`)];
+  const l = [...lignes(jour, enfants).map(({ nom, presence: p }) => `${nom} ${p.absent ? ABSENT[p.motif] : utiles(p.creneaux).map((x) => lireCreneau(x.c)).join(" puis ")}`), ...jour.reunions.map((r) => `réunion ${lireCreneau(r)}`)];
   return `${debut} : ${l.join(", ") || "personne"}`;
 }
 

@@ -9,12 +9,15 @@
   import { Bouton, peutQuitter } from "../../composants/index.ts";
   import { pluriel } from "../../formats.ts";
   import FicheJour from "../jour/FicheJour.svelte";
+  import { bouleverser } from "../jour/clics.ts";
   import { arrets, creneauxDe, echelle, etatAffiche, jourAVoir, jourParDefaut, limites, poserHeure, type Bord } from "../jour/outils.ts";
   import { tirage } from "../jour/tirage.svelte.ts";
+  import type { MessageBref } from "../../composants/index.ts";
   import type { MoisOuvert } from "../ouvert.svelte.ts";
+  import MoisVide from "../tableau/MoisVide.svelte";
   import BarreSemaines from "./BarreSemaines.svelte";
   import ColonneJour from "./ColonneJour.svelte";
-  import { periode } from "./textes.ts";
+  import { enCours, periode } from "./textes.ts";
   import { heuresDe, tracer, type Barre } from "./trace.ts";
 
   const { ouvert }: { ouvert: MoisOuvert } = $props();
@@ -33,16 +36,25 @@
   const largeurs = $derived([...Array<number>(decalage).fill(1), ...jours.map((j) => Math.max(1, (j.colonnes.length + (j.aCote ? 1 : 0)) / 3)), ...Array<number>(Math.max(0, 5 - jours.length - decalage)).fill(1)].map((n) => `minmax(0, ${n.toFixed(2)}fr)`).join(" "));
   const resume = $derived.by(() => {
     if (!semaine) return "";
-    if (semaine.aVenir) return "Semaine à venir, préremplie avec les horaires habituels.";
-    if (jours.every((j) => j.etat.genre === "ferme")) return `${semaine.relue ? "Semaine relue. " : ""}Aucun accueil cette semaine.`;
+    const debut = semaine.relue ? "Semaine relue. " : enCours(semaine, ouvert.ctx.aujourdhui) ? "Semaine en cours. " : "";
+    if (semaine.aVenir && !debut) return "Semaine à venir, préremplie avec les horaires habituels.";
+    if (jours.every((j) => j.etat.genre === "ferme")) return `${debut}Aucun accueil cette semaine.`;
     const n = nombreDeJours(semaine.points), autres = jours.filter((j) => j.etat.genre === "modifie").length;
     const l = [n ? `${pluriel(n, "jour")} à compléter` : "", autres ? `${pluriel(autres, "jour")} ${autres > 1 ? "différents" : "différent"} de l'habitude` : ""].filter(Boolean).join(", ") || "Tout correspond aux horaires habituels";
-    return `${semaine.relue ? "Semaine relue. " : ""}${l}.`;
+    return `${debut}${l}.`;
   });
   const derniere = $derived(semaines.every((s) => s.relue || s === semaine));
 
   const lundi = $derived(semaine?.lundi);
   $effect(() => { void lundi; return () => tirage.fermer(); });
+
+  // « Il reste un jour à compléter » n'a plus de sens une fois la semaine complétée ou quittée.
+  let refus = $state.raw<{ readonly message: MessageBref; readonly lundi: DateIso | undefined } | null>(null);
+  const incomplete = $derived(refus !== null && pointsACompleter(ouvert.mois, ouvert.enfants, null).some((x) => semaine?.dates.includes(x.date)));
+  $effect(() => { if (!refus || (refus.lundi === lundi && incomplete)) return; if (ouvert.etat.message === refus.message) ouvert.etat.message = null; refus = null; });
+  // « Préremplir le mois » a disparu avec le mois vide : le clavier repart du titre.
+  let etaitVide = false;
+  $effect(() => { const vide = !ouvert.mois.jours.length; if (etaitVide && !vide && document.activeElement === document.body) cibler("[data-semaine]"); etaitVide = vide; });
 
   const cibler = (q: string): boolean => { const el = vue?.querySelector<HTMLElement>(q); el?.focus({ preventScroll: true }); return Boolean(el); };
   function ouvrir(s: EtatSemaine, date?: DateIso): void {
@@ -80,13 +92,16 @@
     if (!peutQuitter()) return;
     const bord: Bord = { date, ligne: b.ligne, rang: b.rang, champ }, depuis = b.ou[champ === "arrivee" ? 0 : 1];
     const l = creneauxDe(ouvert.mois.jours.find((j) => j.date === date) ?? null, b.ligne, ouvert.etat.dossier.enfants), [min, max] = limites(l, b.rang, champ, depuis), manque = l[b.rang]?.[champ] == null;
+    const foyer = date !== jour && document.activeElement?.closest(".fiche");
     ouvert.jour = date;
+    if (foyer) void tick().then(() => cibler(`[data-jour="${date}"] > button`)); // le champ de l'autre jour a disparu
     tirage.debuter(ev, { bord, depuis, limites: [Math.max(min, e.de), Math.min(max, e.a)], manque, axe: "y", minutesParPixel: (e.a - e.de) / piste.getBoundingClientRect().height,
       fin: (v) => { if (v !== null) poserHeure(ouvert, bord, v); else if (manque) tirage.fermer(); } });
   }
 
   async function relire(): Promise<void> {
     if (!semaine || !peutQuitter()) return;
+    bouleverser();
     tirage.fermer();
     const r = relireSemaine(ouvert.mois, ouvert.ctx, semaine.lundi);
     if (r.etat === "refuse") { ouvert.etat.message = { texte: r.raison === "semaine-a-venir" ? "Relecture possible à la fin de la semaine." : "Aucune présence n'est notée ce mois-ci." }; return; }
@@ -104,7 +119,8 @@
   /** Mène à ce qui manque : la proposition habituelle, sinon l'heure à saisir ou à corriger. */
   async function completer(date: DateIso | undefined, texte: string): Promise<void> {
     if (date) { ouvert.jour = date; await tick(); }
-    ouvert.etat.message = { texte };
+    const message: MessageBref = { texte };
+    ouvert.etat.message = message; refus = { message, lundi };
     if (!cibler(".place-fiche button[data-arret]") && !cibler(".place-fiche [aria-invalid]") && !cibler(".place-fiche input[placeholder='?']")) cibler("[data-titre]");
     vue?.querySelector(".place-fiche .manque")?.scrollIntoView({ block: "nearest" });
   }
@@ -118,9 +134,10 @@
 <svelte:window onpointerdown={(ev) => { if (tirage.bord && !tirage.enCours && !(ev.target instanceof Element && ev.target.closest(".place, .message"))) tirage.fermer(); }}
   onkeydown={(ev) => { if (ev.key === "Escape" && tirage.bord && !tirage.enCours && !ev.defaultPrevented) { const ici = document.activeElement?.closest(".place"); tirage.fermer(); if (ici && jour) void tick().then(() => cibler(`[data-jour="${jour}"] > button`)); } }} />
 
-{#if semaine && jour}
+{#if !ouvert.mois.jours.length}<MoisVide {ouvert} />
+{:else if semaine && jour}
   <div class="vue" bind:this={vue}>
-    <BarreSemaines {semaines} courante={semaine.lundi} genre={(d) => etatAffiche(ouvert.mois, d, ouvert.ctx).genre} onchoisir={(s) => { if (peutQuitter()) ouvrir(s); }} />
+    <BarreSemaines {semaines} courante={semaine.lundi} aujourdhui={ouvert.ctx.aujourdhui} genre={(d) => etatAffiche(ouvert.mois, d, ouvert.ctx).genre} onchoisir={(s) => { if (peutQuitter()) ouvrir(s); }} />
     <div class="deux">
       <section class="tableau" aria-label="Tableau de la semaine">
         <div class="titre"><h2 tabindex="-1" data-semaine>Semaine {periode(semaine.dates)}</h2><p class="doux">{resume}</p></div>

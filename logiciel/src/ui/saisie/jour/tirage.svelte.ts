@@ -3,7 +3,7 @@
  * rien d'autre n'est redessiné ni recalculé, et rien n'est enregistré avant le relâcher.
  */
 import type { Minutes } from "../../../core/types.ts";
-import { cleBord, type Bord } from "./outils.ts";
+import { cleBord, finirSuite, type Bord } from "./outils.ts";
 
 const PAS = 5, SEUIL = 3, ATTENTE = 450;
 /** Réglage à la minute : autant de pixels par minute. */
@@ -35,7 +35,7 @@ class Tirage {
   tient(cle: string): boolean { return this.#cle === cle; }
   /** L'heure tirée si c'est celle-ci, sinon celle qui est enregistrée. */
   heure<T>(cle: string, sinon: T): Minutes | T { return this.#cle === cle ? this.valeur : sinon; }
-  fermer(): void { this.#finir?.(false); this.bord = null; }
+  fermer(): void { this.#finir?.(false); this.bord = null; finirSuite(); }
 
   debuter(e: PointerEvent & { currentTarget: HTMLElement }, g: Geste): void {
     this.fermer();

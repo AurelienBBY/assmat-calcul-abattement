@@ -5,7 +5,7 @@
   import { peutQuitter } from "../../composants/index.ts";
   import { heure } from "../../formats.ts";
   import type { MoisOuvert } from "../ouvert.svelte.ts";
-  import { cleBord, creneauxDe, echelle, limites, lignes, placer, poserHeure, pourcent, type Bord, type Ligne } from "./outils.ts";
+  import { cleBord, creneauxDe, echelle, limites, lignes, placer, poserHeure, pourcent, utiles, type Bord, type Ligne } from "./outils.ts";
   import { tirage } from "./tirage.svelte.ts";
 
   interface Props { ouvert: MoisOuvert; jour: Jour; ligne: Ligne; habituel: Creneau | null; propose: Creneau | null; lecture: boolean }
@@ -13,12 +13,11 @@
   let piste: HTMLElement | undefined = $state();
 
   const enfants = $derived(ouvert.etat.dossier.enfants), creneaux = $derived(ligne.presence.absent ? [] : ligne.presence.creneaux);
-  /** Une ligne facultative encore vide n'est pas dessinée. */
-  const barres = $derived(creneaux.flatMap((c, rang) => (rang && c.arrivee === null && c.depart === null ? [] : [{ rang, c, ou: placer(c, rang ? null : propose) }])));
+  const barres = $derived(ligne.presence.absent ? [] : utiles(creneaux).map(({ c, rang }) => ({ rang, c, ou: placer(c, rang ? null : propose) })));
   // La même échelle pour tous les enfants du jour.
   const e = $derived(echelle(lignes(jour, enfants).flatMap((l) => {
     const h = l.enfant && horaireHabituel(l.enfant, jour.date);
-    return [...(h ? placer(h, null) : []), ...(l.presence.absent ? [] : l.presence.creneaux.flatMap((c, i) => placer(c, i || !l.enfant ? null : horaireType(l.enfant, jour.date))))];
+    return [...(h ? placer(h, null) : []), ...(l.presence.absent ? [] : utiles(l.presence.creneaux).flatMap(({ c, rang }) => placer(c, rang || !l.enfant ? null : horaireType(l.enfant, jour.date))))];
   })));
   const heures = $derived((e.a - e.de) / 60);
   const bord = (rang: number, champ: keyof Creneau): Bord => ({ date: jour.date, ligne: ligne.cle, rang, champ });

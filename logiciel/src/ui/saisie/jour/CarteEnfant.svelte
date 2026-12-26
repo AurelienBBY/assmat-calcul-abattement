@@ -7,12 +7,14 @@
   import type { Creneau, Jour, Mois, MotifEnfant } from "../../../core/modele.ts";
   import type { Contexte } from "../../../core/contexte.ts";
   import type { DateIso } from "../../../core/types.ts";
-  import { Bouton, ChampTexte, Icone, Segment } from "../../composants/index.ts";
+  import { Bouton, ChampTexte, Icone, peutQuitter, Segment } from "../../composants/index.ts";
   import { duree, heure, montant } from "../../formats.ts";
   import type { MoisOuvert } from "../ouvert.svelte.ts";
   import Frise from "./Frise.svelte";
   import Heures from "./Heures.svelte";
-  import { ABSENT, changerBord, lignes, type Ligne } from "./outils.ts";
+  import { suivreCles } from "./cles.ts";
+  import { bouleverser } from "./clics.ts";
+  import { ABSENT, changerBord, lignes, utiles, type Ligne } from "./outils.ts";
   import { garder, gardes } from "./gardes.ts";
 
   interface Props { ouvert: MoisOuvert; jour: Jour; ligne: Ligne; large: boolean; /** Place le foyer après une modification : sélecteur dans la fiche. */ onfoyer: (vers: string) => void }
@@ -20,7 +22,11 @@
   const VIDE: Creneau = { arrivee: null, depart: null }, RANGS = ["horaire", "second horaire", "troisième horaire"] as const;
 
   const date = $derived<DateIso>(jour.date), nom = $derived(ligne.nom), p = $derived(ligne.presence), relais = $derived(p.qui.type === "relais"), lecture = $derived(ouvert.verrou !== null);
-  const creneaux = $derived(p.absent ? [] : p.creneaux.length ? p.creneaux : [VIDE]);
+  const creneaux = $derived(p.absent ? [] : p.creneaux.length ? p.creneaux : [VIDE]), cles = suivreCles<Creneau>(), cle = $derived(cles(creneaux));
+  /** Un horaire ajouté puis laissé vide ne se voit plus au retour sur ce jour ; il ressert au prochain ajout. */
+  let ouverts = $state(false);
+  const remplis = $derived(p.absent ? [] : utiles(creneaux)), montres = $derived(ouverts ? creneaux.map((c, rang) => ({ c, rang })) : remplis);
+  const libre = $derived(creneaux.findIndex((c, rang) => c.arrivee === null && c.depart === null && !montres.some((x) => x.rang === rang)));
   /** Un jour férié n'a pas d'horaire habituel, mais ses heures types restent proposées. */
   const habituel = $derived(ligne.enfant ? horaireHabituel(ligne.enfant, date) : null), propose = $derived(ligne.enfant ? horaireType(ligne.enfant, date) : null);
   const defaut = $derived(p.absent ? null : defautPresence(p.creneaux));
@@ -36,7 +42,7 @@
   /** Une seule heure manque ou les deux : proposer l'habitude, si elle ne contredit pas l'heure déjà notée. */
   const manque = $derived.by((): { readonly texte: string; readonly c: Creneau; readonly champ: keyof Creneau } | null => {
     const c = creneaux[0], h = propose;
-    if (!c || !h || h.arrivee === null || h.depart === null) return null;
+    if (!c || !h || remplis[0]?.rang !== 0 || h.arrivee === null || h.depart === null) return null;
     if (c.arrivee === null && c.depart === null) return { texte: `Horaire habituel : ${plage(h)}`, c: h, champ: "arrivee" };
     if (c.depart === null && c.arrivee !== null && h.depart > c.arrivee) return { texte: `Départ habituel : ${heure(h.depart)}`, c: { ...c, depart: h.depart }, champ: "depart" };
     if (c.arrivee === null && c.depart !== null && h.arrivee < c.depart) return { texte: `Arrivée habituelle : ${heure(h.arrivee)}`, c: { ...c, arrivee: h.arrivee }, champ: "arrivee" };
@@ -47,6 +53,7 @@
   const poser = (m: Mois, ctx: Contexte, rang: number, c: Creneau): Mois => changerBord(changerBord(m, ctx, { date, ligne: ligne.cle, rang, champ: "arrivee" }, c.arrivee), ctx, { date, ligne: ligne.cle, rang, champ: "depart" }, c.depart);
 
   function choisir(v: "present" | MotifEnfant): void {
+    if (!peutQuitter()) return;
     if (v === "present") { const avant = gardes(p); ouvert.changer((m, ctx) => noterPresent(m, ctx, date, ligne.cible, avant)); return; }
     const heures = p.absent ? gardes(p) : p.creneaux;
     if (!ouvert.changer((m, ctx) => noterAbsent(m, ctx, date, ligne.cible, v), `${nom} : ${ABSENT[v]}.`)) return;
@@ -55,16 +62,35 @@
     if (ici && heures) garder(ici, heures);
   }
   function remettre(c: Creneau): void {
+    if (!peutQuitter()) return;
+    bouleverser();
     const n = p.absent ? 0 : p.creneaux.length;
     ouvert.changer((m, ctx) => { let x = m; for (let i = n - 1; i > 0; i--) x = retirerCreneau(x, ctx, date, ligne.cible, i); return poser(x, ctx, 0, c); }, `${nom} : horaire habituel remis.`);
     onfoyer(cibler(0, "arrivee"));
   }
-  function retirer(rang: number): void {
+  function retirer(rang: number, i: number): void {
+    if (!peutQuitter()) return;
+    bouleverser();
     const c = creneaux[rang], rempli = c && (c.arrivee !== null || c.depart !== null);
-    ouvert.changer((m, ctx) => retirerCreneau(m, ctx, date, ligne.cible, rang), rempli ? `${nom} : ${RANGS[rang] ?? "horaire"} retiré.` : undefined);
+    ouvert.changer((m, ctx) => retirerCreneau(m, ctx, date, ligne.cible, rang), rempli ? `${nom} : ${RANGS[i] ?? "horaire"} retiré.` : undefined);
     onfoyer(cibler(0, "arrivee"));
   }
+  function ajouterHoraire(): void {
+    if (!peutQuitter()) return;
+    bouleverser();
+    const neuf = libre < 0, n = neuf ? creneaux.length : libre;
+    ouverts = true;
+    if (neuf) ouvert.changer((m, ctx) => ajouterCreneau(m, ctx, date, ligne.cible));
+    onfoyer(cibler(n, "arrivee"));
+  }
+  function proposer(): void {
+    const m = manque; if (!m || !peutQuitter()) return;
+    bouleverser();
+    ouvert.changer((x, ctx) => poser(x, ctx, 0, m.c)); onfoyer(cibler(0, m.champ));
+  }
   function retirerTout(): void {
+    if (!peutQuitter()) return;
+    bouleverser();
     ouvert.changer((m, ctx) => retirerPresence(m, ctx, date, ligne.cible), `${nom} : présence retirée.`);
     onfoyer("[data-titre]");
   }
@@ -84,17 +110,17 @@
   {#if large && !p.absent}<Frise {ouvert} {jour} {ligne} {habituel} {propose} {lecture} />{/if}
   <div class="corps">
     {#if lecture}
-      {#if !p.absent}<p class="nombre lu">{creneaux.map(plage).join(" puis ")}</p>{/if}
+      {#if !p.absent}<p class="nombre lu">{remplis.map((x) => plage(x.c)).join(" puis ")}</p>{/if}
     {:else if !p.absent}
       <div class="horaires">
-        {#each creneaux as creneau, rang (rang)}
+        {#each montres as { c: creneau, rang }, i (cle[rang] ?? 0)}
           <div class="horaire">
-            {#if rang}<div class="sous"><span>{RANGS[rang] === "second horaire" ? "Second horaire" : "Troisième horaire"}</span><Bouton genre="discret" aria-label={`Retirer le ${RANGS[rang]} de ${nom}`} onclick={() => retirer(rang)}>Retirer</Bouton></div>{/if}
-            <Heures nom={rang ? `${nom}, ${RANGS[rang]}` : nom} bord={{ date, ligne: ligne.cle, rang }} {creneau} habituel={rang ? null : propose} facultatif={rang > 0} erreur={erreur(rang)}
-              onheure={(champ, v) => ouvert.changer((m, ctx) => changerBord(m, ctx, { date, ligne: ligne.cle, rang, champ }, v))} />
+            {#if i}<div class="sous"><span>{i === 1 ? "Second horaire" : "Troisième horaire"}</span><Bouton genre="discret" aria-label={`Retirer le ${RANGS[i]} de ${nom}`} onclick={() => retirer(rang, i)}>Retirer</Bouton></div>{/if}
+            <Heures nom={i ? `${nom}, ${RANGS[i]}` : nom} bord={{ date, ligne: ligne.cle, rang }} {creneau} habituel={rang ? null : propose} facultatif={!remplis.some((x) => x.rang === rang)} erreur={erreur(rang)}
+              onheure={(champ, v) => { if (v === null) ouverts = true; ouvert.changer((m, ctx) => changerBord(m, ctx, { date, ligne: ligne.cle, rang, champ }, v)); }} />
           </div>
         {/each}
-        {#if manque}{const m = $derived(manque)}<Bouton genre="principal" class="proposer" data-arret onclick={() => { ouvert.changer((x, ctx) => poser(x, ctx, 0, m.c)); onfoyer(cibler(0, m.champ)); }}>{m.texte}</Bouton>{/if}
+        {#if manque}<Bouton genre="principal" class="proposer" data-arret onclick={proposer}>{manque.texte}</Bouton>{/if}
       </div>
     {/if}
     <div class="pied">
@@ -103,8 +129,8 @@
       {#if !lecture}
         {#if p.absent && relais}<Bouton genre="discret" onclick={() => { ouvert.changer((m, ctx) => noterPresent(m, ctx, date, ligne.cible)); onfoyer(cibler(0, "arrivee")); }}>Noter la présence</Bouton>{/if}
         {#if habituel && !p.absent && !pareil && !manque}{const h = $derived(habituel)}<Bouton genre="discret" aria-label={`${nom} : remettre l'horaire habituel, ${plage(h)}`} onclick={() => remettre(h)}>Remettre {plage(h)}</Bouton>{/if}
-        {#if !p.absent && !defaut && creneaux.length < CRENEAUX_MAX && creneaux.every((c) => c.depart !== null)}
-          <Bouton genre="discret" icone="plus" aria-label={`${nom} : ajouter un ${RANGS[creneaux.length]}`} onclick={() => { const n = creneaux.length; ouvert.changer((m, ctx) => ajouterCreneau(m, ctx, date, ligne.cible)); onfoyer(cibler(n, "arrivee")); }}>{creneaux.length === 1 ? "Second horaire" : "Troisième horaire"}</Bouton>
+        {#if !p.absent && !defaut && montres.length < CRENEAUX_MAX && montres.length === remplis.length}
+          <Bouton genre="discret" icone="plus" aria-label={`${nom} : ajouter un ${RANGS[montres.length]}`} onclick={ajouterHoraire}>{montres.length === 1 ? "Second horaire" : "Troisième horaire"}</Bouton>
         {/if}
         {#if !relais && !propose}<Bouton genre="discret" aria-label={`Retirer ${nom} de cette journée`} onclick={retirerTout}>Retirer</Bouton>{/if}
       {/if}

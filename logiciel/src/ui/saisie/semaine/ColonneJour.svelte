@@ -34,7 +34,8 @@
     const barre = (b.ligne === REUNION ? t.reunions : t.colonnes.find((c) => c.cle === b.ligne)?.barres)?.find((x) => x.rang === b.rang), rang = t.colonnes.findIndex((c) => c.cle === b.ligne);
     if (!barre) return null;
     const pos = barre.ou[b.champ === "arrivee" ? 0 : 1], jour = jourDu(ouvert.mois, t.date), enfant = jour ? lignes(jour, enfants).find((l) => l.cle === b.ligne)?.enfant : null;
-    const [g, d] = b.ligne === REUNION && !t.aCote ? [0, 1] : [(rang < 0 ? colonnes - 1 : rang) / colonnes, (rang < 0 ? colonnes : rang + 1) / colonnes];
+    const [g0, d0] = b.ligne === REUNION && !t.aCote ? [0, 1] : [(rang < 0 ? colonnes - 1 : rang) / colonnes, (rang < 0 ? colonnes : rang + 1) / colonnes];
+    const [g1, d1] = barre.large ?? [0, 1], g = g0 + (d0 - g0) * g1, d = g0 + (d0 - g0) * d1;
     return { b, g, d, pos, valeur: barre.c[b.champ], autre: barre.c[b.champ === "arrivee" ? "depart" : "arrivee"], habituelle: enfant && !b.rang ? horaireHabituel(enfant, t.date)?.[b.champ] ?? null : null, limites: limites(creneauxDe(jour, b.ligne, enfants), b.rang, b.champ, pos), nom: nomBord(jour, b, enfants) };
   });
   /** À mi-hauteur de la poignée, sans sortir de la colonne. */

@@ -166,8 +166,8 @@ test("le foyer ne se perd après aucune modification de la fiche", async () => {
   await faire("Relais", "Prénom de l'enfant en relais"); assert.match(await p.locator(".alertes").innerText(), /prénom/); await p.keyboard.type("Zoé"); await p.keyboard.press("Tab"); assert.equal(await p.locator(".alertes").innerText(), "");
   await faire("Retirer Zoé de cette journée", "Mercredi 9 décembre");
   await faire("Réunion", "Réunion, début"); await p.keyboard.type("18"); await p.keyboard.press("Tab"); await p.keyboard.type("17h"); await p.keyboard.press("Enter");
-  assert.match(await p.locator("section.reunion").innerText(), /La fin doit être après le début/); await faire("Retirer la réunion", "Réunion");
-  await faire("Congés", "Rétablir l'accueil"); assert.equal((await jourDe(p, "2026-12-09")).sansAccueil, "conges"); await faire("Rétablir l'accueil", "Tom, arrivée");
+  assert.match(await p.locator("section.reunion").innerText(), /La fin doit être après le début/); await faire("Retirer la réunion", "Mercredi 9 décembre");
+  await faire("Congés", "Mercredi 9 décembre"); assert.equal((await jourDe(p, "2026-12-09")).sansAccueil, "conges"); await faire("Rétablir l'accueil", "Tom, arrivée");
   assert.deepEqual(await heures(p, "2026-12-09", TOM), [[510, 990]]);
   await p.locator('[data-jour="2026-12-18"]').waitFor({ state: "detached" }); await p.evaluate(() => { window.etat.saisie.jour = "2026-12-31"; }); await p.waitForTimeout(50);
   assert.equal(await bouton(p, "Jour suivant").isDisabled(), true); await faire("Rétablir l'accueil", "Léa, arrivée");
@@ -189,9 +189,9 @@ test("relecture : refusée avec le bon jour, puis corrigée, jusqu'aux présence
   await bouton(p, "Conforme, semaine suivante").click(); await p.getByText("Il reste 1 jour à compléter dans cette semaine.").waitFor();
   assert.equal(await p.evaluate(() => window.etat.saisie.jour), "2026-12-09"); assert.equal(await actif(p), "Départ habituel : 16h30");
   await p.keyboard.press("Enter"); await bouton(p, "Conforme, semaine suivante").click(); assert.match(await actif(p), /du 14 au 18 décembre/); await p.waitForTimeout(30);
-  assert.equal(await p.evaluate(() => window.etat.saisie.jour), "2026-12-18"); await bouton(p, "Conforme, semaine suivante").click(); await p.waitForTimeout(30);
+  assert.equal(await p.evaluate(() => window.etat.saisie.jour), "2026-12-18"); await p.waitForTimeout(550); await bouton(p, "Conforme, semaine suivante").click(); await p.waitForTimeout(30);
   assert.equal(await actif(p), "Journée habituelle"); await p.keyboard.press("Enter");
-  await bouton(p, "Conforme, semaine suivante").click(); await bouton(p, "Conforme, semaine suivante").click(); assert.match(await actif(p), /du 28 au 31 décembre/);
+  await bouton(p, "Conforme, semaine suivante").click(); await p.waitForTimeout(550); await bouton(p, "Conforme, semaine suivante").click(); assert.match(await actif(p), /du 28 au 31 décembre/);
   await bouton(p, "Conforme, terminer les présences").click(); await p.getByText("Présences validées. Étape suivante : le salaire.").waitFor();
   assert.equal(await p.evaluate(() => window.etat.saisie.etape), "salaire"); assert.match(await bouton(p, /^Présences/).innerText(), /validées/);
 
@@ -201,6 +201,104 @@ test("relecture : refusée avec le bon jour, puis corrigée, jusqu'aux présence
   m = journeeHabituelle(changerHeure(m, ctx, "2026-12-09" as DateIso, { type: "enfant", enfant: TOM as Id }, 0, "depart", 990 as Minutes), ctx, "2026-12-18" as DateIso);
   const fait = await p.evaluate(() => window.etat.saisie.mois) as Mois; assert.equal(fait.presencesValidees, true); assert.deepEqual(fait.jours, m.jours);
   assert.equal(montant(abattementMois(fait, reglagesAnnee(d.annees, 2026, ""), d.enfants, bareme(d.smicAjoutes))).replace(/\s/g, " "), "1 313,55 €");
+});
+
+// --- Défauts relevés par le contrôle de la vague 2
+/** Les deux clics d'une main, au même endroit : `systeme` = compté comme double par l'ordinateur. */
+async function doubler(p: Page, l: Locator, systeme = true): Promise<void> {
+  const c = await centre(l); await p.mouse.click(c.x, c.y); await p.waitForTimeout(130); await p.mouse.down({ clickCount: systeme ? 2 : 1 }); await p.mouse.up({ clickCount: systeme ? 2 : 1 }); await p.waitForTimeout(100);
+}
+const poser = (p: Page, d: string, code: string): Promise<void> => p.evaluate(([x, f]) => { const c = (arrivee: number | null, depart: number | null) => ({ arrivee, depart }), r = (prenom: string, a: number, b: number) => ({ qui: { type: "relais", prenom, ancienId: null }, absent: false, creneaux: [c(a, b)] }), g = new Function("j", "c", "r", `return ${f}`);
+  window.etat.saisie.changer((m: any) => ({ ...m, jours: m.jours.map((j: any) => (j.date === x ? { ...j, ...g(j, c, r) } : j)) })); }, [d, code] as const);
+const resume = async (p: Page, d: string): Promise<string> => { const j = await jourDe(p, d); return [...j.presences.flatMap((x) => (x.qui.type === "relais" ? [x.qui.prenom] : [])), ...j.reunions.map((x) => String(x.arrivee))].join(" "); };
+const DEUX = '({ presences: [...j.presences, r("Nino", 540, 1020), r("Zoé", 600, 900)], reunions: [c(1080, 1140), c(1200, 1260)] })';
+
+for (const systeme of [true, false]) test(`double clic (${systeme ? "compté par l'ordinateur" : "deux clics rapprochés"}) : un seul effet`, async () => {
+  const p = await saisie("2026-12-08"), d = "2026-12-08"; await poser(p, d, DEUX); await repos(p);
+  await doubler(p, bouton(p, "Retirer Nino de cette journée"), systeme); assert.equal(await resume(p, d), "Zoé 1080 1200"); assert.equal(await actif(p), "Mardi 8 décembre");
+  await p.waitForTimeout(550); await doubler(p, bouton(p, "Retirer la réunion").first(), systeme); assert.equal(await resume(p, d), "Zoé 1200");
+  await p.waitForTimeout(550); await doubler(p, bouton(p, "Léa : ajouter un second horaire"), systeme); assert.equal((await heures(p, d) as unknown[]).length, 2); assert.equal(await actif(p), "Léa, second horaire, arrivée");
+  await p.waitForTimeout(550); await doubler(p, bouton(p, "Congés"), systeme); assert.equal((await jourDe(p, d)).sansAccueil, "conges"); assert.equal(await actif(p), "Mardi 8 décembre");
+  await p.evaluate(() => { window.etat.saisie.jour = "2026-12-01"; }); await p.waitForTimeout(550);
+  await doubler(p, bouton(p, "Conforme, semaine suivante"), systeme); assert.deepEqual(await p.evaluate(() => window.etat.saisie.mois.semainesRelues), ["2026-11-30"]); assert.match(await actif(p), /du 7 au 11/);
+  // Les boutons faits pour être pressés plusieurs fois comptent chaque clic.
+  await p.evaluate(() => { window.etat.saisie.jour = "2026-12-10"; }); await p.waitForTimeout(550); await doubler(p, bouton(p, "Léa, départ : 15 minutes plus tard"), systeme); assert.deepEqual(await heures(p, "2026-12-10"), [[480, 1080]]);
+});
+
+test("double clic sur la dernière semaine : rien n'est pressé dans l'étape Salaire", async () => {
+  const p = await saisie("2026-12-28"); await p.evaluate(() => { const o = window.etat.saisie; o.changer((m: any) => ({ ...m, jours: m.jours.map((j: any) => (j.date === "2026-12-09" ? { ...j, presences: [{ ...j.presences[0], creneaux: [{ arrivee: 510, depart: 990 }] }] } : j)).concat({ date: "2026-12-18", sansAccueil: "autre", confirme: false, presences: [], reunions: [] }).sort((x: any, y: any) => (x.date < y.date ? -1 : 1)), semainesRelues: ["2026-11-30", "2026-12-07", "2026-12-14", "2026-12-21"] })); });
+  const avant = await ecrits(p); await doubler(p, bouton(p, "Conforme, terminer les présences")); assert.equal(await p.evaluate(() => window.etat.saisie.etape), "salaire"); assert.equal(await ecrits(p), avant + 1);
+});
+
+test("clavier : Entrée maintenue n'agit qu'une fois ; chaque appui distinct compte", async () => {
+  const p = await saisie("2026-12-08"), d = "2026-12-08"; await bouton(p, "Relais").focus();
+  await p.keyboard.down("Enter"); await p.keyboard.down("Enter"); await p.keyboard.down("Enter"); await p.keyboard.up("Enter"); await p.waitForTimeout(50); assert.equal((await jourDe(p, d)).presences.length, 3);
+  await poser(p, d, DEUX); await bouton(p, "Retirer Nino de cette journée").focus(); await p.keyboard.press("Enter"); await p.waitForTimeout(30); await bouton(p, "Retirer Zoé de cette journée").focus(); await p.keyboard.press("Enter"); await p.waitForTimeout(30);
+  assert.equal((await resume(p, d)).trim(), "1080 1200", "deux retraits voulus");
+});
+
+test("un texte incompris retient tout retrait, et reste attaché à son champ", async () => {
+  const p = await saisie("2026-12-08"), d = "2026-12-08"; await poser(p, d, DEUX);
+  for (const [nom, action] of [["Nino, arrivée", "Retirer Nino de cette journée"], ["Zoé, arrivée", "Retirer Nino de cette journée"], ["Tom, départ", "Congés"], ["Tom, départ", "Relais"]] as const) {
+    await champ(p, nom).fill("8h5"); await bouton(p, action).click(); await p.waitForTimeout(30);
+    assert.equal(await resume(p, d), "Nino Zoé 1080 1200", action); assert.equal(await actif(p), nom); assert.equal(await champ(p, nom).inputValue(), "8h5"); await p.keyboard.press("Escape"); await p.waitForTimeout(520);
+  }
+  await champ(p, "Tom, départ").fill("8h5"); await p.locator('[data-ligne="e:exemple-2"]').getByText("Malade").click(); assert.deepEqual(await heures(p, d, TOM), [[510, 990]]); assert.equal(await champ(p, "Tom, départ").inputValue(), "8h5"); await p.keyboard.press("Escape");
+  // Retrait venu d'ailleurs (« Annuler ») pendant une frappe : le texte ne passe pas à un autre.
+  await champ(p, "Zoé, arrivée").fill("8h5"); await champ(p, "Réunion, début").nth(1).fill("9h5"); await poser(p, d, "({ presences: j.presences.filter((x) => x.qui.prenom !== 'Nino'), reunions: j.reunions.slice(1) })"); await p.waitForTimeout(30);
+  assert.equal(await champ(p, "Zoé, arrivée").inputValue(), "8h5"); assert.equal(await champ(p, "Réunion, début").inputValue(), "9h5");
+  await champ(p, "Zoé, arrivée").fill("8h5"); await poser(p, d, "({ presences: [...j.presences.slice(0, 2), r('Nina', 500, 600), r('Lou', 540, 700)] })"); await p.waitForTimeout(30); assert.equal(await champ(p, "Nina, arrivée").inputValue(), "8h20");
+});
+
+test("mois sans aucune saisie : proposé comme dans les autres vues, puis prérempli", async () => {
+  const p = await saisie(null); await p.evaluate(() => { window.etat.saisie.ouvrir(2027, 4); }); await repos(p); assert.equal(await p.locator(".grille, .fiche").count(), 0);
+  await bouton(p, "Préremplir le mois").focus(); await p.keyboard.press("Enter"); await p.locator(".grille").waitFor(); await p.waitForTimeout(50); assert.match(await actif(p), /^Semaine du 1er au 2 avril/);
+});
+
+test("jour oublié : un relais ou une réunion s'ajoute avec les présences habituelles, et c'est dit", async () => {
+  for (const nom of ["Relais", "Réunion"]) {
+    const p = await saisie("2026-12-18"), d = "2026-12-18"; await bouton(p, nom).click(); await p.getByText(/, avec les présences habituelles de ce jour\.$/).waitFor();
+    assert.deepEqual([await heures(p, d), await heures(p, d, TOM)], [[[480, 1050]], [[510, 990]]]); await bouton(p, "Annuler").click(); assert.equal(await jourDe(p, d), null); await p.close();
+  }
+});
+
+test("second horaire laissé vide : ni lu, ni dessiné, ni signalé ; il ressert ensuite", async () => {
+  const p = await saisie("2026-12-08"), d = "2026-12-08"; await bouton(p, "Léa : ajouter un second horaire").click();
+  assert.doesNotMatch(await p.locator(`[data-jour="${d}"] > button`).getAttribute("aria-label") ?? "", /manquant|modifié/); assert.equal(await p.locator(`[data-jour="${d}"] .barre`).count(), 2); assert.equal(await p.locator(".fiche .etat").innerText(), "Comme d'habitude");
+  await bouton(p, "Jour suivant").click(); await bouton(p, "Jour précédent").click(); assert.equal(await champ(p, "Léa, second horaire, arrivée").count(), 0);
+  await bouton(p, "Léa : ajouter un second horaire").click(); assert.equal((await heures(p, d) as unknown[]).length, 2); await p.waitForTimeout(30); assert.equal(await actif(p), "Léa, second horaire, arrivée");
+  await champ(p, "Léa, arrivée").fill(""); await champ(p, "Léa, départ").fill(""); await champ(p, "Léa, second horaire, arrivée").fill("9h"); await champ(p, "Léa, second horaire, départ").fill("12h"); await p.keyboard.press("Enter"); await p.waitForTimeout(30);
+  assert.match(await p.locator(`[data-jour="${d}"] > button`).getAttribute("aria-label") ?? "", /Léa 9h à 12h, Tom/); assert.equal(await p.locator(`[data-jour="${d}"] .barre`).count(), 2);
+});
+
+test("« Il reste un jour à compléter » s'efface une fois la semaine complétée ou quittée", async () => {
+  const p = await saisie("2026-12-07"), texte = p.getByText("Il reste 1 jour à compléter dans cette semaine.");
+  await bouton(p, "Conforme, semaine suivante").click(); await texte.waitFor(); await bouton(p, /^21–25/).click(); await texte.waitFor({ state: "detached", timeout: 1000 });
+  await p.evaluate(() => { window.etat.saisie.jour = "2026-12-07"; }); await p.waitForTimeout(550); await bouton(p, "Conforme, semaine suivante").click(); await texte.waitFor(); await bouton(p, "Départ habituel : 16h30").click(); await texte.waitFor({ state: "detached", timeout: 1000 });
+});
+
+test("deux réunions qui se chevauchent : côte à côte, chacune se tire", async () => {
+  const p = await saisie("2026-12-08"), d = "2026-12-08"; await poser(p, d, "({ reunions: [c(1080, 1170), c(1110, 1200)] })"); await repos(p);
+  const [a1, b1] = [await p.locator(".barre.reunion").nth(0).boundingBox(), await p.locator(".barre.reunion").nth(1).boundingBox()]; assert.ok(a1 && b1); assert.ok(a1.x + a1.width <= b1.x + 1);
+  await tirer(p, poignee(p, d, "depart", "reunion", 0), 40); await p.mouse.up(); assert.ok(((await jourDe(p, d)).reunions[0]?.depart ?? 0) > 1080); assert.equal((await jourDe(p, d)).reunions[1]?.arrivee, 1110);
+});
+
+test("semaine en cours : ni « à venir », ni relecture proposée", async () => {
+  const p = await saisie(null); await p.evaluate(() => { window.etat.saisie.ouvrir(2027, 1, "presences", "2027-01-05"); }); await repos(p);
+  assert.match(await p.locator(".titre .doux").innerText(), /^Semaine en cours\./); assert.equal(await bouton(p, /^4–8 : .*, en cours$/).count(), 1); assert.equal(await bouton(p, /^11–15 : .*, à venir$/).count(), 1); assert.equal(await bouton(p, /^Conforme/).count(), 0);
+});
+
+test("tirer sur un autre jour depuis un champ garde le clavier", async () => {
+  const p = await saisie("2026-12-10"); await champ(p, "Léa, arrivée").click(); await tirer(p, poignee(p, "2026-12-08", "depart"), 40); await p.mouse.up(); assert.match(await actif(p), /^mardi 8 décembre/);
+});
+
+test("plusieurs réglages dans la bulle : « Annuler » rend l'heure d'avant la bulle", async () => {
+  const p = await saisie("2026-12-10"), d = "2026-12-10"; await tirer(p, poignee(p, d, "depart"), 40); await p.mouse.up();
+  for (let i = 0; i < 3; i++) await bouton(p, "Léa, départ : 1 minute plus tard").click(); assert.equal(await ecrits(p), 4);
+  await bouton(p, "Annuler").click(); assert.deepEqual(await heures(p, d), [[480, 1050]]); assert.match(await p.locator(".place").innerText(), /17h30/);
+  // Un nouveau réglage ne remonte pas au-delà d'une saisie faite entre-temps.
+  await bouton(p, "Léa, départ : 1 minute plus tard").click(); await p.evaluate(() => window.etat.saisie.changer((m: any) => ({ ...m, indemnites: 100 }))); await bouton(p, "Léa, départ : 1 minute plus tard").click(); await bouton(p, "Annuler").click();
+  assert.deepEqual(await heures(p, d), [[480, 1051]]); assert.equal(await p.evaluate(() => window.etat.saisie.mois.indemnites), 100);
 });
 
 test("semaine à venir : pas de relecture proposée ; « Arrêter ici » ramène à l'accueil", async () => {
