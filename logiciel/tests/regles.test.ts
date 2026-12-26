@@ -257,7 +257,7 @@ test("absence d'enfant ou relais sur un mois pas encore prérempli : le mois est
 });
 test("enfant supprimé : refusé s'il a des présences ; ses présences passées ne disparaissent jamais", () => {
   const e = enfant("c1"), ctx = deux(), mai = rempli(2026, 5, ctx); refuse("enfant-avec-presences", () => supprimerEnfant(e, [mai], "t"));
-  const s = supprimerEnfant(e, [mois(2026, 5)], "t"); assert.equal(s.supprimeLe, "t"); const apres = deux({ enfants: [s, enfant("c2")] }); assert.deepEqual(reporterEnfant([mai], apres, e), []); assert.equal(bilanMois(mai, annee(2026), apres.enfants, B).abattement, bilanMois(mai, annee(2026), ctx.enfants, B).abattement);
+  const s = supprimerEnfant(e, [mois(2026, 5)], "t"); assert.equal(s.supprimeLe, "t"); const apres = deux({ enfants: [s, enfant("c2")] }); assert.deepEqual(reporterEnfant([mai], apres, e), []); assert.deepEqual(reporterEnfant([mai], deux({ enfants: [{ ...s, dernierJour: D("2026-05-05") }, enfant("c2")] }), e), []); assert.equal(bilanMois(mai, annee(2026), apres.enfants, B).abattement, bilanMois(mai, annee(2026), ctx.enfants, B).abattement);
   assert.equal(jourDu(preremplir(mois(2026, 6), apres), D("2026-06-02"))?.presences.length, 1, "n'est plus prérempli");
   // Enfant ajouté par erreur : ses dates retirent les jours préremplis, puis il peut être supprimé.
   const jamais = changerDates(e, null, D("2026-04-30"), "t"), [n] = reporterEnfant([mai], deux({ enfants: [jamais, enfant("c2")] }), e); assert.ok(n); assert.equal(supprimerEnfant(jamais, [n], "t").supprimeLe, "t");
@@ -281,4 +281,27 @@ test("retirer le seul enfant attendu : « personne ce jour-là » est noté et n
 });
 test("heures sup. d'un mois clôturé avant sa fin : les derniers jours comptent", () => {
   const ctx = deux({}, "2026-05-28"), m = { ...changerHeure(rempli(2026, 5, ctx), ctx, D("2026-05-29"), lea, 0, "depart", H("20:00")) }; assert.equal(bilanAnnee([{ ...m, cloture: true }], annee(2026), ctx, B).heuresSupMinutes, 120); assert.equal(bilanAnnee([m], annee(2026), ctx, B).heuresSupMinutes, 0);
+});
+test("verrous : chaque action refuse un mois clôturé ou une année déclarée", () => {
+  const ctx = deux(), decl = deux({ annees: [annee(2026, { declaree: true })] }), c3 = clos(2026, 3, ctx), m3 = pret(2026, 3, ctx), lundi = D("2026-03-09");
+  for (const [m, x, code] of [[c3, ctx, "mois-cloture"], [m3, decl, "annee-declaree"]] as const) {
+    assert.deepEqual(relireSemaine(m, x, lundi), { etat: "refuse", raison: code }); assert.deepEqual(manquePourCloturer(m, x), [{ type: code }]); assert.deepEqual(cloturer(m, x), { etat: "refuse", manque: [{ type: code }] }); assert.deepEqual(validerPresences(m, x), { etat: "refuse", manque: [{ type: code }] });
+    refuse(code, () => preremplir({ ...m, jours: [] }, x)); refuse(code, () => saisirSalaire(m, x, { indemnites: centimes(1) }));
+  }
+  const p = poserAbsence([rempli(2026, 3, ctx), rempli(2026, 4, ctx)], ctx, absence("a", "2026-03-30", "2026-04-02")); assert.ok(p.etat === "posee"); const l = [{ ...p.mois[0]!, cloture: true }, p.mois[1]!], ctx2 = deux({ absences: [p.absence] });
+  const r = retirerAbsences(l, ctx2, p.dates, () => ID("x")); assert.deepEqual(r.gardees, ["2026-03-30", "2026-03-31"]); assert.deepEqual(r.mois.map((m) => m.mois), [4]); assert.deepEqual(r.absences.map((a) => [a.du, a.au]), [["2026-03-30", "2026-03-31"]]);
+  assert.deepEqual(absencesDeLAnnee(l, ctx2, 2026).map((a) => [a.dates.length, a.verrouillee]), [[4, false]], "à cheval : encore modifiable en partie");
+});
+test("relecture : une semaine déjà relue mais redevenue incomplète empêche la validation", () => {
+  const ctx = deux(), m = rempli(2026, 3, ctx), lundis = semainesDuMois(m).map((s) => s.lundi), presque = geler({ ...m, jours: m.jours.slice(1), semainesRelues: lundis.slice(0, -1) }), r = relireSemaine(presque, ctx, lundis[lundis.length - 1]!); assert.ok(r.etat === "relue"); assert.equal(r.prochaine, null); assert.equal(r.mois.presencesValidees, false);
+});
+test("éléments supprimés ignorés ; absences qui se recouvrent ; jour sans accueil contenant des restes", () => {
+  const ctx = deux({ absences: [absence("a", "2026-03-02", "2026-03-06"), absence("b", "2026-03-04", "2026-03-04", "formation"), { ...absence("c", "2026-03-10", "2026-03-10"), supprimeLe: "t" }] }), m = rempli(2026, 3, ctx); assert.deepEqual(["2026-03-03", "2026-03-04", "2026-03-10"].map((d) => jourDu(m, D(d))?.sansAccueil), ["conges", "formation", null]);
+  assert.equal(jourDu(rempli(2026, 3, deux({ absences: [...ctx.absences].reverse() })), D("2026-03-04"))?.sansAccueil, "formation"); assert.equal(reglagesAnnee([annee(2026, { declaree: true, smicImpose: centimes(1), supprimeLe: "t" })], 2026, "t").smicImpose, null);
+  const reste = jour("2026-03-04", [present("c1", c("08:00", "17:00"))], { sansAccueil: "conges" }), b = bilanMois(mois(2026, 3, { jours: [reste] }), annee(2026), ctx.enfants, B); assert.equal(abattementJour(reste, annee(2026), ctx.enfants, B), 0); assert.equal(b.abattement, 0); assert.equal(b.joursAccueil, 0);
+});
+test("comparaison à égalité : avec l'abattement ; un changement de repas seul demande aussi confirmation", () => {
+  // 36,06 € d'indemnités et 36,06 € d'abattement : le même reste imposable des deux façons.
+  const l = [mois(2026, 1, { cloture: true, netImposable: centimes(100000), indemnites: centimes(3606), jours: [jour("2026-01-05", [present("c1", c("08:00", "17:00"))])] })], ctx = deux(), d = declaration(bilanAnnee(l, annee(2026), ctx, B)); assert.equal(d?.choix, "avec"); assert.equal(bilanAnnee(l, annee(2026), ctx, B).resteImposable, 100000);
+  const avant = { ...ctx, mois: l }, apres = { ...avant, enfants: [enfant("c1", { repasFournis: [{ du: D("2026-01-01"), au: null }] })] }; assert.deepEqual(effetReglage(avant, apres, "t"), { etat: "a-confirmer", mois: [{ annee: 2026, mois: 1 }], avant: { abattement: 3606, repas: 0 }, apres: { abattement: 3606, repas: 550 } });
 });
