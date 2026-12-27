@@ -1,0 +1,140 @@
+<script lang="ts">
+  /** La déclaration expliquée : ce qui manque, puis les montants à reporter, puis l'année figée une fois déclarée. */
+  import { tick } from "svelte";
+  import { declaration } from "../../core/bilan.ts";
+  import { BarreAnnee, Bouton, Carte, Etiquette, Fenetre } from "../composants/index.ts";
+  import type { Etat } from "../etat.svelte.ts";
+  import { montant, pluriel } from "../formats.ts";
+  import { bouleverser } from "../saisie/jour/clics.ts";
+  import Cases from "./Cases.svelte";
+  import { choix } from "./choix.svelte.ts";
+  import { declarer, rouvrir } from "./ecrire.ts";
+  import { anneeEnCours, barre, bilanDe, euros, lignes, manque as manqueDe } from "./lecture.ts";
+  import Manques from "./Manques.svelte";
+
+  const { etat, annee }: { etat: Etat; annee: number } = $props();
+  const manque = $derived(manqueDe(etat, annee)), pret = $derived(!manque.length);
+  /** Pas prête : seuls les mois clôturés comptent. */
+  const b = $derived(bilanDe(etat, annee, !pret)), d = $derived(declaration(b, choix.declarant)), n = $derived(b.clotures.length);
+  const finie = $derived(annee < anneeEnCours(etat)), avec = $derived(d?.choix === "avec");
+  let demande = $state<"declarer" | "rouvrir" | null>(null), attente = $state(false), zone: HTMLElement | undefined = $state();
+
+  function demander(e: "declarer" | "rouvrir"): void { bouleverser(); demande = e; }
+  async function confirmer(): Promise<void> {
+    if (attente || !demande) return;
+    const quoi = demande; attente = true;
+    const fait = await (quoi === "declarer" ? declarer(etat, annee) : rouvrir(etat, annee));
+    attente = false; demande = null;
+    if (!fait) return;
+    etat.message = { texte: quoi === "declarer" ? `Année ${annee} déclarée : ses montants sont gardés et ne changent plus.` : `Année ${annee} rouverte. Une correction ici est aussi à faire sur la déclaration.` };
+    // Le bouton pressé a disparu : le clavier et la lecture reprennent au titre de la partie.
+    await tick(); await tick();
+    const titre = zone?.querySelector("h2");
+    if (titre) { titre.tabIndex = -1; titre.focus({ preventScroll: true }); titre.scrollIntoView({ block: "center" }); }
+  }
+</script>
+
+<div class="partie" bind:this={zone}>
+  <Carte titre={`Déclaration ${annee + 1}, revenus de ${annee}`}>
+    {#snippet actions()}{#if b.declaree}<Etiquette etat="declare" />{:else if !pret}<Etiquette etat="info" texte={finie ? "Pas encore prête" : "Année en cours"} />{/if}{/snippet}
+    {#if b.declaree}<p>La déclaration est faite. Les montants gardés ce jour-là ne changent plus.</p>
+    {:else if pret}<p>Les 12 mois sont clôturés. {avec ? "Avec l'abattement, le montant imposable est le plus bas." : "Cette année, déclarer sans l'abattement donne le montant imposable le plus bas."} Les montants viennent des saisies : ils se vérifient avant d'être reportés.</p>
+    {:else}
+      <BarreAnnee {annee} mois={barre(lignes(etat, annee))} />
+      <p>{pluriel(n, "mois clôturé", "mois clôturés")} sur 12. {finie ? "Les montants à reporter s'afficheront quand rien ne manquera plus." : `Rien à déclarer pour l'instant : la déclaration se fait une seule fois, au printemps ${annee + 1}.`}</p>
+    {/if}
+
+    {#if !pret && !n}<!-- aucun montant à montrer -->
+    {:else if !d}<p class="alerte">Aucun montant ne peut être donné : un SMIC manque.</p>
+    {:else if avec}
+      <div class="equation" role="group" aria-label={pret ? "Le calcul de l'année" : "Le calcul de l'année, provisoire"}>
+        <div class="part"><span>Reçu{pret ? "" : ", provisoire"}</span><b class="nombre">{euros(d.avec.recu)}</b><small>Salaires et indemnités{b.repas.nombre ? ", repas des parents compris" : ""}</small></div>
+        <i role="img" aria-label="moins">−</i>
+        <div class="part abattement"><span>Abattement{pret ? "" : " provisoire"}</span><b class="nombre">{euros(d.avec.abattement)}</b><small>Calculé avec les présences</small></div>
+        <i role="img" aria-label="égale">=</i>
+        <div class="part reste"><span>{pret ? "Montant imposable" : "Imposable, provisoire"}</span><b class="nombre">{euros(d.avec.resteImposable)}</b><small>{pret ? "Ce qui compte pour l'impôt" : n > 1 ? `Pour les ${n} mois clôturés` : "Pour le mois clôturé"}</small></div>
+      </div>
+    {/if}
+
+    {#if b.recalcul}
+      <div class="avis">
+        <p><b>Écart avec le calcul d'aujourd'hui.</b> Déclaré : abattement {montant(b.abattement)}, imposable {montant(b.resteImposable)}. Le même calcul donne maintenant : abattement {montant(b.recalcul.abattement)}, imposable {montant(b.recalcul.resteImposable)}.</p>
+        <p>Un SMIC corrigé ou une règle plus précise peut l'expliquer. Rien n'a été changé ici. Pour corriger, rouvrir l'année, puis corriger aussi la déclaration.</p>
+      </div>
+    {/if}
+    {#if d && pret}<Cases {etat} {b} {d} />{/if}
+  </Carte>
+
+  {#if !pret}<Manques {etat} {annee} {manque} />{/if}
+
+  {#if d && (pret || n > 0)}
+    <Carte titre={pret ? "Avec ou sans l'abattement" : "Avec ou sans l'abattement, provisoire"}>
+      <div class="deux">
+        {#each [{ nom: "Avec l'abattement", v: d.avec.resteImposable, bas: avec, texte: "Salaires et indemnités, moins l'abattement." }, { nom: "Sans l'abattement", v: d.sans.resteImposable, bas: !avec, texte: "Salaires seuls : les indemnités ne se déclarent pas." }] as c (c.nom)}
+          <div class={["regime", { bas: c.bas }]}><h3>{c.nom}</h3><b class="nombre">{euros(c.v)}</b><small>{c.texte}</small>{#if c.bas && d.avec.resteImposable !== d.sans.resteImposable}<small class="choix">Montant imposable le plus bas</small>{/if}</div>
+        {/each}
+      </div>
+      <p class="petit doux">Le choix se fait chaque année. {pret ? "Les montants à reporter correspondent au plus bas des deux." : "Il se décide une fois l'année complète."}</p>
+    </Carte>
+  {/if}
+
+  {#if pret}
+    <Carte titre="Heures supplémentaires exonérées">
+      <p>Si la fiche de paie de décembre montre un cumul d'heures supplémentaires exonérées, son montant se déclare à part, case <b>{choix.declarant === 2 ? "1HH" : "1GH"}</b>. Vérifier qu'il est prérempli, et qu'il n'est pas compté aussi dans la case {d?.cases.revenu.case ?? "1AJ"}.</p>
+      <p class="petit doux">Ce logiciel compte des heures, pour information. Il ne connaît pas le montant payé : il se lit sur la fiche de paie.</p>
+    </Carte>
+    <Carte titre={b.declaree ? "Corriger une année déclarée" : "Une fois la déclaration envoyée"}>
+      {#if b.declaree}
+        <p>L'année peut être rouverte. Toute correction faite ici est alors aussi à faire sur la déclaration, auprès des impôts.</p>
+        <div><Bouton aria-haspopup="dialog" onclick={() => demander("rouvrir")}>Rouvrir l'année {annee}</Bouton></div>
+      {:else if finie}
+        <p>La déclaration se fait au printemps {annee + 1}. Ce bouton n'envoie rien : il garde les montants et protège l'année contre les changements.</p>
+        <div><Bouton genre="principal" gros aria-haspopup="dialog" onclick={() => demander("declarer")}>J'ai fait ma déclaration</Bouton></div>
+      {:else}<p>La déclaration des revenus de {annee} se fera au printemps {annee + 1}.</p>{/if}
+    </Carte>
+  {/if}
+  <p class="petit doux">Aide au calcul, à partir des présences et des fiches de paie saisies. L'assistante maternelle reste responsable de sa déclaration.</p>
+</div>
+
+<Fenetre ouverte={demande === "declarer"} titre={`Déclaration ${annee + 1} envoyée ?`} onfermer={() => { demande = null; }}>
+  <p>L'année {annee} sera gardée avec ces montants, et ne pourra plus être modifiée :</p>
+  <dl class="nombre"><div><dt>Reçu</dt><dd>{montant(b.recu)}</dd></div><div><dt>Abattement</dt><dd>{montant(b.abattement)}</dd></div><div><dt>Imposable après abattement</dt><dd>{montant(b.resteImposable)}</dd></div></dl>
+  <p class="doux">Rien n'est envoyé aux impôts par ce logiciel. L'année pourra être rouverte en cas de besoin.</p>
+  {#snippet pied()}
+    <Bouton onclick={() => { demande = null; }}>Pas encore</Bouton>
+    <Bouton genre="principal" disabled={attente} onclick={() => { void confirmer(); }}>Oui, elle est envoyée</Bouton>
+  {/snippet}
+</Fenetre>
+<Fenetre ouverte={demande === "rouvrir"} titre={`Rouvrir l'année ${annee} ?`} onfermer={() => { demande = null; }}>
+  <p>Les montants déclarés ne seront plus gardés à part, et l'année redevient modifiable.</p>
+  <p><b>Toute correction devra aussi être faite sur la déclaration.</b></p>
+  <dl class="nombre"><div><dt>Abattement déclaré</dt><dd>{montant(b.abattement)}</dd></div><div><dt>Imposable déclaré</dt><dd>{montant(b.resteImposable)}</dd></div></dl>
+  {#snippet pied()}
+    <Bouton onclick={() => { demande = null; }}>Annuler</Bouton>
+    <Bouton genre="principal" disabled={attente} onclick={() => { void confirmer(); }}>Rouvrir l'année</Bouton>
+  {/snippet}
+</Fenetre>
+
+<style>
+  .partie { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--e-4); }
+  .partie :global(h2:focus) { outline: none; }
+  .equation { display: grid; grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr) auto minmax(0, 1fr); gap: var(--e-3); align-items: center; }
+  .part { display: grid; align-content: start; gap: .15rem; height: 100%; padding: .95rem 1.05rem; border: 0 solid; border-radius: var(--r-moyen); background: var(--surface-2); }
+  .part > span { font-weight: 700; }
+  .part > b, .regime > b { font-size: 1.7rem; line-height: 1.2; }
+  .abattement { background: var(--encre); color: var(--sur-encre); }
+  .reste { background: var(--ok-fond); }
+  small { font-size: var(--t-petit); }
+  i { font-style: normal; font-size: 2rem; font-weight: 700; line-height: 1; text-align: center; }
+  .avis { display: grid; gap: var(--e-2); padding: .8rem 1rem; border: 2px solid var(--alerte); border-radius: var(--r-moyen); }
+  .alerte { color: var(--alerte); font-weight: 700; }
+  .deux { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 17rem), 1fr)); gap: var(--e-3); }
+  .regime { display: grid; align-content: start; gap: .15rem; padding: .95rem 1.05rem; border: 2px solid var(--trait); border-radius: var(--r-moyen); }
+  .bas { border-color: var(--ok); background: var(--ok-fond); }
+  .choix { color: var(--ok); font-weight: 700; }
+  dl { margin: 0; display: grid; gap: var(--e-1); }
+  dl div { display: flex; justify-content: space-between; flex-wrap: wrap; gap: 0 var(--e-4); }
+  dd { margin: 0; font-weight: 700; }
+  @media (max-width: 58rem) { .equation { grid-template-columns: minmax(0, 1fr); } i { line-height: .7; } }
+  @media (forced-colors: active) { .part { border-width: 1px; } }
+</style>
