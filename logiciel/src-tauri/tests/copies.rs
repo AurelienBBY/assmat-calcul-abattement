@@ -611,11 +611,14 @@ const FILS: &str = "ABASSMAT_ESSAI_COPIES";
 fn lancer(role: &str, lieu: &Path) -> Child {
     let mut c = Command::new(std::env::current_exe().unwrap());
     c.args(["--exact", "programme_fils", "--nocapture"]).env(FILS, role).env("ABASSMAT_ESSAI_LIEU", lieu);
-    c.stdout(Stdio::piped()).stderr(Stdio::null()).spawn().unwrap()
+    c.stdout(Stdio::piped()).stderr(Stdio::inherit()).spawn().unwrap()
 }
 fn attendre_pret(fils: &mut Child) {
+    attendre_mot(fils, "PRET");
+}
+fn attendre_mot(fils: &mut Child, mot: &str) {
     let mut lignes = BufReader::new(fils.stdout.as_mut().unwrap()).lines();
-    assert!(lignes.any(|l| l.unwrap() == "PRET"), "le fils n'a pas démarré");
+    assert!(lignes.any(|l| l.unwrap() == mot), "le fils n'a pas dit {mot}");
 }
 
 #[test]
@@ -635,6 +638,7 @@ fn programme_fils() {
         "restaurer" => {
             let copies = ["a", "b"].map(|n| controler(&lieu.join(format!("clé/{n}.abbmat")), &travail).unwrap());
             let mut base = None;
+            println!("\nBOUCLE");
             loop {
                 for c in &copies {
                     Base::restaurer(&mut base, &donnees, &travail, c).unwrap();
@@ -703,8 +707,10 @@ fn coupure_pendant_une_restauration() {
             break;
         }
         let mut fils = lancer("restaurer", a.lieu.path());
-        attendre_pret(&mut fils);
-        std::thread::sleep(Duration::from_millis(60 + essai * 41));
+        // Les copies sont contrôlées : l'attente ne compte plus que des remplacements.
+        attendre_mot(&mut fils, "BOUCLE");
+        std::thread::sleep(Duration::from_millis(5 + essai * 41));
+        assert!(fils.try_wait().unwrap().is_none(), "le fils s'est arrêté seul, essai {essai}");
         fils.kill().unwrap();
         fils.wait().unwrap();
         let e = a.etat();
