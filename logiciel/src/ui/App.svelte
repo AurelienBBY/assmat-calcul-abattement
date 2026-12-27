@@ -4,6 +4,7 @@
   import { appliquerAffichage, appliquerPage } from "./affichage.ts";
   import { Bouton, Carte, EnTete, Fenetre, Message, Segment, Transition, peutQuitter } from "./composants/index.ts";
   import type { Etat } from "./etat.svelte.ts";
+  import BarreFenetre from "./composants/BarreFenetre.svelte";
   import Accueil from "./pages/Accueil.svelte";
   import Parametres from "./pages/Parametres.svelte";
   import Saisie from "./pages/Saisie.svelte";
@@ -45,6 +46,7 @@
   }
 </script>
 
+<BarreFenetre sur={etat.phase === "pret" ? "en-tete" : "page"} />
 {#if etat.phase === "pret"}
   <EnTete page={etat.page} onaller={(p) => { if (peutQuitter()) etat.aller(p); }} onsauvegarde={() => { etat.fenetre = "sauvegarde"; }} onaffichage={() => { etat.fenetre = "affichage"; }} onaide={() => { etat.fenetre = "aide"; }} />
   <Transition cle={ouverture ? "ouverture" : etat.page} page={etat.page}>

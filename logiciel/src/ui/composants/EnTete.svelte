@@ -29,7 +29,7 @@
   });
 </script>
 
-<header class="ilot">
+<header class="ilot" data-tauri-drag-region="deep">
   <div class="interieur">
     <span class="marque"><Logo tour={page} />AB’assmat</span>
     {#if menu}
@@ -53,6 +53,10 @@
 <style>
   header{ position: sticky; top: 0; z-index: 20; background: var(--teinte); container-type: inline-size; }
   .interieur{ display: flex; flex-wrap: wrap; align-items: center; gap: .5rem .95rem; padding: .7rem max(1.2rem, calc((100% - var(--largeur)) / 2)); }
+  /* Place des boutons de la fenêtre : à gauche sur Mac, à droite ailleurs. En pixels, comme eux. */
+  :global([data-cadre="mac"]) .interieur{ padding-left: max(92px, calc((100% - var(--largeur)) / 2)); }
+  :global([data-cadre="boutons"]) .interieur{ padding-right: max(150px, calc((100% - var(--largeur)) / 2)); }
+  :global([data-cadre]) header{ user-select: none; -webkit-user-select: none; }
   .marque{ display: inline-flex; align-items: center; gap: .4rem; margin-right: auto; font-family: var(--police-titre); font-weight: 800; font-size: 1.24rem; }
   nav{ display: flex; flex-wrap: wrap; gap: .15rem; position: relative; isolation: isolate; }
   nav button{ position: relative; display: inline-flex; align-items: center; gap: .4rem; min-height: var(--cible); padding: .4rem .85rem; border: 0; border-radius: var(--r-rond); background: transparent; color: var(--encre); font-family: var(--police-titre); font-weight: 650; transition: background-color .18s, color .18s; }
@@ -72,6 +76,6 @@
   }
   @container (max-width: 34rem){ .icone{ display: none; } nav button{ padding-inline: .6rem; } }
   /* Fenêtre basse : l'en-tête ne mange pas la place. */
-  @media (max-height: 560px){ header{ position: static; } }
+  @media (max-height: 560px){ :global(html:not([data-cadre])) header{ position: static; } }
   @media (forced-colors: active){ nav button[aria-current]{ forced-color-adjust: none; background: Highlight; color: HighlightText; } }
 </style>
