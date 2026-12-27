@@ -188,7 +188,7 @@ test("SMIC manquant ou à vérifier : dit, aucun montant inventé", async () => 
   await essai(p, "(etat.dossier = { ...etat.dossier, mois: etat.dossier.mois.map((m) => m.annee === 2022 ? { ...m, cloture: true } : m) }, null)"); await p.getByText(/un SMIC manque/).waitFor();
   await p.close();
 });
-test("heures supplémentaires et repas : pour information, hors du bilan", async () => {
+test("heures supplémentaires pour information ; repas des parents ajoutés au reçu", async () => {
   const p = await aller({ etape: "bilan" }), avant = [await part(p, 0), await part(p, 1)];
   assert.equal(await p.getByText(/Repas fournis/).count(), 0);
   await bouton(p, "Détail des heures supplémentaires").click(); const d = p.getByRole("dialog", { name: "Heures supplémentaires, décembre 2026" });
@@ -196,7 +196,7 @@ test("heures supplémentaires et repas : pour information, hors du bilan", async
   const lignes = (await d.getByRole("listitem").allInnerTexts()).map(net); assert.equal(lignes.length, 2); assert.match(lignes.join("|"), /10 h 45 de travail 1 h/);
   assert.match(net(await d.innerText()), /^Heures supplémentaires, décembre 2026 .*2 h pour information/); assert.match(net(await d.innerText()), /1 journée à l'horaire incomplet, pas encore comptée/); await p.keyboard.press("Escape");
   await essai(p, "(etat.dossier = { ...etat.dossier, enfants: etat.dossier.enfants.map((e) => e.prenom === 'Léa' ? { ...e, repasFournis: [{ du: '2026-01-01', au: null }] } : e) }, null)");
-  const r = net(await p.getByText(/Repas fournis/).innerText()); assert.match(r, /12 repas, soit 66,00 €\. Règle à confirmer/); assert.deepEqual([await part(p, 0), await part(p, 1)], avant);
+  const r = net(await p.getByText(/Repas fournis/).innerText()); assert.match(r, /12 jours, soit 66,00 € ajoutés au reçu/); assert.equal(await part(p, 1), avant[1]);
   await p.close();
 });
 

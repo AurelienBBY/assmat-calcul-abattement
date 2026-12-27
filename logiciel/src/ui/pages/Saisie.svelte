@@ -45,6 +45,7 @@
 </script>
 
 <TitrePage page="saisie" titre={`${titre}, saisie`} titreCache>
+  {#if etat.retour}<button type="button" class="retour" onclick={() => { if (peutQuitter()) etat.aller(etat.retour ?? "accueil"); }}><Icone nom="precedent" taille="1rem" /> {etat.retour === "annees" ? "Années" : "Accueil"}</button>{/if}
   <div class="mois">
     <BoutonRond nom="Mois précédent" icone="precedent" onclick={() => allerMois(-1)} />
     <button type="button" class="nom" aria-haspopup="dialog" onclick={() => { if (peutQuitter()) choix = true; }}>{titre} <span class="fleche"><Icone nom="suivant" taille="1.1rem" /></span></button>
@@ -91,6 +92,7 @@
 <FenetreFiche ouvert={o} ouverte={fiche} onfermer={() => { fiche = false; }} />
 
 <style>
+  .retour { justify-self: start; display: inline-flex; align-items: center; gap: .3rem; min-height: 2.75rem; padding: 0 .5rem; border: 0; background: none; font-weight: 700; text-decoration: underline; text-underline-offset: .2em; }
   .mois { display: flex; align-items: center; gap: .6rem; }
   .nom { border: 0; background: rgb(255 255 255 / .35); border-radius: 14px; padding: .4rem 1rem; min-height: 2.75rem; font-family: var(--police-titre); font-weight: 800; font-size: 1.6rem; letter-spacing: -.02em; }
   .fleche { display: inline-grid; transform: rotate(90deg); }

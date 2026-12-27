@@ -47,7 +47,7 @@
       else l.push({ cle: champ, ton: "fait", titre, detail: montant(v) });
     }
     const inconnu = bilanDe(ouvert).smicManquant;
-    if (inconnu || smicDouteux(ouvert)) l.push({ cle: "smic", ton: "conseil", titre: `SMIC ${ouvert.annee}`, detail: inconnu ? "non connu : l'abattement n'est pas calculé. Le mois peut être clôturé, mais il faudra l'ajouter avant la déclaration" : "à vérifier : l'abattement reste provisoire. Le mois peut être clôturé", bouton: "Ouvrir les Paramètres", aller: () => ouvert.etat.aller("parametres") });
+    if (inconnu || smicDouteux(ouvert)) l.push({ cle: "smic", ton: "conseil", titre: `SMIC ${ouvert.annee}`, detail: inconnu ? "non connu : l'abattement n'est pas calculé. Le mois peut être clôturé, mais il faudra l'ajouter avant la déclaration" : "à vérifier : l'abattement reste provisoire. Le mois peut être clôturé", bouton: "Ouvrir les Paramètres", aller: () => ouvert.etat.versParametres("smic") });
     l.push(faces.length ? { cle: "fiche", ton: "conseil", titre: "Fiche de présence", detail: `${faces.length === 2 ? "photo" : `photo du ${faces[0]}`} à ajouter, facultative`, bouton: "Ajouter", aller: () => { fiche = true; } } : { cle: "fiche", ton: "fait", titre: "Fiche de présence", detail: "photo enregistrée" });
     return l;
   });

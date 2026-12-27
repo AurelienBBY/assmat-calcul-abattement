@@ -52,6 +52,8 @@ export function stockageTauri(): Stockage {
     ecrireAnnee: (a) => ensemble({ annees: [a] }),
     ecrireMois: (m) => ensemble({ mois: [m] }),
     ecrireEnsemble: ensemble,
+    lireBaseReprise: () => Promise.reject(new ErreurStockage("autre", "Pas encore disponible.")), // lot 9
+    enregistrerReprise: () => Promise.reject(new ErreurStockage("autre", "Pas encore disponible.")), // lot 9
     remplacerDossier: (dossier) => demander("remplacer_dossier", { dossier }),
     // Les octets partent tels quels ; ce qui désigne la photo voyage à côté, dans un en-tête.
     ecrirePhoto: (annee, mois, face, contenu, modifieLe) => demander<InfoPhoto>("ecrire_photo", contenu, { headers: { "x-photo": JSON.stringify({ annee, mois, face, modifieLe }) } }),

@@ -51,7 +51,7 @@ export function heuresSupMois(mois: Mois, avant: DateIso | null): HeuresSupMois 
 export interface Totaux {
   readonly netImposable: Centimes;
   readonly indemnites: Centimes;
-  /** Net imposable et indemnités, sans les repas. */
+  /** Net imposable, indemnités et valeur des repas fournis par les parents. */
   readonly recu: Centimes;
   readonly abattement: Centimes;
   readonly parEnfant: readonly DetailEnfant[];
@@ -60,7 +60,7 @@ export interface Totaux {
   readonly horairesIncomplets: number;
   /** Au moins un jour d'accueil sans SMIC connu : l'abattement est incomplet, ne pas déclarer. */
   readonly smicManquant: boolean;
-  /** À part : règle à confirmer, n'entre dans aucun total. */
+  /** Repas fournis par les parents, déjà comptés dans `recu`. */
   readonly repas: Repas;
 }
 export interface BilanMois extends Totaux {
@@ -85,8 +85,8 @@ export function bilanMois(mois: Mois, annee: Annee, enfants: readonly Enfant[], 
       details.push({ qui, joursPleins: plein ? 1 : 0, joursPartiels: plein ? 0 : 1, minutesPartielles: plein ? 0 : a.minutes, majore: a.majore, montant: a.montant });
     }
   }
-  const netImposable = mois.netImposable ?? centimes(0), indemnites = mois.indemnites ?? centimes(0), recu = somme([netImposable, indemnites]), abattement = somme(details.map((d) => d.montant));
-  return { annee: mois.annee, mois: mois.mois, netImposable, indemnites, recu, abattement, resteImposable: centimes(recu - abattement), salaireSaisi: mois.netImposable !== null && mois.indemnites !== null, parEnfant: reunir(details), joursAccueil, horairesIncomplets, smicManquant, repas: repasDuMois(mois, enfants) };
+  const netImposable = mois.netImposable ?? centimes(0), indemnites = mois.indemnites ?? centimes(0), repas = repasDuMois(mois, enfants), recu = somme([netImposable, indemnites, repas.montant]), abattement = somme(details.map((d) => d.montant));
+  return { annee: mois.annee, mois: mois.mois, netImposable, indemnites, recu, abattement, resteImposable: centimes(recu - abattement), salaireSaisi: mois.netImposable !== null && mois.indemnites !== null, parEnfant: reunir(details), joursAccueil, horairesIncomplets, smicManquant, repas };
 }
 
 export type Montants = NonNullable<Annee["montantsDeclares"]>;

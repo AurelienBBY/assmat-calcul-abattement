@@ -3,9 +3,10 @@ import { dossierVide, type Dossier } from "../core/modele.ts";
 import { lireDate, type DateIso } from "../core/types.ts";
 import type { Contexte } from "../core/contexte.ts";
 import { ErreurStockage, type Face, type InfoPhoto, type Stockage } from "../stockage/contrat.ts";
+import type { Copies } from "../stockage/copies.ts";
 import type { Page } from "./affichage.ts";
 import { MoisOuvert } from "./saisie/ouvert.svelte.ts";
-import type { MessageBref } from "./composants/index.ts";
+import type { CleEtape, MessageBref } from "./composants/index.ts";
 import { tableau } from "./composants/messages.svelte.ts";
 
 /** Date de l'ordinateur, à l'heure locale (et non en temps universel : le soir, la date serait fausse). */
@@ -15,6 +16,9 @@ export function dateLocale(d: Date): DateIso {
   return iso;
 }
 const enErreur = (e: unknown): ErreurStockage => (e instanceof ErreurStockage ? e : new ErreurStockage("autre", "Un problème inattendu est survenu."));
+
+export type PartieAnnee = "mois" | "declaration" | "justificatifs";
+export type PartieParametres = "personne" | "enfants" | "absences" | "smic" | "logiciel";
 
 export class Etat {
   readonly #stockage: Stockage;
@@ -33,10 +37,30 @@ export class Etat {
   readonly saisie = new MoisOuvert(this);
 
   /** `horloge` : fixée par les essais seulement. */
-  constructor(stockage: Stockage, horloge: () => Date = () => new Date()) { this.#stockage = stockage; this.#horloge = horloge; this.instant = horloge(); }
+  constructor(stockage: Stockage, horloge: () => Date = () => new Date(), copies: Copies | null = null) { this.copies = copies; this.#stockage = stockage; this.#horloge = horloge; this.instant = horloge(); }
 
-  /** Seul moyen de changer de page depuis un écran, une fois `peutQuitter()` demandé. */
-  aller(page: Page): void { if (page === "saisie") this.saisie.ouvrirParDefaut(); this.page = page; }
+  /** Copies de sauvegarde ; null hors du logiciel, tant qu'aucune réalisation n'est fournie. */
+  readonly copies: Copies | null;
+  /** Page Années : ce qui est ouvert. `annee` 0 : la plus utile. */
+  annees = $state.raw<{ readonly annee: number; readonly partie: PartieAnnee }>({ annee: 0, partie: "mois" });
+  /** Partie des Paramètres à déplier et à montrer en arrivant. */
+  partieParametres = $state<PartieParametres | null>(null);
+  /** Saisie ouverte depuis une autre page : le bouton de retour y ramène. */
+  retour = $state<"annees" | "accueil" | null>(null);
+  /** Première ouverture : terminée ou passée pendant cette séance. */
+  ouverturePassee = $state(false);
+  /** Fenêtres ouvertes depuis plusieurs pages. */
+  fenetre = $state<"sauvegarde" | "reprise" | "affichage" | "aide" | null>(null);
+
+  // --- Navigation. Une fois `peutQuitter()` demandé, seuls moyens de changer de page depuis un écran.
+  aller(page: Page): void { this.retour = null; if (page === "saisie") this.saisie.ouvrirParDefaut(); this.page = page; }
+  versMois(annee: number, mois: number, etape: CleEtape = "presences", jour: DateIso | null = null): void {
+    this.retour = this.page === "annees" || this.page === "accueil" ? this.page : this.retour;
+    this.saisie.ouvrir(annee, mois, etape, jour); this.page = "saisie";
+  }
+  versAnnee(annee: number, partie: PartieAnnee = "mois"): void { this.annees = { annee, partie }; this.aller("annees"); }
+  versParametres(partie: PartieParametres): void { this.partieParametres = partie; this.aller("parametres"); }
+
   /** Remplace toutes les données (exemple, reprise, restauration). */
   remplacer(d: Dossier): Promise<boolean> {
     const fini = this.enregistrer(d, (s) => s.remplacerDossier(d));
@@ -44,6 +68,9 @@ export class Etat {
     if (this.page === "saisie") this.saisie.ouvrirParDefaut();
     return fini;
   }
+
+  /** Rien n'a encore été saisi. */
+  get vide(): boolean { const d = this.dossier; return !d.prenom && !d.nom && !d.enfants.length && !d.mois.length; }
 
   relireHeure(): void { this.instant = this.#horloge(); }
 

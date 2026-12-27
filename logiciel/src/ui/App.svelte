@@ -7,10 +7,16 @@
   import Accueil from "./pages/Accueil.svelte";
   import Parametres from "./pages/Parametres.svelte";
   import Saisie from "./pages/Saisie.svelte";
-  import EnConstruction from "./pages/EnConstruction.svelte";
+  import Annees from "./pages/Annees.svelte";
+  import FenetreReprise from "./copies/FenetreReprise.svelte";
+  import FenetreSauvegarde from "./copies/FenetreSauvegarde.svelte";
+  import PremiereOuverture from "./ouverture/PremiereOuverture.svelte";
 
   const { etat }: { etat: Etat } = $props();
-  let affichage = $state(false), sauvegarde = $state(false), aide = $state(false), zero = $state(false);
+  let zero = $state(false);
+  const fermer = (): void => { etat.fenetre = null; };
+  /** Rien n'est saisi : l'accueil laisse la place à la première ouverture ; les autres pages restent accessibles. */
+  const ouverture = $derived(etat.vide && !etat.ouverturePassee && etat.page === "accueil");
   const reglages = $derived(etat.dossier.reglages);
 
   $effect.pre(() => { appliquerPage(etat.page); });
@@ -36,12 +42,13 @@
 </script>
 
 {#if etat.phase === "pret"}
-  <EnTete page={etat.page} onaller={(p) => { if (peutQuitter()) etat.aller(p); }} onsauvegarde={() => { sauvegarde = true; }} onaffichage={() => { affichage = true; }} onaide={() => { aide = true; }} />
-  <Transition cle={etat.page} page={etat.page}>
-    {#if etat.page === "accueil"}<Accueil {etat} />
+  <EnTete page={etat.page} onaller={(p) => { if (peutQuitter()) etat.aller(p); }} onsauvegarde={() => { etat.fenetre = "sauvegarde"; }} onaffichage={() => { etat.fenetre = "affichage"; }} onaide={() => { etat.fenetre = "aide"; }} />
+  <Transition cle={ouverture ? "ouverture" : etat.page} page={etat.page}>
+    {#if ouverture}<PremiereOuverture {etat} />
+    {:else if etat.page === "accueil"}<Accueil {etat} />
     {:else if etat.page === "saisie"}<Saisie {etat} />
     {:else if etat.page === "parametres"}<Parametres {etat} />
-    {:else}<EnConstruction page={etat.page} />{/if}
+    {:else}<Annees {etat} />{/if}
   </Transition>
 {:else if etat.phase === "bloque" && etat.blocage}
   <main class="arret">
@@ -57,17 +64,15 @@
   <main class="arret" aria-busy="true"><h1 class="lecteur">AB’assmat</h1><p>Ouverture…</p></main>
 {/if}
 
-<Fenetre ouverte={affichage} titre="Affichage" onfermer={() => { affichage = false; }}>
+<Fenetre ouverte={etat.fenetre === "affichage"} titre="Affichage" onfermer={fermer}>
   <Segment legende="Taille du texte" legendeVisible valeur={reglages.tailleTexte} onchange={(v) => regler({ tailleTexte: v })}
     options={[{ valeur: "normale", texte: "Normale" }, { valeur: "grande", texte: "Grande" }, { valeur: "tres-grande", texte: "Très grande" }]} />
   <Segment legende="Animations" legendeVisible valeur={reglages.animations ? "oui" : "non"} onchange={(v) => regler({ animations: v === "oui" })}
     options={[{ valeur: "oui", texte: "Oui" }, { valeur: "non", texte: "Non" }]} />
 </Fenetre>
-<Fenetre ouverte={sauvegarde} titre="Sauvegarde" onfermer={() => { sauvegarde = false; }}>
-  <p>Tout est enregistré sur cet ordinateur.</p>
-  <p>Les copies ne sont pas encore disponibles dans cette version.</p>
-</Fenetre>
-<Fenetre ouverte={aide} titre="Aide" onfermer={() => { aide = false; }}>
+<FenetreSauvegarde {etat} ouverte={etat.fenetre === "sauvegarde"} onfermer={fermer} />
+<FenetreReprise {etat} ouverte={etat.fenetre === "reprise"} onfermer={fermer} />
+<Fenetre ouverte={etat.fenetre === "aide"} titre="Aide" onfermer={fermer}>
   <p>L'aide n'est pas encore disponible dans cette version.</p>
 </Fenetre>
 <Fenetre ouverte={zero} titre="Repartir de zéro ?" onfermer={() => { zero = false; }}>

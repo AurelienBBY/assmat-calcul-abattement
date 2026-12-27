@@ -48,7 +48,7 @@ function verifierMois(m: Mois, enfants: ReadonlySet<string>): void {
 
 /** Tout reste en mémoire : pour construire les écrans et pour les tests. */
 export function stockageMemoire(depart: Dossier = dossierVide()): Stockage {
-  let d = copie(depart);
+  let d = copie(depart), base: Dossier | null = null;
   const photos = new Map<string, { info: InfoPhoto; contenu: Uint8Array }>();
   const cle = (a: number, m: number, f: Face) => `${cleMois(a, m)}-${f}`;
   const poser = <T>(l: readonly T[], x: T, id: (t: T) => string | number): T[] => { const i = l.findIndex((y) => id(y) === id(x)), n = [...l]; if (i < 0) n.push(copie(x)); else n[i] = copie(x); return n; };
@@ -62,7 +62,7 @@ export function stockageMemoire(depart: Dossier = dossierVide()): Stockage {
     for (const m of l.mois ?? []) n = { ...n, mois: poser(n.mois, m, (x) => cleMois(x.annee, x.mois)).sort((x, y) => x.annee - y.annee || x.mois - y.mois) };
     d = n;
   };
-  return {
+  const rendu: Stockage = {
     // En mémoire, rien ne peut disparaître : toujours refusé, sans effet.
     repartirDeZero: async () => { throw new ErreurStockage("autre", "Le logiciel n'a pas constaté de disparition de vos données : il ne repart pas de zéro. Rien n'a été modifié."); },
     lireDossier: async () => copie(d),
@@ -74,6 +74,8 @@ export function stockageMemoire(depart: Dossier = dossierVide()): Stockage {
     ecrireAnnee: (a) => ensemble({ annees: [a] }),
     ecrireMois: (m) => ensemble({ mois: [m] }),
     ecrireEnsemble: ensemble,
+    lireBaseReprise: async () => (base ? copie(base) : null),
+    enregistrerReprise: async (n, b) => { await rendu.remplacerDossier(n); base = copie(b); },
     remplacerDossier: async (n) => {
       if (n.version > VERSION_DONNEES) throw new ErreurStockage("version-recente", "Ces données viennent d'une version plus récente du logiciel. Installez la dernière version pour les reprendre. Rien n'a été modifié.");
       exiger(n.version === VERSION_DONNEES); verifierIdentite(n); verifierReglages(n.reglages); verifierSmic(n.smicAjoutes);
@@ -94,4 +96,5 @@ export function stockageMemoire(depart: Dossier = dossierVide()): Stockage {
     supprimerPhoto: async (a, m, f) => { mois1a12(a, m); photos.delete(cle(a, m, f)); },
     listerPhotos: async () => [...photos.entries()].sort(([a], [b]) => (a < b ? -1 : 1)).map(([, p]) => copie(p.info))
   };
+  return rendu;
 }

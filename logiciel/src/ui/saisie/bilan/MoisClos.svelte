@@ -32,7 +32,7 @@
     </div>
   </div>
   <div class="rangee">
-    {#if declaree}<Bouton onclick={() => ouvert.etat.aller("annees")}>Ouvrir la page Années</Bouton>
+    {#if declaree}<Bouton onclick={() => ouvert.etat.versAnnee(ouvert.annee)}>Ouvrir la page Années</Bouton>
     {:else}
       <Bouton genre={fete ? "principal" : "simple"} onclick={() => ouvert.etat.aller("accueil")}>Revenir à l'accueil</Bouton>
       <Bouton aria-haspopup="dialog" onclick={() => { demande = true; }}>Rouvrir le mois</Bouton>

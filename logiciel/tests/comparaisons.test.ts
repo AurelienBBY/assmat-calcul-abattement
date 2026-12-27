@@ -77,14 +77,13 @@ test("bilan et déclaration, 60 années, SMIC du jour et salaire majoré : ident
     verser(q, d, D("2030-01-01"));
     const n = bilanAnnee(d.mois, d.annees[0]!, ctxDe(d), B), C = q.ABMAT.compute;
     let repas = 0, ecart = 0;
-    for (const x of n.mois) { const o = C.computeMonthRecap(an, x.bilan.mois - 1), mm = C.monthMeals(q.A.loadMonth(an, x.bilan.mois - 1)); ecart += memeMontant(x.bilan.abattement, cents(o.abatt), demiCentimes(d.mois[x.bilan.mois - 1]!, d.annees[0]!, d), `graine ${g}, mois ${x.bilan.mois}`); assert.deepEqual(x.bilan.repas, { nombre: mm.count, montant: cents(mm.amount) }); repas += mm.count; }
+    for (const x of n.mois) { const o = C.computeMonthRecap(an, x.bilan.mois - 1), mm = C.monthMeals(q.A.loadMonth(an, x.bilan.mois - 1)); ecart += memeMontant(x.bilan.abattement, cents(o.abatt), demiCentimes(d.mois[x.bilan.mois - 1]!, d.annees[0]!, d), `graine ${g}, mois ${x.bilan.mois}`); assert.deepEqual(x.bilan.repas, { nombre: mm.count, montant: cents(mm.amount), aVerifier: false }); repas += mm.count; }
     assert.equal(n.repas.nombre, repas);
     assert.equal(n.heuresSupMinutes, C.hsCompare(an).calc);
-    // Dans la maquette, les repas entrent dans le total : on les retire pour comparer le reste.
-    q.A.saveProfile({ ...q.A.profile(), children: q.A.profile().children.map((k: object) => ({ ...k, mealsFrom: null })) });
     const t = C.computeYearRecap(an).totals, dec = declaration(n); assert.ok(dec);
     assert.equal(n.abattement - ecart, cents(t.abatt)); if (ecart && Math.round(n.abattement / 100) !== Math.round(t.abatt)) continue; // le centime fait changer d'euro
-    assert.deepEqual(dec.avec, { recu: t.declare.percu, abattement: t.declare.abatt, resteImposable: t.declare.imposable });
+    // Repas compris dans le reçu ; la maquette les arrondissait à part, d'où parfois 1 € d'écart sur la somme.
+    assert.equal(n.recu, cents(t.percu)); assert.deepEqual(dec.avec, { recu: Math.round(t.percu), abattement: t.declare.abatt, resteImposable: Math.max(0, Math.round(t.percu) - t.declare.abatt) });
     assert.equal(dec.sans.resteImposable, Math.round(t.net)); assert.equal(dec.choix, t.imposable <= t.net ? "avec" : "sans"); assert.equal(dec.provisoire, false);
     if (dec.choix === "sans") sans++;
   }

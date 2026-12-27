@@ -193,10 +193,10 @@ test("périodes : enfant malade, accueil relais", () => {
 });
 
 // --- Repas, bilan, année
-test("repas : à part, jamais ajoutés ; null si le tarif est inconnu", () => {
+test("repas fournis par les parents : ajoutés au reçu ; forfait le plus proche, à vérifier, pour une année inconnue", () => {
   const e = [enfant("c1", { repasFournis: [{ du: D("2026-03-10"), au: D("2026-03-12") }] })], m = mois(2026, 3, { netImposable: centimes(100000), indemnites: centimes(0), jours: [jour("2026-03-09", [present("c1", c("08:00", "17:00"))]), jour("2026-03-10", [present("c1", c("08:00", "17:00")), relais("Nino", c("08:00", "17:00"))]), jour("2026-03-11", [present("c1", c("08:00", ""))]), jour("2026-03-12", [present("c1", c("08:00", "09:00"))])] });
-  assert.deepEqual(repasDuMois(m, e), { nombre: 2, montant: 1100 }); assert.equal(bilanMois(m, annee(2026), e, B).recu, 100000); assert.equal(tarifRepas(D("2024-05-01")), null); assert.equal(tarifRepas(D("2027-01-01")), null); assert.equal(tarifRepas(D("2025-12-31")), 545);
-  assert.deepEqual(repasDuMois(mois(2027, 3, { jours: [jour("2027-03-10", [present("c1", c("08:00", "17:00"))])] }), [enfant("c1", { repasFournis: [{ du: D("2026-01-01"), au: null }] })]), { nombre: 1, montant: null }); assert.deepEqual(repasDuMois(mois(2027, 3), []), { nombre: 0, montant: 0 });
+  assert.deepEqual(repasDuMois(m, e), { nombre: 2, montant: 1100, aVerifier: false }); assert.equal(bilanMois(m, annee(2026), e, B).recu, 101100); assert.deepEqual([tarifRepas(D("2024-05-01")), tarifRepas(D("2027-01-01")), tarifRepas(D("2025-12-31")), tarifRepas(D("2019-12-31"))].map((t) => [t.montant, t.aVerifier]), [[535, false], [550, true], [545, false], [495, true]]);
+  assert.deepEqual(repasDuMois(mois(2027, 3, { jours: [jour("2027-03-10", [present("c1", c("08:00", "17:00"))])] }), [enfant("c1", { repasFournis: [{ du: D("2026-01-01"), au: null }] })]), { nombre: 1, montant: 550, aVerifier: true }); assert.deepEqual(repasDuMois(mois(2027, 3), []), { nombre: 0, montant: 0, aVerifier: false });
 });
 test("bilan : mois négatif déduit des autres, plancher sur l'année, détail par enfant, arrondi à l'euro, cases", () => {
   const e = [enfant("c1", { salaireMajore: [{ du: D("2026-01-06"), au: D("2026-01-06") }] })], a = annee(2026), un = mois(2026, 1, { cloture: true, netImposable: centimes(5000), indemnites: centimes(1000), jours: [jour("2026-01-05", [present("c1", c("08:00", "17:00")), relais("Nino", c("08:00", "12:00"))]), jour("2026-01-06", [present("c1", c("08:00", "16:00")), relais("Nino ", c("08:00", "12:00"))]), jour("2026-01-07", [present("c1", c("08:00", ""))])] });

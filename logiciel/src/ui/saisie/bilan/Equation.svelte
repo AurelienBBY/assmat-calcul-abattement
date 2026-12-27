@@ -15,7 +15,7 @@
 
 <Carte titre={`Le bilan ${de(nomMois(ouvert.numero))}`}>
   <div class="equation" role="group" aria-label="Le calcul du mois">
-    <div class="part"><small>Étape 2, la fiche de paie</small><span>Reçu</span><b class="nombre">{b.salaireSaisi ? montant(b.recu) : "à saisir"}</b><small>Net imposable et indemnités</small></div>
+    <div class="part"><small>Étape 2, la fiche de paie</small><span>Reçu</span><b class="nombre">{b.salaireSaisi ? montant(b.recu) : "à saisir"}</b><small>Net imposable et indemnités{b.repas.nombre ? ", repas des parents compris" : ""}</small></div>
     <i role="img" aria-label="moins">−</i>
     <div class="part abattement"><small>Étape 1, les présences</small><span>{titreAbattement(ouvert)}</span><b class="nombre">{b.smicManquant ? "non calculé" : montant(b.abattement)}</b><button type="button" aria-haspopup="dialog" onclick={() => { calcul = true; }}>Voir le calcul</button></div>
     <i role="img" aria-label="égale">=</i>
@@ -24,14 +24,14 @@
   </div>
   {#if connu && negatif}<p>L'abattement dépasse ce qui a été reçu ce mois-ci. C'est normal : la différence se retire des autres mois de l'année.</p>{/if}
   {#if b.smicManquant}
-    <div class="avis"><p><b>SMIC non connu.</b> Il manque pour des jours de ce mois : l'abattement ne peut pas être calculé. Il s'ajoute dans les Paramètres.</p><Bouton onclick={() => ouvert.etat.aller("parametres")}>Ouvrir les Paramètres</Bouton></div>
+    <div class="avis"><p><b>SMIC non connu.</b> Il manque pour des jours de ce mois : l'abattement ne peut pas être calculé. Il s'ajoute dans les Paramètres.</p><Bouton onclick={() => ouvert.etat.versParametres("smic")}>Ouvrir les Paramètres</Bouton></div>
   {:else if smicDouteux(ouvert) && dernierSmic !== null}
-    <div class="avis"><p><b>SMIC {ouvert.annee} à vérifier.</b> Il n'est pas encore dans le logiciel : le calcul utilise le dernier montant connu, <span class="nombre">{montant(dernierSmic)}</span>.</p><Bouton onclick={() => ouvert.etat.aller("parametres")}>Ouvrir les Paramètres</Bouton></div>
+    <div class="avis"><p><b>SMIC {ouvert.annee} à vérifier.</b> Il n'est pas encore dans le logiciel : le calcul utilise le dernier montant connu, <span class="nombre">{montant(dernierSmic)}</span>.</p><Bouton onclick={() => ouvert.etat.versParametres("smic")}>Ouvrir les Paramètres</Bouton></div>
   {/if}
   <p class="doux ligne">Heures supplémentaires, pour information : <b class="nombre">{heures.duesMinutes ? duree(heures.duesMinutes) : "0 h"}</b>
     {#if heures.duesMinutes || heures.incomplets.length}<Bouton genre="discret" aria-haspopup="dialog" aria-label="Détail des heures supplémentaires" onclick={() => { detail = true; }}>Détail</Bouton>{/if}</p>
   {#if b.repas.nombre}
-    <p class="doux">Repas fournis par les parents : <b class="nombre">{pluriel(b.repas.nombre, "repas", "repas")}</b>{#if b.repas.montant !== null}, soit <b class="nombre">{montant(b.repas.montant)}</b>{:else}, tarif non connu à ces dates{/if}. Règle à confirmer : rien n'est ajouté au bilan.</p>
+    <p class="doux">Repas fournis par les parents : <b class="nombre">{pluriel(b.repas.nombre, "jour")}</b>, soit <b class="nombre">{montant(b.repas.montant)}</b> ajoutés au reçu. C'est un avantage en nature, compté au forfait{b.repas.aVerifier ? ` ; le forfait ${ouvert.annee} est à vérifier` : ""}.</p>
   {/if}
 </Carte>
 <FenetreCalcul {ouvert} ouverte={calcul} onfermer={() => { calcul = false; }} />

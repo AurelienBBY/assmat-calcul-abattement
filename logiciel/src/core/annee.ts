@@ -35,7 +35,7 @@ export type EffetReglage =
   | { readonly etat: "a-confirmer"; readonly mois: readonly { readonly annee: number; readonly mois: number }[]; readonly avant: Effet; readonly apres: Effet };
 /** À appeler avant d'enregistrer un réglage qui touche les montants : SMIC, règle, salaire majoré, repas. */
 export function effetReglage(avant: Dossier, apres: Dossier, maintenant: string): EffetReglage {
-  const calcul = (d: Dossier, m: Mois): Effet => { const b = bilanMois(m, reglagesAnnee(d.annees, m.annee, maintenant), d.enfants, baremeDe(d.smicAjoutes)); return { abattement: b.abattement, repas: b.repas.montant ?? somme([]) }; };
+  const calcul = (d: Dossier, m: Mois): Effet => { const b = bilanMois(m, reglagesAnnee(d.annees, m.annee, maintenant), d.enfants, baremeDe(d.smicAjoutes)); return { abattement: b.abattement, repas: b.repas.montant }; };
   const bouge = vivants(avant.mois).map((m) => ({ m, a: calcul(avant, m), b: calcul(apres, m) })).filter((x) => !identique(x.a, x.b));
   const declarees = [...new Set(bouge.map((x) => x.m.annee))].filter((a) => estDeclaree(avant.annees, a)).sort();
   if (declarees.length) return { etat: "refuse", annees: declarees };

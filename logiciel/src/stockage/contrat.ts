@@ -57,6 +57,11 @@ export interface Stockage {
   /** Remplace toutes les données (reprise, restauration). Les photos ne changent pas. */
   remplacerDossier(d: Dossier): Promise<void>;
 
+  /** Dernière reprise de l'ancien outil, telle qu'elle a été lue (`base` de `fusionner`). null s'il n'y en a pas eu. */
+  lireBaseReprise(): Promise<Dossier | null>;
+  /** Reprise : les données et la nouvelle base, en une seule fois. */
+  enregistrerReprise(dossier: Dossier, base: Dossier): Promise<void>;
+
   /** Remplace la photo de cette face, s'il y en a une. Le contenu est vérifié, pas seulement son nom. */
   ecrirePhoto(annee: number, mois: number, face: Face, contenu: Uint8Array, modifieLe: string): Promise<InfoPhoto>;
   /** Erreur « introuvable » si elle n'existe pas. */
