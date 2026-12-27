@@ -11,13 +11,14 @@
   import type { Etat } from "../etat.svelte.ts";
   import type { Demande } from "./demande.svelte.ts";
   import { lirePeriodes, type Faute, type SaisiePeriode } from "./enfant.ts";
+  import { retirerAnnulation } from "./regler.ts";
   import { viser } from "./viser.ts";
 
   export type Genre = "repasFournis" | "salaireMajore";
   const { etat, demande, enfant, genre, onfermer }: { etat: Etat; demande: Demande; enfant: Enfant | null; genre: Genre; onfermer: () => void } = $props();
   const repas = $derived(genre === "repasFournis"), tarif = $derived(tarifRepas(etat.contexte.aujourdhui));
   let lignes = $state.raw<readonly (SaisiePeriode & { readonly cle: number })[]>([]), faute = $state.raw<Faute | null>(null), zone: HTMLElement | undefined = $state(), suite = 0;
-  $effect.pre(() => { const e = enfant, g = genre; if (e) untrack(() => { const l = e[g].map((p) => ({ ...p, cle: suite++ })); lignes = l.length ? l : [{ du: null, au: null, cle: suite++ }]; faute = null; }); });
+  $effect.pre(() => { const e = enfant, g = genre; if (e) untrack(() => { retirerAnnulation(etat); const l = e[g].map((p) => ({ ...p, cle: suite++ })); lignes = l.length ? l : [{ du: null, au: null, cle: suite++ }]; faute = null; }); });
   const poser = (i: number, x: Partial<SaisiePeriode>): void => { lignes = lignes.map((l, k) => (k === i ? { ...l, ...x } : l)); faute = null; };
   const erreur = (champ: string): string | undefined => (faute?.champ === champ ? faute.texte : undefined);
   async function ajouter(): Promise<void> { lignes = [...lignes, { du: null, au: null, cle: suite++ }]; faute = null; await viser(zone, `du-${lignes.length - 1}`); }
@@ -28,7 +29,8 @@
     const r = lirePeriodes(lignes); if (r.etat === "faute") { faute = r.faute; void viser(zone, r.faute.champ); return; }
     if (identique(r.periodes, enfant[genre])) { onfermer(); return; }
     const neuf: Enfant = { ...enfant, [genre]: r.periodes, modifieLe: etat.contexte.maintenant }, apres: Dossier = { ...etat.dossier, enfants: etat.dossier.enfants.map((e) => (e.id === neuf.id ? neuf : e)) };
-    demande.essayer(apres, () => { onfermer(); etat.saisie.changerEnsemble({ enfants: [neuf] }, `${enfant.prenom} : ${repas ? "repas fournis par les parents" : "salaire majoré"}, ${r.periodes.length ? "périodes enregistrées" : "aucune période"}.`); });
+    const phrase = `${neuf.prenom} : ${repas ? "repas fournis par les parents" : "salaire majoré"}, ${r.periodes.length ? "périodes enregistrées" : "aucune période"}.`;
+    demande.essayer(apres, () => { onfermer(); etat.saisie.changerEnsemble({ enfants: [neuf] }, phrase); });
   }
 </script>
 

@@ -22,6 +22,7 @@
   import ChampsHoraires from "./ChampsHoraires.svelte";
   import { effetsEnfant, phrases, plages, type Effets } from "./effets.ts";
   import { autresPrenoms, creerEnfant, enfantNeuf, enumerer, fauteDates, fauteEnfant, fautePrenom, fauteSemaine, saisieDe, semaineDe, semaineNeuve, type Faute, type SaisieEnfant, type SaisieSemaine } from "./enfant.ts";
+  import { retirerAnnulation } from "./regler.ts";
   import { viser } from "./viser.ts";
 
   const { etat, action, onaction }: { etat: Etat; action: Action | null; onaction: (a: Action | null) => void } = $props();
@@ -35,6 +36,7 @@
   /** Prêt à écrire, une fois lu ce qui change dans les mois déjà remplis. */
   let attente = $state.raw<{ readonly apres: Enfant; readonly effets: Effets; readonly phrase: string } | null>(null);
   $effect.pre(() => { const a = action; if (a) untrack(() => {
+    retirerAnnulation(etat);
     faute = null; attente = null; neuf = enfantNeuf(); if (a.quoi === "ajout") return;
     const e = a.enfant, h = horairesEnVigueur(e, aujourdhui) ?? e.horaires[0];
     prenom = e.prenom; premier = e.premierJour; dernier = a.quoi === "retour" ? null : e.dernierJour; du = null; semaine = h ? saisieDe(h.semaine) : semaineNeuve();

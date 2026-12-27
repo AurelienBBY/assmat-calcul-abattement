@@ -10,7 +10,7 @@
   import ChampDate from "../saisie/absences/ChampDate.svelte";
   import type { Demande } from "./demande.svelte.ts";
   import type { Faute } from "./enfant.ts";
-  import { changerSmic } from "./regler.ts";
+  import { changerSmic, retirerAnnulation } from "./regler.ts";
   import { avecSmic, SMIC_MAX, SMIC_MIN } from "./smic.ts";
   import { viser } from "./viser.ts";
   /** `ligne` : montant à corriger ; `propose` : date proposée pour un ajout. */
@@ -18,7 +18,7 @@
   const { etat, demande, ouverture, onfermer }: { etat: Etat; demande: Demande; ouverture: Ouverture | null; onfermer: () => void } = $props();
   const ligne = $derived(ouverture && "ligne" in ouverture ? ouverture.ligne : null);
   let du = $state.raw<DateIso | null>(null), montant = $state.raw<Centimes | null>(null), faute = $state.raw<Faute | null>(null), zone: HTMLElement | undefined = $state();
-  $effect.pre(() => { const o = ouverture; if (o) untrack(() => { faute = null; du = "ligne" in o ? o.ligne.du : o.propose; montant = "ligne" in o ? o.ligne.montant : null; }); });
+  $effect.pre(() => { const o = ouverture; if (o) untrack(() => { retirerAnnulation(etat); faute = null; du = "ligne" in o ? o.ligne.du : o.propose; montant = "ligne" in o ? o.ligne.montant : null; }); });
   function refuser(f: Faute): void { faute = f; void viser(zone, f.champ); }
   function enregistrer(): void {
     if (du === null) { refuser({ champ: "du", texte: "Indiquer la date." }); return; }

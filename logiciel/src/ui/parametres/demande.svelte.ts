@@ -2,6 +2,7 @@
 import { effetReglage, type EffetReglage } from "../../core/annee.ts";
 import type { Dossier } from "../../core/modele.ts";
 import type { Etat } from "../etat.svelte.ts";
+import { retirerAnnulation } from "./regler.ts";
 
 export type EffetMontre = Exclude<EffetReglage, { readonly etat: "libre" }>;
 export class Demande {
@@ -15,6 +16,7 @@ export class Demande {
   essayer(apres: Dossier, ecrire: () => void): void {
     const e = effetReglage(this.#etat.dossier, apres, this.#etat.contexte.maintenant);
     if (e.etat === "libre") { ecrire(); return; }
+    retirerAnnulation(this.#etat);
     this.#ecrire = e.etat === "a-confirmer" ? ecrire : null; this.effet = e;
   }
   confirmer(): void { const f = this.#ecrire; this.fermer(); f?.(); }

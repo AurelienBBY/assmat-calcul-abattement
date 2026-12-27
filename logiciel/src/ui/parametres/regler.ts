@@ -10,6 +10,8 @@ async function ecrire(etat: Etat, apres: Dossier, f: (s: Stockage) => Promise<vo
   if (ok) etat.message = message();
   return ok;
 }
+/** Un « Annuler » resté affiché s'appliquerait sous une fenêtre qui vient de préparer son brouillon. */
+export function retirerAnnulation(etat: Etat): void { if (etat.message?.action) etat.message = null; }
 const ENREGISTRE = (): MessageBref => ({ texte: "Enregistré." });
 export function changerReglages(etat: Etat, r: Partial<Reglages>): void {
   const n = { ...etat.dossier.reglages, ...r };
