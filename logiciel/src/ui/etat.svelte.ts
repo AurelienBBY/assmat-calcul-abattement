@@ -69,6 +69,14 @@ export class Etat {
     return fini;
   }
 
+  /** Tout, photos comprises, une fois finis les gestes en cours : une photo encore en préparation s'enregistrerait après. */
+  async toutEffacer(): Promise<boolean> {
+    await this.terminer();
+    const fait = await this.enregistrer({ ...dossierVide(), reglages: this.dossier.reglages }, (s) => s.toutEffacer());
+    if (fait) { this.photos = []; this.#echecsPhoto.clear(); this.saisie.oublier(); }
+    return fait;
+  }
+
   /** Rien n'a encore été saisi. */
   get vide(): boolean { const d = this.dossier; return !d.prenom && !d.nom && !d.enfants.length && !d.mois.length; }
 
