@@ -41,6 +41,10 @@ const CAS = {
   sans: () => DOUZE.reduce((d, m) => clore(d, an - 1, m, 100000, 60000), { ...base, enfants: [enfant(null, 480, 510)] }),
   repas: () => { const e = { ...enfant(null), repasFournis: [{ du: `${an - 1}-01-01`, au: null }], salaireMajore: [{ du: `${an - 1}-06-01`, au: null }] }; return DOUZE.reduce((d, m) => clore(d, an - 1, m, 250000, 15000), { ...base, enfants: [e] }); },
   dix: () => { let d = { ...base, enfants: [enfant(null)] }; for (let a = an - 9; a < an; a++) for (const m of DOUZE) d = clore(d, a, m, 180000, 15000); return { ...d, smicAjoutes: Array.from({ length: 10 }, (_, i) => ({ du: `${an - 9 + i}-01-01`, montant: 1000 + i * 20 })) }; },
+  /** Avril : janvier et février clôturés, mars jamais ouvert. À ouvrir avec `date=2027-04-05`. */
+  oubli: () => [1, 2].reduce((d, m) => clore(d, an, m, 150000, 15000), { ...base, enfants: [enfant(`${an}-01-04`)], smicAjoutes: [{ du: `${an}-01-01`, montant: 1260 }] }),
+  /** Année passée complète, avec des repas fournis. En 2028, ni le SMIC ni le forfait repas de 2027 ne sont connus. */
+  douteux: () => DOUZE.reduce((d, m) => clore(d, an - 1, m, 150000, 15000), { ...base, enfants: [{ ...enfant(null), repasFournis: [{ du: `${an - 1}-01-01`, au: null }] }] }),
   enfants: () => ({ ...base, enfants: [enfant(`${an}-01-04`)] }),
   vide: () => dossierVide()
 };
