@@ -59,7 +59,7 @@ test("première ouverture reprise au milieu, puis identité retrouvée après fe
       await jusqua(js, `${TEXTE}.includes('Étape 2 sur 5')`); if (photos) await photo(join(photos, "fenetre-2.png"));
       await cliquer(js, "Retour"); await jusqua(js, `${CHAMP}[0]?.value==='Sylvie-Zoé'`);
       for (let i = 2; i <= 5; i++) { await cliquer(js, i === 2 ? "Continuer" : "Passer cette étape"); await jusqua(js, `${TEXTE}.includes('Étape ${i} sur 5')`); }
-      await cliquer(js, "Terminer"); await jusqua(js, `${TEXTE}.includes('Il reste à ajouter les enfants')`);
+      await cliquer(js, "Terminer"); await jusqua(js, `${TEXTE}.includes('Ajouter les enfants')`);
     });
     await avecFenetre(donnees, async (js, photo) => {
       await jusqua(js, "document.querySelector('nav button')"); await jusqua(js, `/(Bonjour|Bonsoir) Sylvie-Zoé/.test(${TEXTE})`); if (photos) await photo(join(photos, "fenetre-3.png"));
@@ -87,7 +87,7 @@ test("un mois entier : compléter, valider, salaire, clôture ; tout est là apr
   const equation = "document.querySelector('main').innerText.replace(/\\s+/g,' ').match(/Reçu.*?Reste imposable [^€]*€/)?.[0] ?? ''";
   try {
     await avecFenetre(donnees, async (js) => {
-      await cliquer(js, "Charger l'exemple"); await cliquer(js, "Saisie"); await jusqua(js, `${TEXTE}.includes('2 jours à compléter')`);
+      await cliquer(js, "Essayer avec un exemple"); await cliquer(js, "Saisie"); await jusqua(js, `${TEXTE}.includes('2 jours à compléter')`);
       await cliquer(js, "Tableau"); await cliquer(js, "Saisir l'heure"); await jusqua(js, "document.activeElement.matches('main input')");
       await remplir(js, "document.activeElement", "16h30"); await jusqua(js, `${TEXTE}.includes('1 jour à compléter')`);
       await cliquer(js, "Appliquer l'horaire habituel"); await cliquer(js, "Valider les présences"); await jusqua(js, `${TEXTE}.includes('validées')`);
@@ -112,7 +112,7 @@ test("copie, restauration, base abîmée, double-clic : dans la vraie fenêtre",
   mkdirSync(ici); mkdirSync(cle);
   try {
     await avecFenetre(donnees, async (js, photo) => {
-      await cliquer(js, "Charger l'exemple"); await jusqua(js, prenom("Sylvie"));
+      await cliquer(js, "Essayer avec un exemple"); await jusqua(js, prenom("Sylvie"));
       // Une vraie photo de fiche, posée par la commande du logiciel.
       await js(`window.fait=0; const o=new Uint8Array(400000).fill(7); o.set([255,216,255]); ${invoquer}('ecrire_photo', o, {headers:{'x-photo':JSON.stringify({annee:2026,mois:1,face:'recto',modifieLe:'2026-02-01T00:00:00.000Z'})}}).then(()=>{window.fait=1})`); await jusqua(js, "window.fait");
       writeFileSync(join(ici, "essai-choix.txt"), cle); await js(`(${sauvegarde}).click()`); await cliquer(js, "Faire une copie"); await jusqua(js, prenom("Copie faite et vérifiée."));

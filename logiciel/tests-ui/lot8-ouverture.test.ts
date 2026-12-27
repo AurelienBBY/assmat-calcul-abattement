@@ -38,7 +38,7 @@ test("interrompue au milieu d'un enfant : on reprend là, avec ce qui était tap
   await p.evaluate(() => (window as unknown as Fenetre).etat.terminer()); await p.reload(); await titre(p, "Enfants accueillis");
   await p.getByText("Reprise là où").waitFor(); assert.equal(await champ(p, "Prénom").inputValue(), "Léa"); assert.equal(await champ(p, "Arrivée").inputValue(), "8h15");
   await clic(p, "Retour"); assert.equal(await champ(p, "Prénom").inputValue(), "Zoé");
-  await clic(p, "Passer cette étape"); await clic(p, "Passer cette étape"); await clic(p, "Passer cette étape"); await clic(p, "Passer cette étape"); await titre(p, "Vérification"); await p.getByText("Un enfant commencé n'est pas ajouté (Léa)").waitFor();
+  await clic(p, "Continuer"); await clic(p, "Passer cette étape"); await clic(p, "Passer cette étape"); await clic(p, "Passer cette étape"); await titre(p, "Vérification"); await p.getByText("Un enfant commencé n'est pas ajouté (Léa)").waitFor();
   await clic(p, "Modifier : Enfants"); await champ(p, "Départ").fill("17h"); await clic(p, "Revenir à la vérification"); await titre(p, "Vérification"); await p.getByText("Léa : du lundi au vendredi, 8h15–17h").waitFor();
   // Panne : rien n'est perdu, on revient à la vérification.
   await p.evaluate(() => { (window as unknown as Fenetre).essai.pannes.push("remplacerDossier"); }); await clic(p, "Terminer"); await p.getByRole("alert").getByText("Non enregistré").waitFor(); await titre(p, "Vérification");
@@ -46,14 +46,11 @@ test("interrompue au milieu d'un enfant : on reprend là, avec ce qui était tap
   await clic(p, "Terminer"); await p.getByRole("button", { name: /^Janvier 2027/ }).waitFor(); assert.equal((await dossier(p)).enfants.length, 1);
 });
 
-test("tout passé, plus tard, autres chemins ; nom seul : mène aux enfants", async () => {
+test("trois entrées : ancien outil, copie ; prénom seul : l'accueil rappelle ce qui manque", async () => {
   const p = await premiere(a), f = () => p.evaluate(() => (window as unknown as Fenetre).etat.fenetre);
   await clic(p, /^Reprendre/); assert.equal(await f(), "reprise"); await p.keyboard.press("Escape"); await clic(p, /^Ouvrir une copie/); assert.equal(await f(), "sauvegarde"); await p.keyboard.press("Escape");
-  await clic(p, /^Commencer/); for (let i = 0; i < 4; i++) await clic(p, "Passer cette étape"); await clic(p, "Terminer"); await titre(p, "Paramètres"); assert.equal((await dossier(p)).mois.length, 0);
-  await p.evaluate(() => (window as unknown as Fenetre).etat.aller("accueil")); await titre(p, "Bienvenue");
-  const q = await premiere(a); await clic(q, /^Plus tard/); await titre(q, "Bienvenue"); assert.equal(await q.getByRole("button", { name: /^Commencer/ }).count(), 0);
-  const r = await premiere(a); await clic(r, /^Commencer/); await champ(r, "Nom").fill("Martin"); await r.keyboard.press("Enter"); await titre(r, "Enfants accueillis"); for (let i = 0; i < 3; i++) await clic(r, "Passer cette étape");
-  await clic(r, "Terminer"); await titre(r, "Paramètres"); await r.getByRole("button", { name: "Ajouter un enfant" }).waitFor(); assert.equal((await dossier(r)).nom, "Martin");
+  await clic(p, /^Commencer/); await champ(p, "Prénom").fill("Zoé"); await p.keyboard.press("Enter"); for (let i = 0; i < 3; i++) await clic(p, "Passer cette étape");
+  await clic(p, "Terminer"); await titre(p, "Bienvenue"); await p.getByRole("button", { name: "Ajouter les enfants" }).waitFor(); assert.deepEqual([(await dossier(p)).prenom, (await dossier(p)).mois.length], ["Zoé", 0]);
 });
 
 test("brouillon abîmé : ignoré, le logiciel s'ouvre", async () => {
@@ -71,7 +68,7 @@ test("clavier seul, double clic, contrastes, tailles et 720 px", async () => {
   for (const o of [{ sombre: true }, { force: true }, { largeur: 720, taille: "tres-grande" as const }, { largeur: 720, taille: "grande" as const }, { largeur: 720 }, {}]) {
     const q = await premiere(a, o); await clic(q, /^Commencer/); 
     for (const n of ["Assistante maternelle", "Enfants accueillis", "Mois de départ", "Affichage", "Vérification"]) {
-      await titre(q, n); if (n === "Enfants accueillis") { await champ(q, "Prénom").fill("Maximilienne-Alexandrine"); await champ(q, "Arrivée").fill("8h15"); await champ(q, "Départ").fill("17h45"); await q.getByText("Horaires différents selon les jours").click(); }
+      await titre(q, n); if (n === "Assistante maternelle") await champ(q, "Prénom").fill("Zoé"); if (n === "Enfants accueillis") { await champ(q, "Prénom").fill("Maximilienne-Alexandrine"); await champ(q, "Arrivée").fill("8h15"); await champ(q, "Départ").fill("17h45"); await q.getByText("Horaires différents selon les jours").click(); }
       if (n === "Mois de départ") await q.getByRole("radio", { name: /^Un autre mois/ }).check();
       await repos(q); assert.deepEqual(await depasse(q), [], `${n} ${JSON.stringify(o)}`); assert.deepEqual(await petites(q), []); assert.deepEqual((await contrastes(q)).l, [], `${n} ${JSON.stringify(o)}`);
       if (n !== "Vérification") await clic(q, "Continuer");

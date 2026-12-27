@@ -1,6 +1,5 @@
 /** Changer un jour. Chaque fonction rend un nouveau mois et passe par `remplacerJours` (verrou, relecture à refaire). */
-import { enfantParId, jourDu, ModificationRefusee, remplacerJours, reglagesAnnee, type Contexte } from "./contexte.ts";
-import { rttUtilisable } from "./rtt.ts";
+import { enfantParId, jourDu, ModificationRefusee, remplacerJours, type Contexte } from "./contexte.ts";
 import { horaireType, jourOuRien, jourSansAccueil, presenceDe, presencesHabituelles, ranger } from "./horaires.ts";
 import { cleMois, type Creneau, type Jour, type Mois, type MotifEnfant, type MotifSansAccueil, type Presence } from "./modele.ts";
 import type { DateIso, Id, Minutes } from "./types.ts";
@@ -96,9 +95,8 @@ export function retirerReunion(mois: Mois, ctx: Contexte, date: DateIso, rang: n
 }
 
 // --- Toute la journée
-/** Aucun accueil : présences et réunions du jour sont effacées. Le motif « RTT » exige un droit à cette date. */
+/** Aucun accueil : présences et réunions du jour sont effacées. */
 export function noterSansAccueil(mois: Mois, ctx: Contexte, date: DateIso, motif: MotifSansAccueil): Mois {
-  if (motif === "rtt" && !rttUtilisable(reglagesAnnee(ctx.annees, mois.annee, ctx.maintenant), date)) throw new ModificationRefusee("rtt-indisponible");
   return mettre(mois, ctx, jourSansAccueil(date, motif));
 }
 /** Journée habituelle ; les réunions restent. Un jour férié redevient férié, sauf `memeFerie` (accueil malgré tout). */

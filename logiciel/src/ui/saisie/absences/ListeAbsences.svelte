@@ -1,7 +1,7 @@
 <script lang="ts">
   /** Absences de l'assistante maternelle sur une année, relues dans les jours. Chaque retrait s'applique tout de suite et s'annule. */
   import { tick, untrack } from "svelte";
-  import { bilanRtt, retirerAbsences, totauxAbsences } from "../../../core/absences.ts";
+  import { retirerAbsences, totauxAbsences } from "../../../core/absences.ts";
   import { vivants } from "../../../core/contexte.ts";
   import type { MotifSansAccueil } from "../../../core/modele.ts";
   import type { DateIso, Id } from "../../../core/types.ts";
@@ -14,7 +14,7 @@
 
   const { ouvert }: { ouvert: MoisOuvert } = $props();
   let annee = $state(untrack(() => ouvert.annee));
-  const mois = $derived(ouvert.etat.dossier.mois), notees = $derived(regrouper(mois, ouvert.ctx, annee)), totaux = $derived(totauxAbsences(mois, ouvert.ctx, annee)), rtt = $derived(bilanRtt(mois, ouvert.ctx, annee));
+  const mois = $derived(ouvert.etat.dossier.mois), notees = $derived(regrouper(mois, ouvert.ctx, annee)), totaux = $derived(totauxAbsences(mois, ouvert.ctx, annee));
   const cetteAnnee = $derived(Number(ouvert.ctx.aujourdhui.slice(0, 4)));
   const min = $derived(Math.min(ouvert.annee, cetteAnnee, ...vivants(mois).map((m) => m.annee))), max = $derived(Math.max(ouvert.annee, cetteAnnee, ...vivants(mois).map((m) => m.annee)) + 1);
   const resume = $derived((Object.keys(MOTIFS) as MotifSansAccueil[]).filter((m) => totaux[m]).map((m) => `${MOTIFS[m].nom} : ${pluriel(totaux[m], "jour")}`).join(" · "));
@@ -48,7 +48,6 @@
     <BoutonRond nom="Année suivante" icone="suivant" disabled={annee >= max} onclick={(e) => { void changerAnnee(1, e.currentTarget); }} />
   </div>
   {#if resume}<p>{resume}</p>{:else}<p class="doux">Aucune absence notée en {annee}.</p>{/if}
-  {#if rtt}<p class="petit doux">RTT {annee} : {rtt.droit.jours === null ? `${pluriel(rtt.poses, "jour")} ${rtt.poses > 1 ? "posés" : "posé"}, nombre de jours non réglé` : `${pluriel(rtt.poses, "jour")} ${rtt.poses > 1 ? "posés" : "posé"} sur ${rtt.droit.jours}`}.</p>{/if}
   {#if liste.length}
     <ul>
       {#each liste as { a, retiree } (`${a.motif}-${a.du}`)}

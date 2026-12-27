@@ -12,16 +12,17 @@
   import OuvrirCopie from "./copies/OuvrirCopie.svelte";
   import FenetreReprise from "./copies/FenetreReprise.svelte";
   import FenetreSauvegarde from "./copies/FenetreSauvegarde.svelte";
+  import BandeauExemple from "./ouverture/BandeauExemple.svelte";
   import PremiereOuverture from "./ouverture/PremiereOuverture.svelte";
 
   const { etat }: { etat: Etat } = $props();
   let zero = $state(false);
   const fermer = (): void => { etat.fenetre = null; };
-  /** Rien n'est saisi : l'accueil laisse la place à la première ouverture ; les autres pages restent accessibles. */
-  const ouverture = $derived(etat.vide && !etat.ouverturePassee && etat.page === "accueil");
+  /** Rien n'est saisi : seule la première ouverture s'affiche, sans menu. */
+  const ouverture = $derived(etat.vide), page = $derived(ouverture ? "accueil" : etat.page);
   const reglages = $derived(etat.dossier.reglages);
 
-  $effect.pre(() => { appliquerPage(etat.page); });
+  $effect.pre(() => { appliquerPage(page); });
   $effect.pre(() => { appliquerAffichage(reglages); });
   onMount(() => {
     void etat.ouvrir();
@@ -48,8 +49,9 @@
 
 <BarreFenetre sur={etat.phase === "pret" ? "en-tete" : "page"} />
 {#if etat.phase === "pret"}
-  <EnTete page={etat.page} onaller={(p) => { if (peutQuitter()) etat.aller(p); }} onsauvegarde={() => { etat.fenetre = "sauvegarde"; }} onaffichage={() => { etat.fenetre = "affichage"; }} onaide={() => { etat.fenetre = "aide"; }} />
-  <Transition cle={ouverture ? "ouverture" : etat.page} page={etat.page}>
+  <EnTete {page} menu={!ouverture} onaller={(p) => { if (peutQuitter()) etat.aller(p); }} onsauvegarde={() => { etat.fenetre = "sauvegarde"; }} onaffichage={() => { etat.fenetre = "affichage"; }} onaide={() => { etat.fenetre = "aide"; }} />
+  {#if etat.exemple}<BandeauExemple {etat} />{/if}
+  <Transition cle={ouverture ? "ouverture" : page} {page}>
     {#if ouverture}<PremiereOuverture {etat} />
     {:else if etat.page === "accueil"}<Accueil {etat} />
     {:else if etat.page === "saisie"}<Saisie {etat} />

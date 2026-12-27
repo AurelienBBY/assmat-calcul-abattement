@@ -4,7 +4,7 @@
    * Les règles et les refus viennent de `src/core/absences.ts`.
    */
   import { tick, untrack } from "svelte";
-  import { bilanRtt, poserAbsence, poserAbsenceEnfant, poserRelais } from "../../../core/absences.ts";
+  import { poserAbsence, poserAbsenceEnfant, poserRelais } from "../../../core/absences.ts";
   import { anneeDe, bornesMois, joursOuvres, moisDe } from "../../../core/calendrier.ts";
   import { jourDu, moisVide, verrou, vivants } from "../../../core/contexte.ts";
   import { horairesARevoir } from "../../../core/controles.ts";
@@ -36,8 +36,7 @@
 
   const dossier = $derived(ouvert.etat.dossier), premier = $derived(bornesMois(ouvert.annee, ouvert.numero).premier), fin = $derived(au ?? du);
   const enfants = $derived(ouvert.enfants.filter((e) => e.dernierJour === null || e.dernierJour >= premier));
-  const rtt = $derived(ouverte && etape === "absence" ? bilanRtt(dossier.mois, ouvert.ctx, du ? anneeDe(du) : ouvert.annee) : null);
-  const motifs = $derived((["conges", "arret", "formation", "rtt", "autre"] as const).filter((m) => m !== "rtt" || rtt || motif === "rtt").map((m) => ({ valeur: m, texte: m === "autre" ? "Autre" : MOTIFS[m].nom })));
+  const motifs = (["conges", "arret", "formation", "rtt", "autre"] as const).map((m) => ({ valeur: m, texte: m === "autre" ? "Autre" : MOTIFS[m].nom }));
   const jours = $derived(du && fin && du <= fin ? joursOuvres(du, fin).length : null);
   const prenomEnfant = $derived(enfants.find((e) => e.id === enfant)?.prenom);
 
@@ -79,7 +78,7 @@
     const ctx = ouvert.ctx, mois = dossier.mois;
     if (etape === "absence") {
       const r = poserAbsence(mois, ctx, { id: crypto.randomUUID() as Id, du, au: fin, motif, modifieLe: ctx.maintenant, supprimeLe: null });
-      if (r.etat === "refuse") { void refuser(expliquer(r, { rtt: rtt?.droit })); return; }
+      if (r.etat === "refuse") { void refuser(expliquer(r)); return; }
       const remplis = new Set(vivants(mois).filter((m) => m.jours.length).map((m) => `${m.annee}-${m.mois}`)), plusTard = r.dates.some((d) => !remplis.has(`${anneeDe(d)}-${moisDe(d)}`));
       const phrase = `${MOTIFS[motif].nom} : ${enregistres(r.dates.length)}${plusTard ? " Les mois à venir seront remplis avec cette absence." : ""}`, neuf: Ensemble = { mois: r.mois, absences: [r.absence] };
       if (r.saisiesEffacees.length) { enAttente = { ecrire: neuf, phrase, effacees: r.saisiesEffacees, depuis: "absence" }; void aller("confirmer"); } else ecrire(neuf, phrase);
@@ -151,12 +150,6 @@
       {@render choix("liste", "Absences de l'année", "Voir ou retirer les absences de l'assistante maternelle")}
     {:else if etape === "absence"}
       <Segment legende="Motif" legendeVisible valeur={motif} options={motifs} onchange={(m) => { motif = m; faute = null; }} />
-      {#if motif === "rtt" && rtt}
-        <p class={{ alerte: rtt.restants !== null && rtt.restants < (jours ?? 0) }}>
-          {rtt.restants === null ? `RTT ${du ? anneeDe(du) : ouvert.annee} : ${pluriel(rtt.poses, "jour")} déjà ${rtt.poses > 1 ? "posés" : "posé"}.` : `RTT ${du ? anneeDe(du) : ouvert.annee} : il reste ${pluriel(rtt.restants, "jour")} sur ${rtt.droit.jours}.`}
-          {#if rtt.restants !== null && rtt.restants < (jours ?? 0)}Cette période en demande {jours}.{/if}
-        </p>
-      {/if}
       {@render dates(true)}
       <p class="petit doux">{jours ? `${pluriel(jours, "jour")} sans accueil. ` : ""}Les week-ends et les jours fériés sont ignorés.</p>
     {:else if etape === "enfant"}

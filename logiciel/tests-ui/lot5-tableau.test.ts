@@ -69,13 +69,11 @@ test("relais : la ligne reste quand sa dernière présence est effacée", async 
   assert.notEqual(await foyer(p), ""); const x = c(p, "Nino, lundi 21 décembre, arrivée"); await x.click(); await p.keyboard.type("10h"); await p.keyboard.press("Tab"); assert.match(await resume(p, "2026-12-21"), /\(Nino\) 600-\?/); await p.close();
 });
 
-test("ligne de l'assistante maternelle : codes, RTT refusé, retrait d'un jour d'une période", async () => {
+test("ligne de l'assistante maternelle : codes, RTT compris, retrait d'un jour d'une période", async () => {
   const p = await saisie(a), x = (d: string) => p.getByRole("textbox", { name: new RegExp(`^Absence de l'assistante maternelle, ${d} décembre`) });
   for (const [t, m] of [["ca", "conges"], ["AM", "arret"], ["fo", "formation"], ["RTT", "rtt"], ["au", "autre"]] as const) { await x("mardi 8").click(); await p.keyboard.type(t); await p.keyboard.press("Enter"); assert.equal(await resume(p, "2026-12-08"), `sans accueil ${m}`); }
   await x("mardi 8").click(); await p.keyboard.press("Delete"); await p.keyboard.press("Tab"); assert.equal(await resume(p, "2026-12-08"), "Léa 480-1050 | Tom 510-990");
   await x("mardi 8").click(); await p.keyboard.type("EM"); await p.keyboard.press("Enter"); await p.getByText("EM et EC se notent sur la ligne de l'enfant.").waitFor(); await p.keyboard.press("Escape");
-  await p.evaluate(() => { const e = (window as unknown as Fenetre).etat; e.dossier = { ...e.dossier, annees: e.dossier.annees.map((y) => ({ ...y, rtt: y.rtt && { ...y.rtt, actif: false } })) }; });
-  await x("mardi 8").click(); await p.keyboard.type("RTT"); await p.keyboard.press("Enter"); await p.getByText("Aucun droit à RTT à cette date.").waitFor(); assert.equal(await x("mardi 8").inputValue(), "RTT"); await p.keyboard.press("Escape");
   await plage(p, "16–31"); await x("mardi 29").click(); await p.keyboard.press("Delete"); await p.keyboard.press("Enter"); assert.match(await resume(p, "2026-12-29"), /^Léa/); assert.equal(await resume(p, "2026-12-30"), "sans accueil conges");
   assert.deepEqual(await etat(p, (e) => e.dossier.absences.filter((y) => y.du.startsWith("2026-12") && !y.supprimeLe).map((y) => [y.du, y.au])), [["2026-12-28", "2026-12-28"], ["2026-12-30", "2026-12-31"]]);
   await message(p).getByRole("button", { name: "Annuler" }).click(); assert.equal(await resume(p, "2026-12-29"), "sans accueil conges"); await p.close();

@@ -40,7 +40,7 @@ export function lireCode(texte: string): Lecture<MotifSansAccueil> {
 }
 /** Pourquoi le texte d'une case n'est pas compris, et quoi écrire. */
 export function raison(texte: string, maternelle: boolean): string {
-  if (maternelle) return dans(MOTS_MATERNELLE, texte) === "rtt" ? "Aucun droit à RTT à cette date." : dans(MOTS_ENFANT, texte) ? "EM et EC se notent sur la ligne de l'enfant." : "Codes possibles : CA, AM, FO, RTT, AU.";
+  if (maternelle) return dans(MOTS_ENFANT, texte) ? "EM et EC se notent sur la ligne de l'enfant." : "Codes possibles : CA, AM, FO, RTT, AU.";
   return dans(MOTS_MATERNELLE, texte) ? "CA, AM, FO, RTT et AU se notent sur la ligne « Ass. maternelle ». Pour un enfant : EM ou EC." : "Exemples : 8h30, EM (enfant malade), EC (enfant en congé).";
 }
 

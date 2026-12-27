@@ -1,8 +1,8 @@
 <script lang="ts">
-  /** Affichée à la place de l'accueil tant que rien n'est saisi. Trois chemins, puis cinq étapes courtes dont aucune n'est obligatoire. */
+  /** Affichée à la place de l'accueil tant que rien n'est saisi. Trois entrées, puis cinq étapes courtes. Seul le prénom est obligatoire ; aucune autre page ne s'ouvre avant la fin. */
   import { tick, untrack } from "svelte";
   import type { Id } from "../../core/types.ts";
-  import CarteEssai from "../CarteEssai.svelte";
+  import { dossierExemple } from "../../exemple/exemple.ts";
   import { Bouton, Carte, ChampTexte, Icone, TitrePage, peutQuitter, type NomIcone } from "../composants/index.ts";
   import type { Etat } from "../etat.svelte.ts";
   import { dateComplete, majuscule, moisAnnee, pluriel } from "../formats.ts";
@@ -59,10 +59,12 @@
   function continuer(): void {
     if (!peutQuitter()) return;
     if (etape === "verification") { void terminer(); return; }
+    if (etape === "identite" && !b.prenom.trim()) { demanderPrenom(); return; }
     // Un formulaire ouvert mais resté vide n'est pas une erreur.
     if (etape === "enfants") { if (formulaire && (commenceEnfant(formulaire.enfant) || formulaire.rang !== null)) { if (!garderEnfant()) return; } else poser({ enCours: null }); }
     avancer();
   }
+  function demanderPrenom(): void { faute = { champ: "prenom", texte: "Indiquer le prénom." }; void viser(zone, "prenom"); }
   /** Passer garde ce qui est tapé, sans le contrôler : un enfant commencé reste à finir et n'est pas enregistré. */
   function passer(): void { if (peutQuitter()) avancer(); }
   /** Un enfant à moitié rempli quand on a passé l'étape. */
@@ -71,18 +73,19 @@
   let encours = false;
   async function terminer(): Promise<void> {
     bouleverser();
-    if (!b.enfants.length && !b.prenom.trim() && !b.nom.trim()) { // rien à garder, sauf l'employeur éventuel : la première ouverture reviendra au prochain démarrage
-      etat.ouverturePassee = true; etat.versParametres("enfants"); return;
-    }
+    if (!b.prenom.trim()) { await aller("identite"); demanderPrenom(); return; } // brouillon d'une version où le prénom pouvait manquer
     const { dossier, mois } = dossierOuvert(b, etat.dossier, etat.contexte, () => crypto.randomUUID() as Id), premier = mois[0];
     // L'écran avance tout de suite ; le brouillon n'est effacé qu'une fois tout sur l'ordinateur, sinon on y revient.
     encours = true;
     const fini = etat.remplacer(dossier);
-    if (!b.enfants.length) etat.versParametres("enfants"); else if (premier) etat.versMois(premier.annee, premier.mois); else etat.versMois(Number(aujourdhui.slice(0, 4)), Number(aujourdhui.slice(5, 7)));
-    if (await fini) { oublierBrouillon(); etat.message = { texte: b.enfants.length ? "Tout est prêt." : "Enregistré. Il reste à ajouter les enfants accueillis." }; } else { garderBrouillon(b); etat.aller("accueil"); }
+    if (!b.enfants.length) etat.aller("accueil"); else if (premier) etat.versMois(premier.annee, premier.mois); else etat.versMois(Number(aujourdhui.slice(0, 4)), Number(aujourdhui.slice(5, 7)));
+    if (await fini) { oublierBrouillon(); etat.message = { texte: b.enfants.length ? "Tout est prêt." : "Enregistré. L'accueil dit ce qu'il reste à indiquer." }; } else garderBrouillon(b); // les données sont de nouveau vides : la première ouverture est revenue
   }
-  // Un exemple, une reprise ou une copie a rempli le logiciel : ce qui était tapé attend dans les Paramètres (`EnAttente`).
-  $effect(() => () => { untrack(() => { if (!encours && !etat.vide && !etat.message && aReprendre(b, etat.dossier, etat.contexte, () => crypto.randomUUID() as Id)) etat.message = { texte: "La première ouverture commencée se retrouve dans les Paramètres." }; }); });
+  /** Le brouillon reste de côté : il revient quand on quitte l'exemple. */
+  function essayer(): void { bouleverser(); encours = true; void etat.remplacer({ ...dossierExemple(aujourdhui), reglages: etat.dossier.reglages }); etat.aller("accueil"); }
+  // Une reprise ou une copie a rempli le logiciel : ce qui était tapé attend dans les Paramètres (`EnAttente`).
+  // Après coup seulement : pendant le démontage, Svelte rend encore les valeurs d'avant.
+  $effect(() => () => { const b0 = untrack(() => b); if (!encours) void tick().then(() => { if (!etat.vide && !etat.message && aReprendre(b0, etat.dossier, etat.contexte, () => crypto.randomUUID() as Id)) etat.message = { texte: "La première ouverture commencée se retrouve dans les Paramètres." }; }); });
   function clavier(e: KeyboardEvent): void {
     if (e.key !== "Enter" || e.defaultPrevented || !(e.target instanceof HTMLInputElement) || e.target.type !== "text") return;
     e.preventDefault(); if (etape === "enfants" && formulaire && commenceEnfant(formulaire.enfant)) void ajouter(); else continuer();
@@ -105,12 +108,12 @@
   <TitrePage page="accueil" titre="Bienvenue dans AB’assmat" phrase="Présences, abattement et déclaration d'impôts. Tout reste sur cet ordinateur." />
   <div class="contenu">
     <div class="colonne">
-      {@render chemin("ajouter", garde || b.enfants.length || b.prenom ? "Continuer" : "Commencer", "Quelques questions courtes. Chaque étape peut être passée.", () => { void aller("identite"); }, true)}
+      {@render chemin("ajouter", garde || b.enfants.length || b.prenom ? "Continuer" : "Commencer", "Quelques questions courtes. Seul le prénom est obligatoire.", () => { void aller("identite"); }, true)}
       {@render chemin("recevoir", "Reprendre les données de l'ancien outil", "Avec le fichier de copie de l'outil en ligne.", () => { etat.fenetre = "reprise"; })}
       {@render chemin("disquette", "Ouvrir une copie", "Depuis un autre ordinateur ou une clé USB.", () => { etat.fenetre = "sauvegarde"; })}
-      <div><Bouton genre="discret" onclick={() => { etat.ouverturePassee = true; }}>Plus tard : voir d'abord le logiciel</Bouton></div>
+      <div><Bouton genre="discret" onclick={essayer}>Essayer avec un exemple</Bouton></div>
+      <p class="petit doux">Version d'essai : garder l'ancien outil et ses copies, elle ne le remplace pas encore.</p>
     </div>
-    <CarteEssai {etat} />
   </div>
 {:else}
   <TitrePage page="parametres" titre={TITRES[etape]}>
@@ -123,9 +126,9 @@
     <div class="colonne"><Carte>
       {#if revenu}<p class="note" role="status">Reprise là où la première ouverture s'était arrêtée.</p>{/if}
       {#if etape === "identite"}
-        <p>Ces informations apparaissent sur les documents imprimés.</p>
+        <p>Ces informations apparaissent sur les documents imprimés. Le nom et l'employeur peuvent attendre.</p>
         <div class="champs">
-          <ChampTexte etiquette="Prénom" valeur={b.prenom} onchange={(v) => poser({ prenom: v })} longueurMax={100} />
+          <div data-champ="prenom"><ChampTexte etiquette="Prénom" valeur={b.prenom} onchange={(v) => poser({ prenom: v })} longueurMax={100} erreur={faute?.champ === "prenom" ? faute.texte : undefined} /></div>
           <ChampTexte etiquette="Nom" valeur={b.nom} onchange={(v) => poser({ nom: v })} longueurMax={100} />
           <ChampTexte etiquette="Employeur" exemple="Exemple : CCAS" valeur={b.employeur} onchange={(v) => poser({ employeur: v })} longueurMax={100} />
         </div>
@@ -173,7 +176,7 @@
       <div class="pied">
         <Bouton onclick={reculer}>Retour</Bouton>
         <span class="suite">
-          {#if etape !== "verification" && !verifier}<Bouton genre="discret" onclick={passer}>Passer cette étape</Bouton>{/if}
+          {#if etape !== "identite" && etape !== "verification" && !verifier}<Bouton genre="discret" onclick={passer}>Passer cette étape</Bouton>{/if}
           <Bouton genre="principal" onclick={continuer}>{etape === "verification" ? "Terminer" : verifier ? "Revenir à la vérification" : "Continuer"}</Bouton>
         </span>
       </div>

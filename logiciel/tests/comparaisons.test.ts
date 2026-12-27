@@ -147,7 +147,7 @@ test("absences posées, relues, comptées, retirées : identiques à la maquette
   for (let g = 1; g <= 40; g++) {
     const an = 2026, r = hasard(600 + g), brut = dossierHasard(r, an, { clos: 2 }), garde = 9;
     // Mois 10 à 12 pas encore remplis : seules les absences prévues comptent.
-    let d: Dossier = geler({ ...brut, mois: brut.mois.filter((m) => m.mois <= garde), annees: [{ ...brut.annees[0]!, rtt: { actif: true, jours: 12, du: D(`${an}-01-01`), au: D(`${an}-12-31`) } }] });
+    let d: Dossier = geler({ ...brut, mois: brut.mois.filter((m) => m.mois <= garde), annees: [{ ...brut.annees[0]!, /* la maquette, elle, exige un droit */ rtt: { actif: true, jours: 12, du: D(`${an}-01-01`), au: D(`${an}-12-31`) } }] });
     const ctx = () => ctxDe(d); verser(q, d, D("2030-01-01"));
     const vue = () => {
       // Écart voulu : une absence compte tous les jours ouvrés, même ceux où personne n'était attendu. Le reste est identique.

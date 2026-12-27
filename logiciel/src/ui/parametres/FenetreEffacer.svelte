@@ -14,9 +14,8 @@
     if (!pret || enCours) return;
     enCours = true;
     try {
-      if (!(await etat.toutEffacer())) { onfermer(); return; }
-      oublierBrouillon(); onfermer();
-      etat.ouverturePassee = false; etat.aller("accueil"); etat.message = { texte: "Tout est effacé de cet ordinateur." };
+      const fait = await etat.toutEffacer(oublierBrouillon); onfermer();
+      if (fait) etat.message = { texte: "Tout est effacé de cet ordinateur." };
     } finally { enCours = false; }
   }
 </script>

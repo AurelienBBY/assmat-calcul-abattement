@@ -1,4 +1,4 @@
-import { anneeDe, bornesMois, lundiDe } from "./calendrier.ts";
+import { bornesMois, lundiDe } from "./calendrier.ts";
 import type { Annee, Dossier, Enfant, Jour, Mois, Suivi } from "./modele.ts";
 import type { DateIso } from "./types.ts";
 
@@ -14,27 +14,16 @@ export const vivants = <T extends Suivi>(l: readonly T[]): T[] => l.filter((x) =
 export const enfantParId = (enfants: readonly Enfant[], id: string): Enfant | null => enfants.find((e) => e.id === id) ?? null;
 export const moisVide = (annee: number, mois: number, maintenant: string): Mois => ({ annee, mois, netImposable: null, indemnites: null, presencesValidees: false, semainesRelues: [], cloture: false, jours: [], modifieLe: maintenant, supprimeLe: null });
 
-/** Même date une autre année ; le 29 février devient le 28. */
-function decaler(date: DateIso, ecart: number): DateIso {
-  const a = anneeDe(date) + ecart, m = Number(date.slice(5, 7)), fin = bornesMois(a, m).dernier, d = `${a}${date.slice(4)}` as DateIso;
-  return d > fin ? fin : d;
-}
-/** Réglages d'une année. Jamais réglés : SMIC du jour, et les RTT de la dernière année qui en a. */
-export function reglagesAnnee(annees: readonly Annee[], annee: number, maintenant: string): Annee {
-  const l = vivants(annees), connue = l.find((a) => a.annee === annee);
-  if (connue?.rtt) return connue;
-  const modele = l.filter((a) => a.annee < annee && a.rtt !== null).sort((a, b) => b.annee - a.annee)[0], r = modele?.rtt;
-  const rtt = modele && r ? { ...r, du: decaler(r.du, annee - modele.annee), au: decaler(r.au, annee - modele.annee) } : null;
-  if (connue) return rtt ? { ...connue, rtt } : connue;
-  return { annee, declaree: false, regleSmic: "jour", smicImpose: null, forfaitRepas: null, rtt, montantsDeclares: null, modifieLe: maintenant, supprimeLe: null };
-}
+/** Réglages d'une année. Jamais réglés : SMIC du jour. */
+export const reglagesAnnee = (annees: readonly Annee[], annee: number, maintenant: string): Annee =>
+  vivants(annees).find((a) => a.annee === annee) ?? { annee, declaree: false, regleSmic: "jour", smicImpose: null, forfaitRepas: null, rtt: null, montantsDeclares: null, modifieLe: maintenant, supprimeLe: null };
 export const estDeclaree = (annees: readonly Annee[], annee: number): boolean => vivants(annees).some((a) => a.annee === annee && a.declaree);
 
 export type Verrou = "annee-declaree" | "mois-cloture";
 /** Pourquoi ce mois ne peut pas changer ; null s'il est ouvert. */
 export const verrou = (mois: Mois, annees: readonly Annee[]): Verrou | null => (estDeclaree(annees, mois.annee) ? "annee-declaree" : mois.cloture ? "mois-cloture" : null);
 
-export type CodeRefus = Verrou | "date-hors-du-mois" | "introuvable" | "trop-de-creneaux" | "rtt-indisponible" | "rtt-hors-annee" | "montant-negatif" | "dates-inversees" | "date-manquante" | "jour-sans-accueil" | "jour-a-noter" | "deja-note" | "enfant-avec-presences";
+export type CodeRefus = Verrou | "date-hors-du-mois" | "introuvable" | "trop-de-creneaux" | "montant-negatif" | "dates-inversees" | "date-manquante" | "jour-sans-accueil" | "jour-a-noter" | "deja-note" | "enfant-avec-presences";
 /** Action que l'écran n'aurait pas dû proposer. Rien n'a été changé. */
 export class ModificationRefusee extends Error {
   readonly code: CodeRefus;
