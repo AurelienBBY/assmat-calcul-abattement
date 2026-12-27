@@ -123,6 +123,8 @@ test("copie, restauration, base abîmée, double-clic : dans la vraie fenêtre",
         const second = spawnSync(binaire, [copie], { env: { ...process.env, XDG_DATA_HOME: donnees }, timeout: 20_000 }); assert.equal(second.status, 0, "le second logiciel rend la main");
         await jusqua(js, prenom("Ouvrir cette copie ?")); assert.ok(await js(`return ${TEXTE}.includes('Ma copie.abbmat')`)); await cliquer(js, "Annuler"); await js("document.querySelector('dialog[open] [aria-label=Fermer]')?.click()"); console.log("double-clic, logiciel ouvert : fait");
       } else console.log("pas de session D-Bus : double-clic, logiciel ouvert, non essayé");
+      // Fermée par sa croix ; le pilote, lui, coupe le programme.
+      await js(`setTimeout(()=>${invoquer}('plugin:window|close',{label:'main'}),50)`); await attendre(1500);
     });
     assert.ok(!existsSync(join(ici, "provisoire")), "fichiers de travail effacés à la fermeture");
     // Logiciel fermé : le fichier arrive en argument, et rien n'est remplacé sans confirmation. Ici la base est abîmée.

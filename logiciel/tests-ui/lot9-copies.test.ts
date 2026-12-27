@@ -48,6 +48,12 @@ test("écran d'arrêt : la copie s'ouvre, les données reviennent", async () => 
   const p = await ouvrir(a, { lecture: "fichier-abime", doubleClic: "Copie.abbmat" }); await fenetre(p).getByText(/Les données illisibles. Elles seront gardées de côté/).waitFor(); await bouton(p, "Annuler").click(); await dit(p, "Choisir la dernière copie faite."); assert.equal(await bouton(p, "Faire une copie").count(), 0); assert.equal(await fenetre(p).getByText("Tout est enregistré").count(), 0); await capture(p, "arret");
   await bouton(p, "Ouvrir une copie").click(); await bouton(p, "Ouvrir cette copie").click(); await dit(p, "La copie est ouverte."); await bouton(p, "Terminer").click(); await p.getByRole("navigation", { name: "Menu principal" }).waitFor(); assert.equal(await essai(p, "etat.phase"), "pret"); await p.close();
 });
+test("bouton de l'écran d'arrêt : seulement quand une copie peut aider", async () => {
+  for (const [code, n] of [["fichier-abime", 1], ["donnees-disparues", 1], ["deja-ouvert", 0], ["version-recente", 0], ["lecture-seule", 0]] as const) {
+    const p = await ouvrir(a, { lecture: code }), b = p.getByRole("button", { name: "Ouvrir une copie" }); await bientot(async () => (await essai(p, "etat.phase")) === "bloque", code); assert.equal(await b.count(), n, code);
+    if (n) { await b.click(); await dit(p, "Choisir la dernière copie faite."); } await p.close();
+  }
+});
 test("fenêtre fermée pendant une copie lente : le résultat est dit ; pendant un remplacement, elle reste", async () => {
   const p = await ouvrir(a); await montrer(p, "sauvegarde"); await essai(p, "(essai.retard = 600, null)"); await bouton(p, "Faire une copie").click(); await dit(p, "Copie en cours…"); assert.ok(await bouton(p, "Ouvrir une copie").isDisabled()); await p.keyboard.press("Escape"); await fenetre(p).waitFor({ state: "detached" }); await p.getByText("Copie faite et vérifiée : Copie.abbmat").waitFor();
   await montrer(p, "sauvegarde"); await bouton(p, "Ouvrir une copie").click(); await dit(p, "Contrôle du fichier…"); await bouton(p, "Remplacer par cette copie").click(); await dit(p, "Remplacement des données…"); await p.keyboard.press("Escape"); assert.equal(await p.locator("dialog[open]").count(), 1); await dit(p, "La copie est ouverte."); await p.close();
