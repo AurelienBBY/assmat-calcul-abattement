@@ -1,27 +1,66 @@
 <script lang="ts">
-  import type { Identite } from "../../stockage/contrat.ts";
-  import { Carte, ChampTexte, TitrePage } from "../composants/index.ts";
-  import type { Etat } from "../etat.svelte.ts";
+  import { tick, untrack } from "svelte";
+  import { bilanRtt, totauxAbsences } from "../../core/absences.ts";
+  import { vivants } from "../../core/contexte.ts";
+  import { bareme } from "../../core/smic.ts";
+  import { Repliable, TitrePage } from "../composants/index.ts";
+  import type { Etat, PartieParametres } from "../etat.svelte.ts";
+  import { dateComplete, montant } from "../formats.ts";
+  import { oublierBrouillon } from "../ouverture/brouillon.ts";
+  import { Demande } from "../parametres/demande.svelte.ts";
+  import FenetreEffet from "../parametres/FenetreEffet.svelte";
+  import { jours } from "../parametres/nombre.ts";
+  import PartieEnfants from "../parametres/PartieEnfants.svelte";
+  import PartieLogiciel from "../parametres/PartieLogiciel.svelte";
+  import PartiePersonne from "../parametres/PartiePersonne.svelte";
+  import PartieSmic from "../parametres/PartieSmic.svelte";
   const { etat }: { etat: Etat } = $props();
-  const d = $derived(etat.dossier);
+  const d = $derived(etat.dossier), aujourdhui = $derived(etat.contexte.aujourdhui), annee = $derived(Number(aujourdhui.slice(0, 4)));
+  const demande = untrack(() => new Demande(etat));
 
-  function changer(i: Partial<Identite>): void {
-    const { prenom, nom, employeur } = etat.dossier, n: Identite = { prenom, nom, employeur, ...i };
-    void etat.enregistrer({ ...etat.dossier, ...n }, (s) => s.ecrireIdentite(n)).then((ok) => { if (ok) etat.message = { texte: "Enregistré." }; });
+  const hote = (p: PartieParametres | null): "personne" | "enfants" | "smic" | "logiciel" | null => (p === "absences" ? "personne" : p);
+  const voulue = untrack(() => hote(etat.partieParametres));
+  let ouvertes = $state({ personne: voulue === "personne", enfants: voulue === "enfants", smic: voulue === "smic", logiciel: voulue === "logiciel" }), zone: HTMLElement | undefined = $state();
+  $effect(() => {
+    const p = etat.partieParametres, h = hote(p); if (!p || !h) return;
+    untrack(() => { ouvertes[h] = true; etat.partieParametres = null; void montrer(p); });
+  });
+  /** Après le changement de page, qui remonte en haut : la partie demandée est amenée sous l'en-tête, avec le clavier. */
+  async function montrer(p: PartieParametres): Promise<void> {
+    await tick(); await new Promise((r) => { requestAnimationFrame(r); });
+    const bloc = zone?.querySelector<HTMLElement>(`[data-partie="${p}"]`); if (!bloc) return;
+    bloc.scrollIntoView({ block: "start" }); bloc.querySelector<HTMLElement>("summary, h3")?.focus({ preventScroll: true });
   }
+  // Le bouton pressé peut disparaître avec sa ligne (montant supprimé, enfant parti) : le clavier revient au titre de la partie.
+  let dernier: { readonly el: Element; readonly partie: Element | null } | null = null;
+  function suivre(e: FocusEvent): void { if (e.target instanceof Element && !e.target.closest("dialog")) dernier = { el: e.target, partie: e.target.closest(".contenu > [data-partie]") }; }
+  $effect(() => {
+    if (!zone) return;
+    const garde = new MutationObserver(() => { if (dernier && !dernier.el.isConnected && document.activeElement === document.body && !document.querySelector("dialog[open]")) dernier.partie?.querySelector<HTMLElement>("summary")?.focus({ preventScroll: true }); });
+    garde.observe(zone, { childList: true, subtree: true });
+    return () => garde.disconnect();
+  });
+  // Une première ouverture commencée puis remplacée par une saisie faite ici ne doit pas revenir plus tard.
+  $effect(() => { if (!etat.vide) oublierBrouillon(); });
+
+  const nom = $derived(`${d.prenom} ${d.nom}`.trim()), conges = $derived(totauxAbsences(d.mois, etat.contexte, annee).conges), rtt = $derived(bilanRtt(d.mois, etat.contexte, annee));
+  const personne = $derived([nom, d.employeur, conges ? `congés ${annee} : ${jours(conges)}` : "", rtt && rtt.restants !== null ? `RTT ${annee} : ${rtt.restants < 0 ? `${jours(-rtt.restants)} de trop` : `${jours(rtt.restants)} ${rtt.restants >= 2 ? "restants" : "restant"}`}` : ""].filter(Boolean).join(" · ") || "Nom, employeur, RTT, congés et absences");
+  const enfants = $derived.by(() => { const l = vivants(d.enfants), ici = l.filter((e) => e.dernierJour === null || e.dernierJour >= aujourdhui), partis = l.length - ici.length; return `${ici.map((e) => e.prenom).join(", ") || "Aucun enfant accueilli"}${partis ? ` · ${partis} ${partis > 1 ? "partis" : "parti"}` : ""}`; });
+  const smic = $derived.by(() => { const x = bareme(d.smicAjoutes).filter((s) => s.du <= aujourdhui).at(-1); return x ? `${montant(x.montant)} de l'heure depuis le ${dateComplete(x.du)}` : ""; });
 </script>
 
 <TitrePage page="parametres" titre="Paramètres" />
-<div class="contenu">
-  <Carte titre="Assistante maternelle">
-    <div class="champs">
-      <ChampTexte etiquette="Prénom" valeur={d.prenom} onchange={(v) => changer({ prenom: v })} longueurMax={100} />
-      <ChampTexte etiquette="Nom" valeur={d.nom} onchange={(v) => changer({ nom: v })} longueurMax={100} />
-      <ChampTexte etiquette="Employeur" exemple="Exemple : CCAS" valeur={d.employeur} onchange={(v) => changer({ employeur: v })} longueurMax={100} />
-    </div>
-  </Carte>
+<div class="contenu" bind:this={zone} onfocusin={suivre}>
+  <div data-partie="personne"><Repliable titre="Assistante maternelle" resume={personne} bind:ouvert={ouvertes.personne}><div class="partie"><PartiePersonne {etat} /></div></Repliable></div>
+  <div data-partie="enfants"><Repliable titre="Enfants accueillis" resume={enfants} bind:ouvert={ouvertes.enfants}><div class="partie"><PartieEnfants {etat} {demande} /></div></Repliable></div>
+  <div data-partie="smic"><Repliable titre="SMIC" resume={smic} bind:ouvert={ouvertes.smic}><div class="partie"><PartieSmic {etat} {demande} /></div></Repliable></div>
+  <div data-partie="logiciel"><Repliable titre="Logiciel" resume="Affichage, sauvegarde, version, données" bind:ouvert={ouvertes.logiciel}><div class="partie"><PartieLogiciel {etat} /></div></Repliable></div>
 </div>
+<FenetreEffet {demande} />
 
 <style>
-  .champs { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(14rem, 100%), 1fr)); gap: 1rem; }
+  /* Place pour l'anneau du clavier du titre. */
+  .partie{ display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--e-4); padding-top: .6rem; }
+  [data-partie]{ scroll-margin-top: 6rem; min-width: 0; }
+  .contenu :global([data-partie="absences"]){ scroll-margin-top: 6rem; }
 </style>
