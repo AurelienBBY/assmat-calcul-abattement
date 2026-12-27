@@ -89,7 +89,7 @@
 <!-- svelte-ignore a11y_no_noninteractive_element_interactions, a11y_click_events_have_key_events (le clavier passe par Échap et « Fermer ») -->
 <dialog bind:this={boite} class={{ large }} aria-labelledby={id} tabindex="-1" onkeydown={clavier} onclickcapture={retenir}
   oncancel={(e) => { if (e.target === boite) { e.preventDefault(); fermer(); } }}
-  onclose={(e) => { if (e.target === boite && ouverte) onfermer(); }}
+  onclose={(e) => { if (e.target === boite && ouverte && !boite.open) onfermer(); }}
   onpointerdown={(e) => { fond = surFond(e); }} onclick={(e) => { if (fond && surFond(e)) fermer(); fond = false; }}>
   {#if ouverte}
     <div class="tete">
