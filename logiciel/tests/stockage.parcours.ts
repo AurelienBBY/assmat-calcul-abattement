@@ -7,7 +7,10 @@ import { ErreurStockage, PHOTO_MAX, type Face, type Identite, type Stockage } fr
 import { stockageMemoire } from "../src/stockage/memoire.ts";
 import type { Dossier, Reglages, SmicAjoute } from "../src/core/modele.ts";
 import { stockageTauri } from "../src/stockage/tauri.ts";
+import { copiesMemoire, type GestesCopies, type Mauvais } from "../src/stockage/copies-memoire.ts";
+import { copiesTauri } from "../src/stockage/copies-tauri.ts";
 import { EXIGENCES } from "./stockage.conformite.ts";
+import { EXIGENCES_COPIES, type Poste } from "./stockage.copies.ts";
 
 type Ref = { readonly annee: number; readonly mois: number; readonly face: Face };
 interface Donnees { readonly [cle: string]: unknown }
@@ -16,7 +19,7 @@ export interface Parcours { readonly valeurs: readonly unknown[]; readonly parco
 type Invoke = (commande: string, donnees: Donnees | Uint8Array, options?: { headers?: Record<string, string> }) => Promise<unknown>;
 
 /** Joue le rôle de l'ordinateur, avec la mémoire derrière. */
-export function fauxOrdinateur(s: Stockage): Invoke {
+export function fauxOrdinateur(s: Stockage, c = copiesMemoire(s)): Invoke {
   return async (commande, d, options) => {
     const reponse = async (): Promise<unknown> => {
       if (d instanceof Uint8Array) {
@@ -35,6 +38,18 @@ export function fauxOrdinateur(s: Stockage): Invoke {
         case "lire_photo": { const p = await s.lirePhoto(r.annee, r.mois, r.face); return p.buffer; }
         case "supprimer_photo": return s.supprimerPhoto(r.annee, r.mois, r.face);
         case "lister_photos": return s.listerPhotos();
+        case "lire_base_reprise": return s.lireBaseReprise();
+        case "enregistrer_reprise": return s.enregistrerReprise(d["dossier"] as Dossier, d["base"] as Dossier);
+        case "copie_faire": return c.faire();
+        case "copie_derniere": return c.derniere();
+        case "copie_choisir": return c.choisir();
+        case "copie_demandee": return c.demandee();
+        case "copie_restaurer": return c.restaurer(d["reference"] as string);
+        case "copie_annuler_restauration": return c.annulerRestauration();
+        // Gestes faits hors de la page : le parcours de Rust les refait à sa façon.
+        case "essai:choisir": return c.gestes.choisir(d["nom"] as string | null);
+        case "essai:doubleCliquer": return c.gestes.doubleCliquer(d["nom"] as string);
+        case "essai:deposer": return c.gestes.deposer(d["nom"] as string, d["genre"] as Mauvais, d["modele"] as string);
         default: throw new Error(`Commande inconnue : ${commande}`);
       }
     };
@@ -43,6 +58,13 @@ export function fauxOrdinateur(s: Stockage): Invoke {
   };
 }
 export const brancher = (invoke: Invoke): void => { Object.assign(globalThis, { window: { __TAURI_INTERNALS__: { invoke } } }); };
+
+/** Les gestes passent par le même chemin que les commandes : ils sont donc enregistrés avec elles. */
+export function posteTauri(invoke: Invoke): Poste {
+  brancher(invoke);
+  const g: GestesCopies = { choisir: async (nom) => { await invoke("essai:choisir", { nom }); }, doubleCliquer: async (nom) => { await invoke("essai:doubleCliquer", { nom }); }, deposer: async (nom, genre, modele) => { await invoke("essai:deposer", { nom, genre, modele }); } };
+  return { s: stockageTauri(), c: copiesTauri(), g };
+}
 
 /** Une photo de 12 Mo n'a rien à faire dans le dépôt : on garde son début, sa taille et l'octet répété. */
 function resumer(o: Uint8Array): unknown {
@@ -56,14 +78,15 @@ export async function enregistrer(): Promise<Parcours> {
   const valeurs: unknown[] = [], vues = new Map<string, number>(), parcours: { nom: string; etapes: Etape[] }[] = [];
   const ranger = (v: unknown): number => { const t = JSON.stringify(v ?? null), n = vues.get(t) ?? valeurs.length; if (n === valeurs.length) { valeurs.push(JSON.parse(t)); vues.set(t, n); } return n; };
   const garder = (v: unknown) => ranger(v instanceof Uint8Array ? resumer(v) : v instanceof ArrayBuffer ? resumer(new Uint8Array(v)) : v);
-  for (const { nom, verifier } of EXIGENCES) {
+  const tout = [...EXIGENCES.map(({ nom, verifier }) => ({ nom, verifier: (p: Poste) => verifier(p.s) })), ...EXIGENCES_COPIES.map(({ nom, verifier }) => ({ nom: `copies : ${nom}`, verifier }))];
+  for (const { nom, verifier } of tout) {
     const etapes: Etape[] = [], reel = fauxOrdinateur(stockageMemoire());
-    brancher(async (commande, donnees, options) => {
+    const poste = posteTauri(async (commande, donnees, options) => {
       const entete = options?.headers?.["x-photo"], base = { commande, donnees: garder(donnees), ...(entete === undefined ? {} : { entete }) }, rang = etapes.push(base) - 1;
       try { const r = await reel(commande, donnees, options); etapes[rang] = { ...base, reponse: garder(r) }; return r; }
       catch (e) { etapes[rang] = { ...base, erreur: (e as { code: string }).code }; throw e; }
     });
-    await verifier(stockageTauri()); parcours.push({ nom, etapes });
+    await verifier(poste); parcours.push({ nom, etapes });
   }
   valeurs.push({ PHOTO_MAX });
   return { valeurs, parcours };

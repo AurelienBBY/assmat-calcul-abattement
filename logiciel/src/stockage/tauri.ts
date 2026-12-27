@@ -30,12 +30,18 @@ function figer(donnees: Record<string, unknown> | Uint8Array): InvokeArgs {
 
 /** Tauri traite les demandes en parallèle, sans garantir l'ordre : chacune attend donc la fin de la précédente, même en échec. */
 let file: Promise<unknown> = Promise.resolve();
-async function demander<T>(commande: string, donnees: Record<string, unknown> | Uint8Array = {}, options?: InvokeOptions): Promise<T> {
+export async function demander<T>(commande: string, donnees: Record<string, unknown> | Uint8Array = {}, options?: InvokeOptions): Promise<T> {
   try {
     const figees = figer(donnees), tour = file.then(() => invoke<T>(commande, figees, options));
     file = tour.catch(() => undefined);
     return await tour;
   } catch (e) { throw traduire(e); }
+}
+
+/** Une fois faites les écritures déjà demandées, et sans retenir les suivantes : choisir un fichier peut durer. */
+export async function demanderAPart<T>(commande: string): Promise<T> {
+  await file;
+  try { return await invoke<T>(commande); } catch (e) { throw traduire(e); }
 }
 
 /** Données sur l'ordinateur, dans la base tenue par src-tauri. */
@@ -52,8 +58,8 @@ export function stockageTauri(): Stockage {
     ecrireAnnee: (a) => ensemble({ annees: [a] }),
     ecrireMois: (m) => ensemble({ mois: [m] }),
     ecrireEnsemble: ensemble,
-    lireBaseReprise: () => Promise.reject(new ErreurStockage("autre", "Pas encore disponible.")), // lot 9
-    enregistrerReprise: () => Promise.reject(new ErreurStockage("autre", "Pas encore disponible.")), // lot 9
+    lireBaseReprise: () => demander<Dossier | null>("lire_base_reprise"),
+    enregistrerReprise: (dossier, base) => demander("enregistrer_reprise", { dossier, base }),
     remplacerDossier: (dossier) => demander("remplacer_dossier", { dossier }),
     // Les octets partent tels quels ; ce qui désigne la photo voyage à côté, dans un en-tête.
     ecrirePhoto: (annee, mois, face, contenu, modifieLe) => demander<InfoPhoto>("ecrire_photo", contenu, { headers: { "x-photo": JSON.stringify({ annee, mois, face, modifieLe }) } }),

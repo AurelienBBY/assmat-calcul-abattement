@@ -6,6 +6,10 @@ mod copies;
 
 use std::path::PathBuf;
 
+/// Double-clic sur une copie, joué par les essais.
+#[doc(hidden)]
+pub use copies::demander;
+
 use commandes::Etat;
 use copies::Copies;
 use tauri::{Builder, Context, Manager, RunEvent, Runtime};

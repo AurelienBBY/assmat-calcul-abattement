@@ -34,7 +34,7 @@ struct Etape {
 }
 
 struct Logiciel {
-    _app: App<MockRuntime>,
+    app: App<MockRuntime>,
     fenetre: WebviewWindow<MockRuntime>,
 }
 
@@ -44,7 +44,7 @@ impl Logiciel {
         #[allow(deprecated)] // Seul moyen d'ouvrir la fenêtre sans bloquer l'essai.
         app.run_iteration(|_, _| {});
         let fenetre = app.get_webview_window("main").unwrap();
-        Self { _app: app, fenetre }
+        Self { app, fenetre }
     }
 
     fn demander(&self, commande: &str, corps: InvokeBody, entete: Option<&str>) -> Result<InvokeResponseBody, Value> {
@@ -75,6 +75,42 @@ fn photo(v: &Value) -> Option<Vec<u8>> {
     Some(octets)
 }
 
+/// Gestes faits hors de la page. La clé USB est un dossier à côté des données.
+fn geste(logiciel: &Logiciel, commande: &str, d: &Value, donnees: &Path, cle: &Path) {
+    let fichier = |champ: &str| cle.join(d[champ].as_str().unwrap());
+    match commande {
+        "essai:choisir" => {
+            let reponse = if d["nom"].is_null() { String::new() } else { fichier("nom").to_str().unwrap().to_owned() };
+            std::fs::create_dir_all(donnees).unwrap();
+            std::fs::write(donnees.join("essai-choix.txt"), reponse).unwrap();
+        }
+        "essai:doubleCliquer" => abassmat_lib::demander(logiciel.app.handle(), fichier("nom")),
+        "essai:deposer" => {
+            let mut octets = std::fs::read(fichier("modele")).unwrap();
+            let n = octets.len();
+            match d["genre"].as_str().unwrap() {
+                "abime" => octets[n / 2] ^= 1,
+                "autre" => octets = b"tout autre chose".repeat(100),
+                "recente" => octets[n - 65] = b'2',
+                autre => panic!("{autre}"),
+            }
+            std::fs::write(fichier("nom"), octets).unwrap();
+        }
+        autre => panic!("{autre}"),
+    }
+}
+
+/// Une date, une taille et une référence ne peuvent pas être les mêmes des deux côtés.
+fn masquer(v: &Value) -> Value {
+    match v {
+        Value::Object(o) => o
+            .iter()
+            .map(|(k, x)| (k.clone(), if ["ref", "octets", "le", "faiteLe"].contains(&k.as_str()) { json!("…") } else { masquer(x) }))
+            .collect(),
+        _ => v.clone(),
+    }
+}
+
 fn json(r: InvokeResponseBody) -> Value {
     match r {
         InvokeResponseBody::Json(t) => serde_json::from_str(&t).unwrap(),
@@ -85,14 +121,25 @@ fn json(r: InvokeResponseBody) -> Value {
 #[test]
 fn la_vraie_base_repond_comme_la_memoire() {
     let jeu: Jeu = serde_json::from_str(include_str!("jeux/parcours.json")).unwrap();
-    assert!(jeu.parcours.len() >= 18);
+    assert!(jeu.parcours.len() >= 26);
     for p in jeu.parcours {
-        let dossier = tempfile::tempdir().unwrap();
-        let logiciel = Logiciel::demarrer(dossier.path().into());
+        let lieu = tempfile::tempdir().unwrap();
+        let (dossier, cle) = (lieu.path().join("données"), lieu.path().join("clé"));
+        std::fs::create_dir(&cle).unwrap();
+        let logiciel = Logiciel::demarrer(dossier.clone());
+        let mut references = std::collections::HashMap::new();
         for (n, e) in p.etapes.iter().enumerate() {
             let ou = format!("« {} », étape {n} ({})", p.nom, e.commande);
             let donnees = &jeu.valeurs[e.donnees];
-            let corps = match photo(donnees) {
+            if e.commande.starts_with("essai:") {
+                geste(&logiciel, &e.commande, donnees, &dossier, &cle);
+                continue;
+            }
+            let mut donnees = donnees.clone();
+            if let Some(vraie) = donnees.get("reference").and_then(|r| references.get(r.as_str().unwrap())) {
+                donnees["reference"] = json!(vraie);
+            }
+            let corps = match photo(&donnees) {
                 Some(octets) if e.commande == "ecrire_photo" => InvokeBody::Raw(octets),
                 _ => InvokeBody::Json(donnees.clone()),
             };
@@ -106,8 +153,15 @@ fn la_vraie_base_repond_comme_la_memoire() {
                     assert!(photo(&jeu.valeurs[r]).unwrap() == recue, "{ou} : photo différente");
                 }
                 (Ok(recue), None, Some(r)) => {
-                    let (recue, attendue) = (json(recue), &jeu.valeurs[r]);
-                    assert!(pareil(&recue, attendue), "{ou}\nattendu : {attendue}\nreçu : {recue}");
+                    let (mut recue, mut attendue) = (json(recue), jeu.valeurs[r].clone());
+                    if let (true, Some(la), Some(ici)) = (e.commande.starts_with("copie_"), attendue["ref"].as_str(), recue["ref"].as_str()) {
+                        references.insert(la.to_owned(), ici.to_owned());
+                    }
+                    if e.commande.starts_with("copie_") {
+                        assert!(!recue.to_string().contains(lieu.path().to_str().unwrap()), "{ou} : un chemin est donné à la page");
+                        (recue, attendue) = (masquer(&recue), masquer(&attendue));
+                    }
+                    assert!(pareil(&recue, &attendue), "{ou}\nattendu : {attendue}\nreçu : {recue}");
                 }
                 (recu, _, _) => panic!("{ou} : {recu:?}"),
             }
@@ -178,7 +232,7 @@ fn seules_les_commandes_prevues_sont_permises() {
         let corps = InvokeBody::Json(json!({ "label": "main" }));
         logiciel.demander(commande, corps, None).unwrap();
     }
-    for commande in ["effacer_tout", "plugin:window|hide", "plugin:path|resolve_directory"] {
+    for commande in ["effacer_tout", "plugin:window|hide", "plugin:path|resolve_directory", "plugin:dialog|open", "plugin:dialog|save", "plugin:dialog|message"] {
         assert!(logiciel.demander(commande, InvokeBody::default(), None).is_err());
     }
 }
@@ -224,4 +278,27 @@ fn journal_technique_sans_donnee_ni_chemin_et_borne() {
         .map(|f| std::fs::metadata(dossier.path().join(f)).unwrap().len())
         .sum();
     assert!(total < 140 * 1024, "{total}");
+}
+
+#[test]
+fn double_clic_avant_que_la_page_soit_prete() {
+    let lieu = tempfile::tempdir().unwrap();
+    let donnees = lieu.path().join("données");
+    let logiciel = Logiciel::demarrer(donnees.clone());
+    std::fs::create_dir_all(&donnees).unwrap();
+    std::fs::write(donnees.join("essai-choix.txt"), lieu.path().to_str().unwrap()).unwrap();
+    // Un dossier choisi : la copie y prend le nom proposé.
+    let faite = json(logiciel.demander("copie_faire", InvokeBody::default(), None).unwrap());
+    let nom = faite["nomFichier"].as_str().unwrap();
+    assert!(nom.starts_with("AB'assmat 20") && nom.ends_with(".abbmat"), "{nom}");
+    abassmat_lib::demander(logiciel.app.handle(), lieu.path().join(nom));
+    let ouverte = json(logiciel.demander("copie_demandee", InvokeBody::default(), None).unwrap());
+    assert_eq!(ouverte["nomFichier"], nom);
+    assert_eq!(ouverte["resume"]["faiteLe"], faite["le"]);
+    assert!(donnees.join("provisoire").exists());
+    // Au démarrage suivant, les fichiers de travail d'un arrêt brutal sont effacés et la date est retrouvée.
+    std::mem::forget(logiciel);
+    let encore = Logiciel::demarrer(donnees.clone());
+    assert!(!donnees.join("provisoire").exists());
+    assert_eq!(json(encore.demander("copie_derniere", InvokeBody::default(), None).unwrap()), faite);
 }

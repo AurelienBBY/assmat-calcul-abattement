@@ -46,6 +46,14 @@ function verifierMois(m: Mois, enfants: ReadonlySet<string>): void {
   }
 }
 
+function verifierDossier(n: Dossier): void {
+  if (n.version > VERSION_DONNEES) throw new ErreurStockage("version-recente", "Ces données viennent d'une version plus récente du logiciel. Installez la dernière version pour les reprendre. Rien n'a été modifié.");
+  exiger(n.version === VERSION_DONNEES); verifierIdentite(n); verifierReglages(n.reglages); verifierSmic(n.smicAjoutes);
+  n.enfants.forEach(verifierEnfant); n.absences.forEach(verifierAbsence); n.annees.forEach(verifierAnnee);
+  const connus = new Set(n.enfants.map((e) => e.id)); n.mois.forEach((m) => verifierMois(m, connus));
+  sansDoublon(n.enfants.map((e) => e.id)); sansDoublon(n.absences.map((a) => a.id)); sansDoublon(n.annees.map((a) => a.annee)); sansDoublon(n.mois.map((m) => cleMois(m.annee, m.mois)));
+}
+
 /** Tout reste en mémoire : pour construire les écrans et pour les tests. */
 export function stockageMemoire(depart: Dossier = dossierVide()): Stockage {
   let d = copie(depart), base: Dossier | null = null;
@@ -62,7 +70,7 @@ export function stockageMemoire(depart: Dossier = dossierVide()): Stockage {
     for (const m of l.mois ?? []) n = { ...n, mois: poser(n.mois, m, (x) => cleMois(x.annee, x.mois)).sort((x, y) => x.annee - y.annee || x.mois - y.mois) };
     d = n;
   };
-  const rendu: Stockage = {
+  return {
     // En mémoire, rien ne peut disparaître : toujours refusé, sans effet.
     repartirDeZero: async () => { throw new ErreurStockage("autre", "Le logiciel n'a pas constaté de disparition de vos données : il ne repart pas de zéro. Rien n'a été modifié."); },
     lireDossier: async () => copie(d),
@@ -75,15 +83,9 @@ export function stockageMemoire(depart: Dossier = dossierVide()): Stockage {
     ecrireMois: (m) => ensemble({ mois: [m] }),
     ecrireEnsemble: ensemble,
     lireBaseReprise: async () => (base ? copie(base) : null),
-    enregistrerReprise: async (n, b) => { await rendu.remplacerDossier(n); base = copie(b); },
-    remplacerDossier: async (n) => {
-      if (n.version > VERSION_DONNEES) throw new ErreurStockage("version-recente", "Ces données viennent d'une version plus récente du logiciel. Installez la dernière version pour les reprendre. Rien n'a été modifié.");
-      exiger(n.version === VERSION_DONNEES); verifierIdentite(n); verifierReglages(n.reglages); verifierSmic(n.smicAjoutes);
-      n.enfants.forEach(verifierEnfant); n.absences.forEach(verifierAbsence); n.annees.forEach(verifierAnnee);
-      const connus = new Set(n.enfants.map((e) => e.id)); n.mois.forEach((m) => verifierMois(m, connus));
-      sansDoublon(n.enfants.map((e) => e.id)); sansDoublon(n.absences.map((a) => a.id)); sansDoublon(n.annees.map((a) => a.annee)); sansDoublon(n.mois.map((m) => cleMois(m.annee, m.mois)));
-      d = copie(n);
-    },
+    enregistrerReprise: async (n, b) => { verifierDossier(n); verifierDossier(b); [d, base] = [copie(n), copie(b)]; },
+    // Remplacer tout sans reprise : la base d'avant ne décrit plus ces données.
+    remplacerDossier: async (n) => { verifierDossier(n); [d, base] = [copie(n), null]; },
     ecrirePhoto: async (annee, mois, face, contenu, modifieLe) => {
       mois1a12(annee, mois); horodatage(modifieLe);
       const type = typePhoto(contenu);
@@ -96,5 +98,4 @@ export function stockageMemoire(depart: Dossier = dossierVide()): Stockage {
     supprimerPhoto: async (a, m, f) => { mois1a12(a, m); photos.delete(cle(a, m, f)); },
     listerPhotos: async () => [...photos.entries()].sort(([a], [b]) => (a < b ? -1 : 1)).map(([, p]) => copie(p.info))
   };
-  return rendu;
 }
