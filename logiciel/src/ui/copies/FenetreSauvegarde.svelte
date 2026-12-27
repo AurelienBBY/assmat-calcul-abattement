@@ -135,7 +135,7 @@
         {const quand = $derived(moment(e.gardeLe))}
         <li>
           <p><b>{e.resume ? `Gardées le ${quand}` : "Données qui ne se lisent plus"}</b><br />
-            {#if e.resume}{lignes(e.resume).join(", ")}. {/if}<span class="doux">{e.dansUneCopie ? "Aussi dans une copie" : "Dans aucune copie"}, {place(e.octets)}.</span></p>
+            {#if e.resume}{`${lignes(e.resume).join(", ")}. `}{/if}<span class="doux">{e.dansUneCopie ? "Aussi dans une copie" : "Dans aucune copie"}, {place(e.octets)}.</span></p>
           <div class="rangee">
             {#if e.resume}<Bouton disabled={occupee} aria-label={`Remettre les données du ${quand}`} onclick={() => { void remettre(e); }}>Remettre</Bouton>{/if}
             <Bouton genre="discret" disabled={occupee} aria-label={`${aEffacer === e.ref ? "Effacer pour toujours" : "Effacer"} les données du ${quand}`} onclick={() => { void oublier(e); }}>{aEffacer === e.ref ? "Effacer pour toujours ?" : "Effacer"}</Bouton>
