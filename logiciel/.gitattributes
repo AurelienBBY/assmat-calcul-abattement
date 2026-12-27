@@ -1,0 +1,6 @@
+# La structure de la base est gardée telle quelle dans le fichier : elle doit être identique sous Windows, Mac et Linux.
+*.sql text eol=lf
+*.sqlite binary
+*.rs text eol=lf
+*.ts text eol=lf
+*.svelte text eol=lf

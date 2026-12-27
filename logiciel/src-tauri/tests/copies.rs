@@ -241,6 +241,11 @@ fn versions_et_contenus_faux_mais_bien_scelles() {
     assert!(a.etat() == avant);
     assert!(a.noms("donnees-avant-restauration").is_empty());
 
+    // Faite par un logiciel fabriqué sous Windows, avec d'autres fins de lignes dans la structure : même copie.
+    let fins = "PRAGMA writable_schema = ON; UPDATE sqlite_schema SET sql = replace(sql, char(10), char(13, 10)); PRAGMA writable_schema = OFF;";
+    fs::write(a.cle("windows.abbmat"), sceller(&modifier(&de, fins), b'1')).unwrap();
+    assert!(controler(&a.cle("windows.abbmat"), &a.travail()).is_ok());
+
     // Copie d'une version 1 : montée en version à part, le fichier choisi ne change pas.
     let vieille = sceller(include_bytes!("jeux/version-1.sqlite"), b'1');
     fs::write(a.cle("v1.abbmat"), &vieille).unwrap();

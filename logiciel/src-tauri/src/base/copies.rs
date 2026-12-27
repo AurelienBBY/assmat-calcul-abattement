@@ -371,7 +371,8 @@ pub(super) fn preparer(fichier: PathBuf, faite_le: String, empreinte: String) ->
 
 type Schema = Vec<(String, String, String, Option<String>)>;
 fn schema(cx: &Connection) -> Resultat<Schema> {
-    let mut requete = cx.prepare("SELECT type, name, tbl_name, sql FROM sqlite_schema ORDER BY type, name")?;
+    // SQLite garde le texte des tables mot pour mot : une base créée par une version Windows peut y avoir d'autres fins de lignes.
+    let mut requete = cx.prepare("SELECT type, name, tbl_name, replace(sql, char(13), '') FROM sqlite_schema ORDER BY type, name")?;
     let lignes = requete.query_map([], |l| Ok((l.get(0)?, l.get(1)?, l.get(2)?, l.get(3)?)))?.collect::<Result<_, _>>()?;
     Ok(lignes)
 }
