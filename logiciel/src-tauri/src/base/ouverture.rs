@@ -17,6 +17,7 @@ pub const MONTEES: &[&str] = &[include_str!("001.sql"), include_str!("002.sql")]
 
 const COPIE: &str = "donnees-avant-montee-v";
 const COPIES_GARDEES: usize = 2;
+pub(super) const COPIE_EN_COURS: &str = "donnees-copie.partiel";
 /// Sa seule présence compte : une base a déjà existé ici.
 const TEMOIN: &str = "donnees.temoin";
 
@@ -49,6 +50,8 @@ impl Base {
     }
 
     pub(super) fn demarrer_avec(verrou: File, dossier: &Path, montees: &[&str], de_zero: bool) -> Resultat<Self> {
+        // Reste d'un arrêt brutal : il pourrait remplir le disque pour rien.
+        effacer(&dossier.join(COPIE_EN_COURS))?;
         let fichier = dossier.join(FICHIER);
         let existe = fichier.try_exists()?;
         let disparue = !existe && a_existe(dossier, &fichier)?;
@@ -224,6 +227,10 @@ fn creer(dossier: &Path, fichier: &Path, montees: &[&str]) -> Resultat<()> {
 
 /// Tout est vérifié en lecture seule, avant la moindre écriture dans le fichier.
 fn controler(fichier: &Path, version_connue: usize) -> Resultat<usize> {
+    // Sans ce refus, SQLite effacerait le journal resté à côté d'une base vidée : il contient peut-être des saisies.
+    if longueur(fichier)? == 0 {
+        return Err(Erreur::abime("base vide"));
+    }
     let cx = Connection::open_with_flags(fichier, OpenFlags::SQLITE_OPEN_READ_ONLY)?;
     cx.busy_timeout(Duration::from_secs(3))?;
     let version: i64 = cx.pragma_query_value(None, "user_version", |l| l.get(0))?;
@@ -269,7 +276,7 @@ fn regler(cx: &Connection) -> Resultat<()> {
 /// Copie vérifiée de la base, faite juste avant une montée de version. Une montée ratée puis
 /// recommencée remplace sa propre copie : la base n'avait pas changé de version.
 fn copier(source: &Connection, dossier: &Path, version: usize) -> Resultat<()> {
-    let partiel = dossier.join("donnees-copie.partiel");
+    let partiel = dossier.join(COPIE_EN_COURS);
     for suffixe in ["", "-journal", "-wal", "-shm"] {
         effacer(&a_cote(&partiel, suffixe))?;
     }

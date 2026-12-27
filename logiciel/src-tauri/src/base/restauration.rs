@@ -8,8 +8,8 @@ use std::path::{Path, PathBuf};
 
 use rusqlite::{Connection, OpenFlags, OptionalExtension};
 
-use super::copies::{copier_lignes, preparer, Preparee};
-use super::ouverture::{a_cote, effacer, graver, insister, mettre_les_restes_de_cote, prendre_verrou, FICHIER, MONTEES};
+use super::copies::{copier_lignes, preparer, Partiel, Preparee};
+use super::ouverture::{a_cote, effacer, graver, insister, mettre_les_restes_de_cote, prendre_verrou, COPIE_EN_COURS, FICHIER, MONTEES};
 use super::{photos, Base, Code, Erreur, Resultat};
 
 /// Suivi du moment, en millisecondes : l'ordre des noms est celui du temps.
@@ -128,10 +128,11 @@ fn construire(provisoire: &Path, p: &Preparee, avant: &Avant) -> Resultat<PathBu
 /// L'état actuel est copié, pas déplacé : tant que le changement de nom n'a pas eu lieu, il reste en place.
 fn mettre_de_cote(dossier: &Path, fichier: &Path, avant: &Avant, instant: u128) -> Resultat<Option<PathBuf>> {
     let copier = |de: &Path, vers: &Path| -> Resultat<()> {
-        let partiel = dossier.join("donnees-copie.partiel");
-        fs::copy(de, &partiel)?;
-        File::options().write(true).open(&partiel)?.sync_all()?;
-        insister(|| fs::rename(&partiel, vers))?;
+        // Ratée, elle s'efface : sur un disque plein, elle empêcherait même de rouvrir les données.
+        let partiel = Partiel(dossier.join(COPIE_EN_COURS));
+        fs::copy(de, &partiel.0)?;
+        File::options().write(true).open(&partiel.0)?.sync_all()?;
+        insister(|| fs::rename(&partiel.0, vers))?;
         graver(dossier)
     };
     match avant {

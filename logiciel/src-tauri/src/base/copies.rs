@@ -189,7 +189,7 @@ fn base_vierge(chemin: &Path) -> Resultat<()> {
 }
 
 /// Efface le fichier provisoire si l'écriture n'est pas allée au bout.
-struct Partiel(PathBuf);
+pub(super) struct Partiel(pub(super) PathBuf);
 impl Drop for Partiel {
     fn drop(&mut self) {
         let _ = fs::remove_file(&self.0);
