@@ -8,7 +8,9 @@ use std::process::{Child, Command, Stdio};
 use std::time::Duration;
 
 use abassmat_lib::base::modele::*;
-use abassmat_lib::base::{controler, livrer, nom_propose, Base, Code, CopieFaite, EtatGarde, Resultat, FICHIER, MONTEES};
+use abassmat_lib::base::{
+    controler, livrer, nom_propose, Base, Code, CopieFaite, EtatGarde, Resultat, FICHIER, MONTEES,
+};
 use rusqlite::Connection;
 use sha2::{Digest, Sha256};
 
@@ -20,7 +22,12 @@ fn dossier_b() -> Dossier {
 }
 fn cle(annee: i64, mois: i64, face: Face) -> ReferencePhoto {
     let modifie_le = "2026-12-26T08:00:00.000Z".to_owned().try_into().unwrap();
-    ReferencePhoto { annee: annee.try_into().unwrap(), mois: mois.try_into().unwrap(), face, modifie_le }
+    ReferencePhoto {
+        annee: annee.try_into().unwrap(),
+        mois: mois.try_into().unwrap(),
+        face,
+        modifie_le,
+    }
 }
 fn photo(graine: u32, octets: usize) -> Vec<u8> {
     let mut x = graine;
@@ -28,13 +35,22 @@ fn photo(graine: u32, octets: usize) -> Vec<u8> {
         x = x.wrapping_mul(1_664_525).wrapping_add(1_013_904_223);
         x.to_be_bytes()[0]
     });
-    b"\xff\xd8\xff".iter().copied().chain(suite).take(octets).collect()
+    b"\xff\xd8\xff"
+        .iter()
+        .copied()
+        .chain(suite)
+        .take(octets)
+        .collect()
 }
 fn code<T>(r: Resultat<T>) -> Code {
     let e = r.err().expect("une erreur était attendue");
     for interdit in ["/", "\\", "SQL", "sqlite", ".rs"] {
         // « 03/2026 » est un mois, pas un chemin.
-        assert!(!e.message.replace("/20", "").contains(interdit), "message non affichable : {}", e.message);
+        assert!(
+            !e.message.replace("/20", "").contains(interdit),
+            "message non affichable : {}",
+            e.message
+        );
     }
     e.code
 }
@@ -45,11 +61,16 @@ struct Poste {
 }
 type Etat = (Dossier, Option<Dossier>, Vec<(InfoPhoto, Vec<u8>)>);
 fn nomme(d: &Dossier, prenom: &str) -> Dossier {
-    Dossier { prenom: prenom.to_owned().try_into().unwrap(), ..d.clone() }
+    Dossier {
+        prenom: prenom.to_owned().try_into().unwrap(),
+        ..d.clone()
+    }
 }
 impl Poste {
     fn neuf() -> Self {
-        let p = Self { lieu: tempfile::tempdir().unwrap() };
+        let p = Self {
+            lieu: tempfile::tempdir().unwrap(),
+        };
         for d in ["provisoire", "clé"] {
             fs::create_dir(p.lieu.path().join(d)).unwrap();
         }
@@ -84,7 +105,10 @@ impl Poste {
         etat(&self.base())
     }
     fn copier(&self, nom: &str) -> Resultat<CopieFaite> {
-        livrer(&self.base().preparer_copie(&self.travail())?, &self.cle(nom))
+        livrer(
+            &self.base().preparer_copie(&self.travail())?,
+            &self.cle(nom),
+        )
     }
     fn restaurer(&self, nom: &str) -> Resultat<()> {
         let p = controler(&self.cle(nom), &self.travail())?;
@@ -97,7 +121,11 @@ impl Poste {
         Base::annuler_restauration(&mut None, &self.donnees(), &self.travail()).unwrap()
     }
     fn noms(&self, debut: &str) -> Vec<String> {
-        let mut l: Vec<_> = fs::read_dir(self.donnees()).unwrap().map(|f| f.unwrap().file_name().into_string().unwrap()).filter(|n| n.starts_with(debut)).collect();
+        let mut l: Vec<_> = fs::read_dir(self.donnees())
+            .unwrap()
+            .map(|f| f.unwrap().file_name().into_string().unwrap())
+            .filter(|n| n.starts_with(debut))
+            .collect();
         l.sort();
         l
     }
@@ -107,13 +135,31 @@ fn etat(b: &Base) -> Etat {
         let contenu = b.lire_photo(i.annee, i.mois, i.face).unwrap();
         (i, contenu)
     });
-    (b.lire_dossier().unwrap(), b.lire_base_reprise().unwrap(), photos.collect())
+    (
+        b.lire_dossier().unwrap(),
+        b.lire_base_reprise().unwrap(),
+        photos.collect(),
+    )
 }
 fn poste_a() -> Poste {
-    Poste::avec(&dossier_a(), Some(&dossier_b()), &[(cle(2025, 1, Face::Recto), photo(1, 90_000)), (cle(2026, 12, Face::Verso), photo(2, 3))])
+    Poste::avec(
+        &dossier_a(),
+        Some(&dossier_b()),
+        &[
+            (cle(2025, 1, Face::Recto), photo(1, 90_000)),
+            (cle(2026, 12, Face::Verso), photo(2, 3)),
+        ],
+    )
 }
 fn poste_b() -> Poste {
-    Poste::avec(&dossier_b(), None, &[(cle(2025, 1, Face::Recto), photo(3, 50_000)), (cle(2025, 2, Face::Recto), photo(4, 700))])
+    Poste::avec(
+        &dossier_b(),
+        None,
+        &[
+            (cle(2025, 1, Face::Recto), photo(3, 50_000)),
+            (cle(2025, 2, Face::Recto), photo(4, 700)),
+        ],
+    )
 }
 
 /// Le format, réécrit ici sans regarder le code : base, marque, longueur, date, empreinte.
@@ -133,7 +179,10 @@ fn aller_retour_identique_et_fichier_durable() {
     let a = poste_a();
     let faite = a.copier("copie.abbmat").unwrap();
     let octets = fs::read(a.cle("copie.abbmat")).unwrap();
-    assert_eq!((faite.nom_fichier.as_str(), faite.octets), ("copie.abbmat", octets.len() as u64));
+    assert_eq!(
+        (faite.nom_fichier.as_str(), faite.octets),
+        ("copie.abbmat", octets.len() as u64)
+    );
     assert_eq!(fs::read_dir(a.cle("")).unwrap().count(), 1, "aucun reste");
 
     // Une base SQLite ordinaire, lisible sans ce logiciel, et une fin conforme.
@@ -146,15 +195,29 @@ fn aller_retour_identique_et_fichier_durable() {
     let seule = a.cle("seule.sqlite");
     fs::write(&seule, &octets).unwrap();
     let cx = Connection::open(&seule).unwrap();
-    assert_eq!(cx.query_row("SELECT count(*) FROM photo", [], |l| l.get::<_, i64>(0)).unwrap(), 2);
-    assert_eq!(cx.query_row("SELECT count(*) FROM local", [], |l| l.get::<_, i64>(0)).unwrap(), 0);
+    assert_eq!(
+        cx.query_row("SELECT count(*) FROM photo", [], |l| l.get::<_, i64>(0))
+            .unwrap(),
+        2
+    );
+    assert_eq!(
+        cx.query_row("SELECT count(*) FROM local", [], |l| l.get::<_, i64>(0))
+            .unwrap(),
+        0
+    );
 
     let p = controler(&a.cle("copie.abbmat"), &a.travail()).unwrap();
     let d = dossier_a();
     let vivants: Vec<_> = d.mois.iter().filter(|m| m.supprime_le.is_none()).collect();
     assert_eq!(p.resume.faite_le, faite.le);
-    assert_eq!((p.resume.photos, p.resume.annees.as_slice()), (2, &[2025, 2026, 2027][..]));
-    assert_eq!(p.resume.mois_clotures, vivants.iter().filter(|m| m.cloture).count());
+    assert_eq!(
+        (p.resume.photos, p.resume.annees.as_slice()),
+        (2, &[2025, 2026, 2027][..])
+    );
+    assert_eq!(
+        p.resume.mois_clotures,
+        vivants.iter().filter(|m| m.cloture).count()
+    );
 
     let b = poste_b();
     fs::copy(a.cle("copie.abbmat"), b.cle("copie.abbmat")).unwrap();
@@ -179,31 +242,64 @@ fn un_octet_change_ou_un_fichier_coupe_est_refuse() {
         code(controler(&a.cle("essai.abbmat"), &a.travail()))
     };
     let n = bonne.len();
-    let places = (0..100).step_by(7).chain((100..n - 80).step_by(9001)).chain(n - 80..n);
+    let places = (0..100)
+        .step_by(7)
+        .chain((100..n - 80).step_by(9001))
+        .chain(n - 80..n);
     for place in places {
         let mut x = bonne.clone();
         x[place] ^= 0b11;
         let c = essayer(&x);
         // Seul le chiffre de version du format, s'il devient plus grand, se lit « version plus récente ».
-        assert!(c == Code::FichierAbime || (place == n - 65 && c == Code::VersionRecente), "octet {place} : {c:?}");
+        assert!(
+            c == Code::FichierAbime || (place == n - 65 && c == Code::VersionRecente),
+            "octet {place} : {c:?}"
+        );
     }
     for reste in [n - 1, n - 79, n - 80, n - 81, n / 2, 4096, 1000, 0] {
-        assert_eq!(essayer(&bonne[..reste]), Code::FichierAbime, "coupé à {reste}");
+        assert_eq!(
+            essayer(&bonne[..reste]),
+            Code::FichierAbime,
+            "coupé à {reste}"
+        );
     }
-    assert_eq!(essayer(&[&bonne[..], b"x"].concat()), Code::FichierAbime, "un octet en trop");
-    for faux in [&b"bonjour"[..], &b"une photo ou un texte quelconque ".repeat(50)] {
+    assert_eq!(
+        essayer(&[&bonne[..], b"x"].concat()),
+        Code::FichierAbime,
+        "un octet en trop"
+    );
+    for faux in [
+        &b"bonjour"[..],
+        &b"une photo ou un texte quelconque ".repeat(50),
+    ] {
         assert_eq!(essayer(faux), Code::Autre);
     }
     // La base du logiciel ou une autre base SQLite n'est pas une copie.
-    assert_eq!(code(controler(&a.donnees().join(FICHIER), &a.travail())), Code::Autre);
-    assert_eq!(code(controler(&a.cle("absent.abbmat"), &a.travail())), Code::Introuvable);
+    assert_eq!(
+        code(controler(&a.donnees().join(FICHIER), &a.travail())),
+        Code::Autre
+    );
+    assert_eq!(
+        code(controler(&a.cle("absent.abbmat"), &a.travail())),
+        Code::Introuvable
+    );
     // Un dossier : chaque système le refuse à sa façon, à l'ouverture ou à la lecture.
     let dossier = a.cle("dossier.abbmat");
     fs::create_dir(&dossier).unwrap();
-    assert!(matches!(code(controler(&dossier, &a.travail())), Code::Autre | Code::Introuvable | Code::LectureSeule));
+    assert!(matches!(
+        code(controler(&dossier, &a.travail())),
+        Code::Autre | Code::Introuvable | Code::LectureSeule
+    ));
     assert!(a.etat() == avant);
-    let restes: Vec<_> = fs::read_dir(a.travail()).unwrap().map(|f| f.unwrap().file_name()).collect();
-    assert_eq!(restes, ["copie-a-ecrire.sqlite"], "aucun reste d'un contrôle raté");
+    let restes: Vec<_> = fs::read_dir(a.travail())
+        .unwrap()
+        .map(|f| f.unwrap().file_name())
+        .collect();
+    assert_eq!(
+        restes,
+        ["copie-a-ecrire.sqlite"],
+        "aucun reste d'un contrôle raté"
+    );
 }
 
 fn modifier(de: &Path, sql: &str) -> Vec<u8> {
@@ -226,8 +322,20 @@ fn versions_et_contenus_faux_mais_bien_scelles() {
         code(a.restaurer("essai.abbmat"))
     };
     let de = a.cle("bonne.abbmat");
-    assert_eq!(essayer(&sceller(&modifier(&de, "PRAGMA user_version = 3; ALTER TABLE mois ADD COLUMN futur TEXT;"), b'1')), Code::VersionRecente);
-    assert_eq!(essayer(&sceller(&modifier(&de, ""), b'2')), Code::VersionRecente);
+    assert_eq!(
+        essayer(&sceller(
+            &modifier(
+                &de,
+                "PRAGMA user_version = 3; ALTER TABLE mois ADD COLUMN futur TEXT;"
+            ),
+            b'1'
+        )),
+        Code::VersionRecente
+    );
+    assert_eq!(
+        essayer(&sceller(&modifier(&de, ""), b'2')),
+        Code::VersionRecente
+    );
     for sql in [
         "PRAGMA user_version = 0;",
         "DROP TABLE creneau;",
@@ -236,7 +344,11 @@ fn versions_et_contenus_faux_mais_bien_scelles() {
         "PRAGMA ignore_check_constraints = ON; UPDATE mois SET net_imposable_centimes = -5;",
         "UPDATE reprise SET base = '{\"version\":1}';",
     ] {
-        assert_eq!(essayer(&sceller(&modifier(&de, sql), b'1')), Code::FichierAbime, "{sql}");
+        assert_eq!(
+            essayer(&sceller(&modifier(&de, sql), b'1')),
+            Code::FichierAbime,
+            "{sql}"
+        );
     }
     assert!(a.etat() == avant);
     assert!(a.noms("donnees-avant-restauration").is_empty());
@@ -253,7 +365,11 @@ fn versions_et_contenus_faux_mais_bien_scelles() {
     let (d, reprise, photos) = a.etat();
     assert!(d == dossier_b() && reprise.is_none() && photos.len() == 1);
     assert!(fs::read(a.cle("v1.abbmat")).unwrap() == vieille);
-    assert_eq!(MONTEES.len(), 2, "nouvelle version : ajouter ici une copie de la version 2");
+    assert_eq!(
+        MONTEES.len(),
+        2,
+        "nouvelle version : ajouter ici une copie de la version 2"
+    );
 }
 
 #[test]
@@ -265,7 +381,11 @@ fn annuler_puis_revenir() {
     assert!(!b.annuler(), "aucune restauration");
     b.restaurer("a.abbmat").unwrap();
     // Une saisie faite après la restauration n'est pas perdue non plus.
-    let i = Identite { prenom: "Après".to_owned().try_into().unwrap(), nom: etat_a.0.nom.clone(), employeur: etat_a.0.employeur.clone() };
+    let i = Identite {
+        prenom: "Après".to_owned().try_into().unwrap(),
+        nom: etat_a.0.nom.clone(),
+        employeur: etat_a.0.employeur.clone(),
+    };
     b.base().ecrire_identite(&i).unwrap();
     let modifie = b.etat();
     assert!(b.annuler());
@@ -294,18 +414,27 @@ fn restaurer_quand_la_base_est_abimee_ou_a_disparu() {
 
     // Abîmée, avec le journal d'un arrêt brutal à côté : les deux sont gardés tels quels.
     let mut b = a.base();
-    b.ecrire_photo(cle(2026, 2, Face::Recto), &photo(9, 5000)).unwrap();
+    b.ecrire_photo(cle(2026, 2, Face::Recto), &photo(9, 5000))
+        .unwrap();
     let vrai_journal = fs::read(&journal).unwrap();
     drop(b);
     let mut octets = fs::read(&base).unwrap();
     octets[4096..40_960].fill(0xa5);
-    for (contenu, a_cote) in [(octets, vrai_journal.clone()), (vec![], vec![7; 28]), (vec![1; 9000], vrai_journal)] {
+    for (contenu, a_cote) in [
+        (octets, vrai_journal.clone()),
+        (vec![], vec![7; 28]),
+        (vec![1; 9000], vrai_journal),
+    ] {
         fs::write(&base, &contenu).unwrap();
         fs::write(&journal, &a_cote).unwrap();
         assert_eq!(code(Base::ouvrir(&a.donnees())), Code::FichierAbime);
         a.restaurer("a.abbmat").unwrap();
         assert!(a.etat() == attendu);
-        let gardee = a.noms("donnees-abimees").into_iter().rfind(|n| n.ends_with(".sqlite")).unwrap();
+        let gardee = a
+            .noms("donnees-abimees")
+            .into_iter()
+            .rfind(|n| n.ends_with(".sqlite"))
+            .unwrap();
         assert!(fs::read(a.donnees().join(&gardee)).unwrap() == contenu);
         assert!(fs::read(a.donnees().join(format!("{gardee}-wal"))).unwrap() == a_cote);
         assert!(!a.annuler(), "on ne revient pas à une base abîmée");
@@ -362,7 +491,9 @@ fn deux_copies_de_suite_et_photo_abimee() {
     let a = poste_a();
     a.copier("même nom.abbmat").unwrap();
     let premiere = fs::read(a.cle("même nom.abbmat")).unwrap();
-    a.base().ecrire_photo(cle(2026, 3, Face::Recto), &photo(5, 2000)).unwrap();
+    a.base()
+        .ecrire_photo(cle(2026, 3, Face::Recto), &photo(5, 2000))
+        .unwrap();
     a.copier("même nom.abbmat").unwrap();
     a.copier("autre.abbmat").unwrap();
     assert!(fs::read(a.cle("même nom.abbmat")).unwrap() != premiere);
@@ -371,12 +502,22 @@ fn deux_copies_de_suite_et_photo_abimee() {
     }
     // Une photo altérée sur l'ordinateur ne passe pas inaperçue, et le message dit laquelle.
     let mut octets = fs::read(a.donnees().join(FICHIER)).unwrap();
-    let place = octets.windows(20).position(|f| f == &photo(5, 2000)[100..120]).unwrap();
+    let place = octets
+        .windows(20)
+        .position(|f| f == &photo(5, 2000)[100..120])
+        .unwrap();
     octets[place] ^= 1;
     fs::write(a.donnees().join(FICHIER), octets).unwrap();
     let e = a.copier("autre.abbmat").unwrap_err();
     assert!(e.message.contains("03/2026, recto"), "{}", e.message);
-    assert_eq!(controler(&a.cle("autre.abbmat"), &a.travail()).unwrap().resume.photos, 3, "l'ancienne copie reste");
+    assert_eq!(
+        controler(&a.cle("autre.abbmat"), &a.travail())
+            .unwrap()
+            .resume
+            .photos,
+        3,
+        "l'ancienne copie reste"
+    );
 }
 
 #[test]
@@ -384,7 +525,14 @@ fn trois_cent_soixante_photos() {
     let photos: Vec<_> = (0..360u32)
         .map(|n| {
             let (annee, mois) = (2012 + i64::from(n / 24), i64::from(n / 2 % 12) + 1);
-            (cle(annee, mois, if n % 2 == 0 { Face::Recto } else { Face::Verso }), photo(n, 30_000 + n as usize * 100))
+            (
+                cle(
+                    annee,
+                    mois,
+                    if n % 2 == 0 { Face::Recto } else { Face::Verso },
+                ),
+                photo(n, 30_000 + n as usize * 100),
+            )
         })
         .collect();
     let a = Poste::avec(&dossier_a(), None, &photos);
@@ -405,7 +553,10 @@ fn noms_de_fichier() {
         ("", "AB'assmat 2026-12-27.abbmat"),
         (" .. ", "AB'assmat 2026-12-27.abbmat"),
         ("Zoé-Lou d'Arc", "AB'assmat Zoé-Lou d'Arc 2026-12-27.abbmat"),
-        ("A/B\\C:D*E?F\"G<H>I|J\u{0}\n K", "AB'assmat ABCDEFGHIJ K 2026-12-27.abbmat"),
+        (
+            "A/B\\C:D*E?F\"G<H>I|J\u{0}\n K",
+            "AB'assmat ABCDEFGHIJ K 2026-12-27.abbmat",
+        ),
         ("名前 🚂", "AB'assmat 名前 🚂 2026-12-27.abbmat"),
         ("tab.\u{202e}exe", "AB'assmat tab.exe 2026-12-27.abbmat"),
     ] {
@@ -436,31 +587,59 @@ fn essayer_des_copies_ne_perd_jamais_les_donnees_d_origine() {
             a.restaurer(&format!("{n}.abbmat")).unwrap();
             assert_eq!(a.etat().0.prenom.as_str(), n);
             let etats = a.etats();
-            assert_eq!(etats.iter().filter(|e| e.dernier).count(), 1, "tour {tour}, {n}");
-            assert!(etats.len() <= 6, "chaque contenu une seule fois : {}", etats.len());
+            assert_eq!(
+                etats.iter().filter(|e| e.dernier).count(),
+                1,
+                "tour {tour}, {n}"
+            );
+            assert!(
+                etats.len() <= 6,
+                "chaque contenu une seule fois : {}",
+                etats.len()
+            );
         }
     }
     // Un essai suivi d'une saisie : cette saisie n'est dans aucune copie, son état reste aussi.
-    let i = Identite { prenom: "saisie".to_owned().try_into().unwrap(), nom: origine.0.nom.clone(), employeur: origine.0.employeur.clone() };
+    let i = Identite {
+        prenom: "saisie".to_owned().try_into().unwrap(),
+        nom: origine.0.nom.clone(),
+        employeur: origine.0.employeur.clone(),
+    };
     a.base().ecrire_identite(&i).unwrap();
     for n in ["b", "c", "d", "e"] {
         a.restaurer(&format!("{n}.abbmat")).unwrap();
     }
     let etats = a.etats();
-    let garde = |prenom: &str| etats.iter().find(|e| e.resume.as_ref().is_some_and(|r| r.prenom == prenom)).unwrap();
+    let garde = |prenom: &str| {
+        etats
+            .iter()
+            .find(|e| e.resume.as_ref().is_some_and(|r| r.prenom == prenom))
+            .unwrap()
+    };
     let inconnus = [garde("saisie"), garde(origine.0.prenom.as_str())];
-    assert!(inconnus.iter().all(|e| e.garde_le.starts_with("20") && e.octets > 0));
-    assert!(etats.iter().any(|e| e.resume.is_none()), "un fichier illisible est montré, pas effacé");
+    assert!(inconnus
+        .iter()
+        .all(|e| e.garde_le.starts_with("20") && e.octets > 0));
+    assert!(
+        etats.iter().any(|e| e.resume.is_none()),
+        "un fichier illisible est montré, pas effacé"
+    );
     let remettre = |r: &str| Base::remettre_etat(&mut None, &a.donnees(), &a.travail(), r);
     remettre(&inconnus[1].reference).unwrap();
     assert!(a.etat() == origine);
-    assert_eq!(code(remettre(&inconnus[1].reference)), Code::Introuvable, "remis : le garder à côté ne sert plus");
+    assert_eq!(
+        code(remettre(&inconnus[1].reference)),
+        Code::Introuvable,
+        "remis : le garder à côté ne sert plus"
+    );
     assert_eq!(code(remettre("../../x")), Code::Introuvable);
     assert!(a.annuler());
     assert_eq!(a.etat().0.prenom.as_str(), "e");
     // Effacé à la demande : il ne revient plus.
     let dernier = a.etats().into_iter().find(|e| e.dernier).unwrap();
-    a.base().oublier_etat(&a.donnees(), &dernier.reference).unwrap();
+    a.base()
+        .oublier_etat(&a.donnees(), &dernier.reference)
+        .unwrap();
     assert!(!a.annuler());
 }
 
@@ -479,7 +658,10 @@ fn copie_remplacee_par_une_autre_du_meme_nom() {
     for n in ["c", "d", "e", "b"] {
         a.restaurer(&format!("{n}.abbmat")).unwrap();
     }
-    assert!(a.etats().iter().any(|e| e.resume.as_ref().is_some_and(|r| r.prenom == "matin")));
+    assert!(a
+        .etats()
+        .iter()
+        .any(|e| e.resume.as_ref().is_some_and(|r| r.prenom == "matin")));
 }
 
 #[test]
@@ -487,17 +669,37 @@ fn schema_inattendu_refuse_avant_toute_lecture() {
     let a = poste_b();
     a.copier("bonne.abbmat").unwrap();
     let sans_fin = "DROP TABLE smic_ajoute; CREATE VIEW smic_ajoute (rang, du, montant_centimes) AS WITH RECURSIVE c (x) AS (SELECT 1 UNION ALL SELECT x + 1 FROM c) SELECT x, '2026-01-01', 1300 FROM c WHERE x < 0;";
-    for sql in [sans_fin, "CREATE TRIGGER t AFTER INSERT ON mois BEGIN DELETE FROM mois; END;", "CREATE TABLE espion (x);", "ALTER TABLE mois ADD COLUMN zz TEXT;", "DROP INDEX presence_enfant;"] {
-        fs::write(a.cle("piège.abbmat"), sceller(&modifier(&a.cle("bonne.abbmat"), sql), b'1')).unwrap();
+    for sql in [
+        sans_fin,
+        "CREATE TRIGGER t AFTER INSERT ON mois BEGIN DELETE FROM mois; END;",
+        "CREATE TABLE espion (x);",
+        "ALTER TABLE mois ADD COLUMN zz TEXT;",
+        "DROP INDEX presence_enfant;",
+    ] {
+        fs::write(
+            a.cle("piège.abbmat"),
+            sceller(&modifier(&a.cle("bonne.abbmat"), sql), b'1'),
+        )
+        .unwrap();
         let (dire, ecouter) = std::sync::mpsc::channel();
         let (f, t) = (a.cle("piège.abbmat"), a.travail());
         std::thread::spawn(move || dire.send(code(controler(&f, &t))));
-        assert_eq!(ecouter.recv_timeout(Duration::from_secs(60)).expect("contrôle sans fin"), Code::FichierAbime, "{sql}");
+        assert_eq!(
+            ecouter
+                .recv_timeout(Duration::from_secs(60))
+                .expect("contrôle sans fin"),
+            Code::FichierAbime,
+            "{sql}"
+        );
     }
     // Une base montée depuis la vraie version 1 a exactement le schéma attendu : ses états gardés se rouvrent.
     let v = Poste::neuf();
     fs::create_dir(v.donnees()).unwrap();
-    fs::write(v.donnees().join(FICHIER), include_bytes!("jeux/version-1.sqlite")).unwrap();
+    fs::write(
+        v.donnees().join(FICHIER),
+        include_bytes!("jeux/version-1.sqlite"),
+    )
+    .unwrap();
     fs::copy(a.cle("bonne.abbmat"), v.cle("bonne.abbmat")).unwrap();
     v.restaurer("bonne.abbmat").unwrap();
     assert!(v.annuler());
@@ -510,7 +712,9 @@ fn gros_fichier_etranger_refuse_sans_etre_recopie() {
     let film = a.cle("film.abbmat");
     fs::File::create(&film).unwrap().set_len(1 << 30).unwrap();
     // Sans dossier de travail, la moindre copie échouerait autrement.
-    let e = controler(&film, &a.lieu.path().join("absent")).err().unwrap();
+    let e = controler(&film, &a.lieu.path().join("absent"))
+        .err()
+        .unwrap();
     assert!(e.message.contains("n'est pas une copie"), "{}", e.message);
 }
 
@@ -519,9 +723,16 @@ fn noms_longs() {
     let a = poste_b();
     let permis = format!("{}é.abbmat", "n".repeat(243));
     assert_eq!(a.copier(&permis).unwrap().nom_fichier, permis);
-    let e = a.copier(&format!("{}.abbmat", "n".repeat(300))).unwrap_err();
+    let e = a
+        .copier(&format!("{}.abbmat", "n".repeat(300)))
+        .unwrap_err();
     // Windows ne donne pas toujours la même raison ; le refus, lui, est net.
-    assert!(cfg!(windows) || e.message.contains("trop long"), "{} ({})", e.message, e.cause);
+    assert!(
+        cfg!(windows) || e.message.contains("trop long"),
+        "{} ({})",
+        e.message,
+        e.cause
+    );
 }
 
 #[test]
@@ -532,8 +743,16 @@ fn bases_abimees_gardees_sans_s_accumuler() {
         fs::write(a.donnees().join(FICHIER), vec![n; 9000]).unwrap();
         a.restaurer("a.abbmat").unwrap();
     }
-    let gardees: Vec<_> = a.noms("donnees-abimees").iter().map(|n| fs::read(a.donnees().join(n)).unwrap()[0]).collect();
-    assert_eq!(gardees, [1, 4, 5], "la première et les deux dernières, chacune une fois");
+    let gardees: Vec<_> = a
+        .noms("donnees-abimees")
+        .iter()
+        .map(|n| fs::read(a.donnees().join(n)).unwrap()[0])
+        .collect();
+    assert_eq!(
+        gardees,
+        [1, 4, 5],
+        "la première et les deux dernières, chacune une fois"
+    );
 }
 
 fn contient(dossier: &Path, mots: &[&[u8]]) -> Vec<String> {
@@ -542,7 +761,9 @@ fn contient(dossier: &Path, mots: &[&[u8]]) -> Vec<String> {
         let f = f.unwrap().path();
         if f.is_dir() {
             l.extend(contient(&f, mots));
-        } else if fs::read(&f).is_ok_and(|o| mots.iter().any(|m| o.windows(m.len()).any(|w| w == *m))) {
+        } else if fs::read(&f)
+            .is_ok_and(|o| mots.iter().any(|m| o.windows(m.len()).any(|w| w == *m)))
+        {
             l.push(f.file_name().unwrap().to_string_lossy().into_owned());
         }
     }
@@ -553,15 +774,35 @@ const SECRET: &str = "Capucine-Secrète";
 fn poste_plein() -> Poste {
     let mut d = nomme(&dossier_b(), SECRET);
     d.reglages = dossier_a().reglages;
-    let a = Poste::avec(&d, Some(&d), &[(cle(2025, 1, Face::Recto), photo(1, 90_000))]);
+    let a = Poste::avec(
+        &d,
+        Some(&d),
+        &[(cle(2025, 1, Face::Recto), photo(1, 90_000))],
+    );
     a.copier("a.abbmat").unwrap();
-    a.base().ecrire_identite(&Identite { prenom: format!("{SECRET} 2").try_into().unwrap(), nom: d.nom.clone(), employeur: d.employeur.clone() }).unwrap();
+    a.base()
+        .ecrire_identite(&Identite {
+            prenom: format!("{SECRET} 2").try_into().unwrap(),
+            nom: d.nom.clone(),
+            employeur: d.employeur.clone(),
+        })
+        .unwrap();
     a.restaurer("a.abbmat").unwrap();
     let base = fs::read(a.donnees().join(FICHIER)).unwrap();
-    for n in ["donnees-abimees-000001.sqlite", "donnees-perdues-1-v1.sqlite", "donnees-journal-ecarte-1.wal", "donnees-avant-montee-v1.sqlite", "donnees-copie.partiel"] {
+    for n in [
+        "donnees-abimees-000001.sqlite",
+        "donnees-perdues-1-v1.sqlite",
+        "donnees-journal-ecarte-1.wal",
+        "donnees-avant-montee-v1.sqlite",
+        "donnees-copie.partiel",
+    ] {
         fs::write(a.donnees().join(n), &base).unwrap();
     }
-    fs::write(a.donnees().join("copies.json"), format!("{{\"derniere\":{{\"nomFichier\":\"{SECRET}\",\"octets\":1,\"le\":\"x\"}}}}")).unwrap();
+    fs::write(
+        a.donnees().join("copies.json"),
+        format!("{{\"derniere\":{{\"nomFichier\":\"{SECRET}\",\"octets\":1,\"le\":\"x\"}}}}"),
+    )
+    .unwrap();
     a
 }
 fn effacer(a: &Poste) -> Resultat<()> {
@@ -572,11 +813,28 @@ fn effacer(a: &Poste) -> Resultat<()> {
 }
 fn est_vide(a: &Poste) {
     let marque = photo(1, 90_000)[40_000..40_064].to_vec();
-    assert_eq!(contient(&a.donnees(), &[SECRET.as_bytes(), &marque]), [""; 0]);
+    assert_eq!(
+        contient(&a.donnees(), &[SECRET.as_bytes(), &marque]),
+        [""; 0]
+    );
     let (d, reprise, photos) = a.etat();
-    assert!(d.prenom.as_str().is_empty() && d.mois.is_empty() && d.enfants.is_empty() && reprise.is_none() && photos.is_empty());
-    assert_eq!(d.reglages, dossier_a().reglages, "les réglages d'affichage restent");
-    let noms: Vec<_> = a.noms("").into_iter().filter(|n| !n.starts_with("journal-technique")).collect();
+    assert!(
+        d.prenom.as_str().is_empty()
+            && d.mois.is_empty()
+            && d.enfants.is_empty()
+            && reprise.is_none()
+            && photos.is_empty()
+    );
+    assert_eq!(
+        d.reglages,
+        dossier_a().reglages,
+        "les réglages d'affichage restent"
+    );
+    let noms: Vec<_> = a
+        .noms("")
+        .into_iter()
+        .filter(|n| !n.starts_with("journal-technique"))
+        .collect();
     assert_eq!(noms, ["donnees.sqlite", "donnees.temoin", "donnees.verrou"]);
 }
 
@@ -610,33 +868,47 @@ fn effacement_fini_a_la_prochaine_ouverture() {
 const FILS: &str = "ABASSMAT_ESSAI_COPIES";
 fn lancer(role: &str, lieu: &Path) -> Child {
     let mut c = Command::new(std::env::current_exe().unwrap());
-    c.args(["--exact", "programme_fils", "--nocapture"]).env(FILS, role).env("ABASSMAT_ESSAI_LIEU", lieu);
-    c.stdout(Stdio::piped()).stderr(Stdio::inherit()).spawn().unwrap()
+    c.args(["--exact", "programme_fils", "--nocapture"])
+        .env(FILS, role)
+        .env("ABASSMAT_ESSAI_LIEU", lieu);
+    c.stdout(Stdio::piped())
+        .stderr(Stdio::inherit())
+        .spawn()
+        .unwrap()
 }
 fn attendre_pret(fils: &mut Child) {
     attendre_mot(fils, "PRET");
 }
 fn attendre_mot(fils: &mut Child, mot: &str) {
     let mut lignes = BufReader::new(fils.stdout.as_mut().unwrap()).lines();
-    assert!(lignes.any(|l| l.unwrap() == mot), "le fils n'a pas dit {mot}");
+    assert!(
+        lignes.any(|l| l.unwrap() == mot),
+        "le fils n'a pas dit {mot}"
+    );
 }
 
 #[test]
 fn programme_fils() {
-    let Some(role) = std::env::var_os(FILS) else { return };
+    let Some(role) = std::env::var_os(FILS) else {
+        return;
+    };
     let lieu = PathBuf::from(std::env::var_os("ABASSMAT_ESSAI_LIEU").unwrap());
     let (donnees, travail) = (lieu.join("données"), lieu.join("provisoire"));
     println!("\nPRET");
     match role.to_str().unwrap() {
         "copier" => loop {
-            let p = Base::ouvrir(&donnees).unwrap().preparer_copie(&travail).unwrap();
+            let p = Base::ouvrir(&donnees)
+                .unwrap()
+                .preparer_copie(&travail)
+                .unwrap();
             livrer(&p, &lieu.join("clé/copie.abbmat")).unwrap();
         },
         "effacer" => {
             let _ = Base::tout_effacer(&mut None, &donnees, &donnees.join("provisoire"));
         }
         "restaurer" => {
-            let copies = ["a", "b"].map(|n| controler(&lieu.join(format!("clé/{n}.abbmat")), &travail).unwrap());
+            let copies = ["a", "b"]
+                .map(|n| controler(&lieu.join(format!("clé/{n}.abbmat")), &travail).unwrap());
             let mut base = None;
             println!("\nBOUCLE");
             loop {
@@ -648,16 +920,28 @@ fn programme_fils() {
         }
         // Les trois essais suivants tournent avec un vrai petit disque monté sur un des dossiers.
         "clé pleine" => {
-            let p = Base::ouvrir(&donnees).unwrap().preparer_copie(&travail).unwrap();
+            let p = Base::ouvrir(&donnees)
+                .unwrap()
+                .preparer_copie(&travail)
+                .unwrap();
             fs::write(lieu.join("clé/copie.abbmat"), "ancienne").unwrap();
-            assert_eq!(code(livrer(&p, &lieu.join("clé/copie.abbmat"))), Code::DisquePlein);
-            assert_eq!(fs::read(lieu.join("clé/copie.abbmat")).unwrap(), b"ancienne");
+            assert_eq!(
+                code(livrer(&p, &lieu.join("clé/copie.abbmat"))),
+                Code::DisquePlein
+            );
+            assert_eq!(
+                fs::read(lieu.join("clé/copie.abbmat")).unwrap(),
+                b"ancienne"
+            );
             assert_eq!(fs::read_dir(lieu.join("clé")).unwrap().count(), 1);
         }
         "travail plein" => {
             let b = Base::ouvrir(&donnees).unwrap();
             assert_eq!(code(b.preparer_copie(&travail)), Code::DisquePlein);
-            assert_eq!(code(controler(&lieu.join("clé/a.abbmat"), &travail)), Code::DisquePlein);
+            assert_eq!(
+                code(controler(&lieu.join("clé/a.abbmat"), &travail)),
+                Code::DisquePlein
+            );
         }
         // Assez de place pour ouvrir la base, pas pour en garder une copie.
         "données pleines" => {
@@ -665,10 +949,18 @@ fn programme_fils() {
             let avant = etat(&Base::ouvrir(&donnees).unwrap());
             for n in ["a", "b"] {
                 let c = controler(&lieu.join(format!("clé/{n}.abbmat")), &travail).unwrap();
-                assert_eq!(code(Base::restaurer(&mut None, &donnees, &travail, &c)), Code::DisquePlein);
+                assert_eq!(
+                    code(Base::restaurer(&mut None, &donnees, &travail, &c)),
+                    Code::DisquePlein
+                );
                 assert!(etat(&Base::ouvrir(&donnees).unwrap()) == avant);
             }
-            assert!(!fs::read_dir(&donnees).unwrap().any(|f| f.unwrap().file_name().to_str().unwrap().starts_with("donnees-avant")));
+            assert!(!fs::read_dir(&donnees).unwrap().any(|f| f
+                .unwrap()
+                .file_name()
+                .to_str()
+                .unwrap()
+                .starts_with("donnees-avant")));
         }
         autre => panic!("{autre}"),
     }
@@ -690,7 +982,11 @@ fn coupure_pendant_une_copie() {
         assert!(a.etat() == attendu);
     }
     a.copier("copie.abbmat").unwrap();
-    assert_eq!(fs::read_dir(a.cle("")).unwrap().count(), 1, "le reste de la coupure est effacé");
+    assert_eq!(
+        fs::read_dir(a.cle("")).unwrap().count(),
+        1,
+        "le reste de la coupure est effacé"
+    );
 }
 
 #[test]
@@ -710,7 +1006,10 @@ fn coupure_pendant_une_restauration() {
         // Les copies sont contrôlées : l'attente ne compte plus que des remplacements.
         attendre_mot(&mut fils, "BOUCLE");
         std::thread::sleep(Duration::from_millis(5 + essai * 41));
-        assert!(fils.try_wait().unwrap().is_none(), "le fils s'est arrêté seul, essai {essai}");
+        assert!(
+            fils.try_wait().unwrap().is_none(),
+            "le fils s'est arrêté seul, essai {essai}"
+        );
         fils.kill().unwrap();
         fils.wait().unwrap();
         let e = a.etat();
@@ -749,23 +1048,49 @@ fn coupure_pendant_l_effacement() {
 #[test]
 fn disque_plein() {
     let essayer = |role: &str, dossier: &str, taille: &str| {
-        let a = Poste::avec(&dossier_a(), None, &[(cle(2025, 1, Face::Recto), photo(1, 5_000_000))]);
+        let a = Poste::avec(
+            &dossier_a(),
+            None,
+            &[(cle(2025, 1, Face::Recto), photo(1, 5_000_000))],
+        );
         let b = poste_b();
         a.copier("a.abbmat").unwrap();
         b.copier("b.abbmat").unwrap();
         fs::copy(b.cle("b.abbmat"), a.cle("b.abbmat")).unwrap();
-        fs::copy(a.donnees().join(FICHIER), a.lieu.path().join("modèle.sqlite")).unwrap();
+        fs::copy(
+            a.donnees().join(FICHIER),
+            a.lieu.path().join("modèle.sqlite"),
+        )
+        .unwrap();
         let ou = a.lieu.path().join(dossier);
         // Un espace à part, où un programme ordinaire peut monter un petit disque sans toucher à l'ordinateur.
         let mut c = Command::new("unshare");
-        c.args(["-rm", "sh", "-c", r#"mount -t tmpfs -o size="$1" tmpfs "$2" || exit 77; shift 2; exec "$@""#, "sh", taille]).arg(ou);
-        c.arg(std::env::current_exe().unwrap()).args(["--exact", "programme_fils", "--nocapture"]);
-        let r = c.env(FILS, role).env("ABASSMAT_ESSAI_LIEU", a.lieu.path()).output().unwrap();
+        c.args([
+            "-rm",
+            "sh",
+            "-c",
+            r#"mount -t tmpfs -o size="$1" tmpfs "$2" || exit 77; shift 2; exec "$@""#,
+            "sh",
+            taille,
+        ])
+        .arg(ou);
+        c.arg(std::env::current_exe().unwrap())
+            .args(["--exact", "programme_fils", "--nocapture"]);
+        let r = c
+            .env(FILS, role)
+            .env("ABASSMAT_ESSAI_LIEU", a.lieu.path())
+            .output()
+            .unwrap();
         if r.status.code() == Some(77) || !String::from_utf8_lossy(&r.stdout).contains("PRET") {
             println!("petit disque impossible ici, essai « {role} » non fait");
             return;
         }
-        assert!(r.status.success(), "{role} : {}{}", String::from_utf8_lossy(&r.stdout), String::from_utf8_lossy(&r.stderr));
+        assert!(
+            r.status.success(),
+            "{role} : {}{}",
+            String::from_utf8_lossy(&r.stdout),
+            String::from_utf8_lossy(&r.stderr)
+        );
         println!("« {role} » fait");
     };
     essayer("clé pleine", "clé", "3m");

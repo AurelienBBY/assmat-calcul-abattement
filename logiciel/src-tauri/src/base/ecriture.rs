@@ -25,7 +25,9 @@ impl Base {
     /// Tout ou rien : la moindre erreur annule l'ensemble.
     pub(super) fn ecrire(&mut self, f: impl FnOnce(&Transaction) -> Resultat<()>) -> Resultat<()> {
         self.reprendre_journal()?;
-        let tx = self.cx.transaction_with_behavior(TransactionBehavior::Immediate)?;
+        let tx = self
+            .cx
+            .transaction_with_behavior(TransactionBehavior::Immediate)?;
         f(&tx)?;
         tx.commit()?;
         self.alleger_journal();
@@ -63,7 +65,11 @@ impl Base {
                 faire(tx, "UPDATE annee SET rang = annee WHERE rang <> annee", [])?;
             }
             if !l.mois.is_empty() {
-                faire(tx, "UPDATE mois SET rang = annee * 12 + mois WHERE rang <> annee * 12 + mois", [])?;
+                faire(
+                    tx,
+                    "UPDATE mois SET rang = annee * 12 + mois WHERE rang <> annee * 12 + mois",
+                    [],
+                )?;
             }
             Ok(())
         })
@@ -75,12 +81,25 @@ impl Base {
     }
 
     /// Reprise de l'ancien outil, en une seule fois. `base` absente : celle d'avant reste.
-    pub fn enregistrer_reprise(&mut self, d: &Dossier, base: Option<&Dossier>, photos: &[PhotoReprise]) -> Resultat<()> {
-        sans_doublon(photos.iter().map(|p| (p.annee, p.mois, p.face == Face::Recto)))?;
+    pub fn enregistrer_reprise(
+        &mut self,
+        d: &Dossier,
+        base: Option<&Dossier>,
+        photos: &[PhotoReprise],
+    ) -> Resultat<()> {
+        sans_doublon(
+            photos
+                .iter()
+                .map(|p| (p.annee, p.mois, p.face == Face::Recto)),
+        )?;
         self.remplacer(d, Some((base, photos)))
     }
 
-    fn remplacer(&mut self, d: &Dossier, reprise: Option<(Option<&Dossier>, &[PhotoReprise])>) -> Resultat<()> {
+    fn remplacer(
+        &mut self,
+        d: &Dossier,
+        reprise: Option<(Option<&Dossier>, &[PhotoReprise])>,
+    ) -> Resultat<()> {
         verifier_dossier(d)?;
         self.ecrire(|tx| {
             faire(tx, "DELETE FROM reprise_photo", [])?;
@@ -151,7 +170,12 @@ fn poser(tx: &Transaction, d: &Dossier) -> Resultat<()> {
     Ok(())
 }
 
-fn identite(tx: &Transaction, prenom: &Libelle, nom: &Libelle, employeur: &Libelle) -> Resultat<()> {
+fn identite(
+    tx: &Transaction,
+    prenom: &Libelle,
+    nom: &Libelle,
+    employeur: &Libelle,
+) -> Resultat<()> {
     faire(
         tx,
         "INSERT OR REPLACE INTO assistante (id, prenom, nom, employeur) VALUES (1, ?, ?, ?)",
@@ -172,7 +196,11 @@ fn reglages(tx: &Transaction, r: &Reglages) -> Resultat<()> {
 fn smic_ajoutes(tx: &Transaction, l: &[SmicAjoute]) -> Resultat<()> {
     faire(tx, "DELETE FROM smic_ajoute", [])?;
     for (rang, s) in (0i64..).zip(l) {
-        faire(tx, "INSERT INTO smic_ajoute (rang, du, montant_centimes) VALUES (?, ?, ?)", params![rang, s.du, s.montant])?;
+        faire(
+            tx,
+            "INSERT INTO smic_ajoute (rang, du, montant_centimes) VALUES (?, ?, ?)",
+            params![rang, s.du, s.montant],
+        )?;
     }
     Ok(())
 }
@@ -189,7 +217,11 @@ fn enfant(tx: &Transaction, e: &Enfant) -> Resultat<()> {
     faire(tx, "DELETE FROM horaire WHERE enfant = ?", [&e.id])?;
     faire(tx, "DELETE FROM periode_enfant WHERE enfant = ?", [&e.id])?;
     for (rang, h) in (0i64..).zip(&e.horaires) {
-        faire(tx, "INSERT INTO horaire (enfant, rang, du) VALUES (?, ?, ?)", params![e.id, rang, h.du])?;
+        faire(
+            tx,
+            "INSERT INTO horaire (enfant, rang, du) VALUES (?, ?, ?)",
+            params![e.id, rang, h.du],
+        )?;
         for (jour, c) in (1i64..).zip(&h.semaine) {
             if let Some(c) = c {
                 faire(
@@ -200,7 +232,10 @@ fn enfant(tx: &Transaction, e: &Enfant) -> Resultat<()> {
             }
         }
     }
-    for (genre, periodes) in [("salaire-majore", &e.salaire_majore), ("repas-fournis", &e.repas_fournis)] {
+    for (genre, periodes) in [
+        ("salaire-majore", &e.salaire_majore),
+        ("repas-fournis", &e.repas_fournis),
+    ] {
         for (rang, p) in (0i64..).zip(periodes) {
             faire(
                 tx,
@@ -252,7 +287,11 @@ fn annee(tx: &Transaction, a: &Annee, rang: i64) -> Resultat<()> {
 
 /// Remplace le mois entier : supprimer sa ligne emporte ses jours, présences et réunions.
 fn mois(tx: &Transaction, m: &Mois, rang: i64) -> Resultat<()> {
-    faire(tx, "DELETE FROM mois WHERE annee = ? AND mois = ?", params![m.annee, m.mois])?;
+    faire(
+        tx,
+        "DELETE FROM mois WHERE annee = ? AND mois = ?",
+        params![m.annee, m.mois],
+    )?;
     faire(
         tx,
         "INSERT INTO mois (annee, mois, rang, net_imposable_centimes, indemnites_centimes, presences_validees, cloture, modifie_le, supprime_le)
@@ -260,7 +299,11 @@ fn mois(tx: &Transaction, m: &Mois, rang: i64) -> Resultat<()> {
         params![m.annee, m.mois, rang, m.net_imposable, m.indemnites, m.presences_validees, m.cloture, m.modifie_le, m.supprime_le],
     )?;
     for (rang, lundi) in (0i64..).zip(&m.semaines_relues) {
-        faire(tx, "INSERT INTO semaine_relue (annee, mois, rang, lundi) VALUES (?, ?, ?, ?)", params![m.annee, m.mois, rang, lundi])?;
+        faire(
+            tx,
+            "INSERT INTO semaine_relue (annee, mois, rang, lundi) VALUES (?, ?, ?, ?)",
+            params![m.annee, m.mois, rang, lundi],
+        )?;
     }
     for (rang, j) in (0i64..).zip(&m.jours) {
         faire(

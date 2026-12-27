@@ -19,7 +19,10 @@ fn type_photo(contenu: &[u8]) -> Option<TypePhoto> {
 }
 
 fn empreinte(contenu: &[u8]) -> String {
-    Sha256::digest(contenu).iter().map(|o| format!("{o:02x}")).collect()
+    Sha256::digest(contenu)
+        .iter()
+        .map(|o| format!("{o:02x}"))
+        .collect()
 }
 
 /// Relit chaque photo en entier. Rend leur nombre.
@@ -28,11 +31,19 @@ pub(super) fn verifier_toutes(cx: &Connection) -> Resultat<u32> {
     let mut lignes = requete.query([])?;
     let mut nombre = 0;
     while let Some(l) = lignes.next()? {
-        let (annee, mois, face): (NumeroAnnee, NumeroMois, Face) = (l.get(0)?, l.get(1)?, l.get(2)?);
+        let (annee, mois, face): (NumeroAnnee, NumeroMois, Face) =
+            (l.get(0)?, l.get(1)?, l.get(2)?);
         let (type_, attendue): (TypePhoto, String) = (l.get(3)?, l.get(4)?);
-        let contenu = l.get_ref(5)?.as_blob().map_err(|_| Erreur::abime("photo sans contenu"))?;
+        let contenu = l
+            .get_ref(5)?
+            .as_blob()
+            .map_err(|_| Erreur::abime("photo sans contenu"))?;
         if type_photo(contenu) != Some(type_) || empreinte(contenu) != attendue {
-            let face = if face == Face::Recto { "recto" } else { "verso" };
+            let face = if face == Face::Recto {
+                "recto"
+            } else {
+                "verso"
+            };
             return Err(Erreur::nouvelle(
                 Code::FichierAbime,
                 format!(
@@ -51,7 +62,8 @@ pub(super) fn verifier_toutes(cx: &Connection) -> Resultat<u32> {
 impl Base {
     pub fn ecrire_photo(&mut self, r: ReferencePhoto, contenu: &[u8]) -> Resultat<InfoPhoto> {
         let refus = |message| Erreur::nouvelle(Code::PhotoRefusee, message, "");
-        let type_ = type_photo(contenu).ok_or_else(|| refus("Ce fichier n'est pas une photo JPEG ou PNG."))?;
+        let type_ = type_photo(contenu)
+            .ok_or_else(|| refus("Ce fichier n'est pas une photo JPEG ou PNG."))?;
         if contenu.len() > PHOTO_MAX {
             return Err(refus("Cette photo est trop lourde."));
         }
@@ -68,10 +80,22 @@ impl Base {
             )?;
             Ok(())
         })?;
-        Ok(InfoPhoto { annee: r.annee, mois: r.mois, face: r.face, type_, octets, modifie_le: r.modifie_le })
+        Ok(InfoPhoto {
+            annee: r.annee,
+            mois: r.mois,
+            face: r.face,
+            type_,
+            octets,
+            modifie_le: r.modifie_le,
+        })
     }
 
-    pub fn lire_photo(&self, annee: NumeroAnnee, mois: NumeroMois, face: Face) -> Resultat<Vec<u8>> {
+    pub fn lire_photo(
+        &self,
+        annee: NumeroAnnee,
+        mois: NumeroMois,
+        face: Face,
+    ) -> Resultat<Vec<u8>> {
         let (contenu, attendue): (Vec<u8>, String) = self
             .cx
             .query_row(
@@ -92,9 +116,17 @@ impl Base {
     }
 
     /// Sans effet si la photo n'existe pas.
-    pub fn supprimer_photo(&mut self, annee: NumeroAnnee, mois: NumeroMois, face: Face) -> Resultat<()> {
+    pub fn supprimer_photo(
+        &mut self,
+        annee: NumeroAnnee,
+        mois: NumeroMois,
+        face: Face,
+    ) -> Resultat<()> {
         self.ecrire(|tx| {
-            tx.execute("DELETE FROM photo WHERE annee = ? AND mois = ? AND face = ?", params![annee, mois, face])?;
+            tx.execute(
+                "DELETE FROM photo WHERE annee = ? AND mois = ? AND face = ?",
+                params![annee, mois, face],
+            )?;
             Ok(())
         })
     }

@@ -10,7 +10,10 @@ use serde::Serialize;
 use tauri::{AppHandle, Emitter, Manager, Runtime, State, WebviewWindow};
 use tauri_plugin_dialog::{DialogExt, FileDialogBuilder, FilePath};
 
-use crate::base::{controler, livrer, derniere_copie, nom_propose, noter, noter_copie, Base, Code, CopieFaite, Erreur, EtatGarde, Preparee, ResumeCopie, Resultat};
+use crate::base::{
+    controler, derniere_copie, livrer, nom_propose, noter, noter_copie, Base, Code, CopieFaite,
+    Erreur, EtatGarde, Preparee, Resultat, ResumeCopie,
+};
 use crate::commandes::{signaler, Etat};
 
 const EXTENSION: &str = "abbmat";
@@ -40,7 +43,12 @@ pub struct CopieOuverte {
 
 /// Place manquante : les copies ouvertes plus tôt, gardées pour rien, laissent la leur ; puis un second essai.
 /// `sauf` : celle dont on a besoin.
-fn avec_place<T>(dossier: &Path, ouvertes: &mut HashMap<String, Preparee>, sauf: &str, f: impl Fn(&HashMap<String, Preparee>, &Path) -> Resultat<T>) -> Resultat<T> {
+fn avec_place<T>(
+    dossier: &Path,
+    ouvertes: &mut HashMap<String, Preparee>,
+    sauf: &str,
+    f: impl Fn(&HashMap<String, Preparee>, &Path) -> Resultat<T>,
+) -> Resultat<T> {
     let lieu = provisoire(dossier)?;
     match f(ouvertes, &lieu) {
         Err(e) if e.code == Code::DisquePlein => {
@@ -49,7 +57,11 @@ fn avec_place<T>(dossier: &Path, ouvertes: &mut HashMap<String, Preparee>, sauf:
             for f in fs::read_dir(&lieu)? {
                 let f = f?.path();
                 if Some(&f) != garde.as_ref() {
-                    let _ = if f.is_dir() { fs::remove_dir_all(&f) } else { fs::remove_file(&f) };
+                    let _ = if f.is_dir() {
+                        fs::remove_dir_all(&f)
+                    } else {
+                        fs::remove_file(&f)
+                    };
                 }
             }
             f(ouvertes, &lieu)
@@ -90,13 +102,19 @@ fn choix_d_essai(_: &Path, _: Option<&str>) -> Option<Option<PathBuf>> {
 }
 
 fn boite<R: Runtime>(fenetre: &WebviewWindow<R>, titre: &str) -> FileDialogBuilder<R> {
-    fenetre.dialog().file().set_parent(fenetre).set_title(titre).add_filter("Copie AB'assmat", &[EXTENSION])
+    fenetre
+        .dialog()
+        .file()
+        .set_parent(fenetre)
+        .set_title(titre)
+        .add_filter("Copie AB'assmat", &[EXTENSION])
 }
 fn chemin(f: Option<FilePath>) -> Option<PathBuf> {
     f.and_then(|f| f.into_path().ok())
 }
 fn est_une_copie(f: &Path) -> bool {
-    f.extension().is_some_and(|e| e.eq_ignore_ascii_case(EXTENSION))
+    f.extension()
+        .is_some_and(|e| e.eq_ignore_ascii_case(EXTENSION))
 }
 
 /// Selon le système, la boîte de dialogue n'ajoute pas toujours l'extension. Elle n'a alors pas pu demander s'il
@@ -105,9 +123,18 @@ fn avec_extension(f: PathBuf) -> PathBuf {
     if est_une_copie(&f) {
         return f;
     }
-    let base = f.file_name().map(|n| n.to_string_lossy().into_owned()).unwrap_or_default();
+    let base = f
+        .file_name()
+        .map(|n| n.to_string_lossy().into_owned())
+        .unwrap_or_default();
     (1u32..)
-        .map(|n| f.with_file_name(if n == 1 { format!("{base}.{EXTENSION}") } else { format!("{base} ({n}).{EXTENSION}") }))
+        .map(|n| {
+            f.with_file_name(if n == 1 {
+                format!("{base}.{EXTENSION}")
+            } else {
+                format!("{base} ({n}).{EXTENSION}")
+            })
+        })
         .find(|c| !c.exists())
         .unwrap_or(f)
 }
@@ -115,15 +142,33 @@ fn avec_extension(f: PathBuf) -> PathBuf {
 // --- Commandes
 
 #[tauri::command(async)]
-pub fn copie_faire<R: Runtime>(fenetre: WebviewWindow<R>, etat: State<'_, Etat>, copies: State<'_, Copies>) -> Resultat<Option<CopieFaite>> {
-    let nom = etat.avec("copie_faire", |b| Ok(nom_propose(b.lire_dossier()?.prenom.as_str(), &b.date_locale()?)))?;
+pub fn copie_faire<R: Runtime>(
+    fenetre: WebviewWindow<R>,
+    etat: State<'_, Etat>,
+    copies: State<'_, Copies>,
+) -> Resultat<Option<CopieFaite>> {
+    let nom = etat.avec("copie_faire", |b| {
+        Ok(nom_propose(
+            b.lire_dossier()?.prenom.as_str(),
+            &b.date_locale()?,
+        ))
+    })?;
     let dossier = etat.dossier()?;
-    let choix = choix_d_essai(dossier, Some(&nom))
-        .unwrap_or_else(|| chemin(boite(&fenetre, "Faire une copie").set_file_name(&nom).blocking_save_file()));
-    let Some(vers) = choix.map(avec_extension) else { return Ok(None) };
+    let choix = choix_d_essai(dossier, Some(&nom)).unwrap_or_else(|| {
+        chemin(
+            boite(&fenetre, "Faire une copie")
+                .set_file_name(&nom)
+                .blocking_save_file(),
+        )
+    });
+    let Some(vers) = choix.map(avec_extension) else {
+        return Ok(None);
+    };
     let mut ouvertes = prendre(&copies.ouvertes);
     // La base n'est retenue que le temps de la lire : sur une clé lente, la saisie continue pendant l'écriture.
-    let p = etat.avec("copie_faire", |b| avec_place(dossier, &mut ouvertes, "", |_, lieu| b.preparer_copie(lieu)))?;
+    let p = etat.avec("copie_faire", |b| {
+        avec_place(dossier, &mut ouvertes, "", |_, lieu| b.preparer_copie(lieu))
+    })?;
     let r = signaler(dossier, "copie_faire", livrer(&p, &vers));
     let _ = fs::remove_file(&p.fichier);
     let faite = r?;
@@ -142,16 +187,33 @@ pub fn copie_derniere(etat: State<'_, Etat>) -> Resultat<Option<CopieFaite>> {
 fn ouvrir(etat: &Etat, copies: &Copies, fichier: &Path) -> Resultat<CopieOuverte> {
     let dossier = etat.dossier()?;
     let mut ouvertes = prendre(&copies.ouvertes);
-    let p = signaler(dossier, "copie_ouvrir", avec_place(dossier, &mut ouvertes, "", |_, lieu| controler(fichier, lieu)))?;
+    let p = signaler(
+        dossier,
+        "copie_ouvrir",
+        avec_place(dossier, &mut ouvertes, "", |_, lieu| {
+            controler(fichier, lieu)
+        }),
+    )?;
     let reference = p.empreinte.clone();
-    let nom_fichier = fichier.file_name().map(|n| n.to_string_lossy().into_owned()).unwrap_or_default();
-    let ouverte = CopieOuverte { reference: reference.clone(), nom_fichier, resume: p.resume.clone() };
+    let nom_fichier = fichier
+        .file_name()
+        .map(|n| n.to_string_lossy().into_owned())
+        .unwrap_or_default();
+    let ouverte = CopieOuverte {
+        reference: reference.clone(),
+        nom_fichier,
+        resume: p.resume.clone(),
+    };
     ouvertes.insert(reference, p);
     Ok(ouverte)
 }
 
 #[tauri::command(async)]
-pub fn copie_choisir<R: Runtime>(fenetre: WebviewWindow<R>, etat: State<'_, Etat>, copies: State<'_, Copies>) -> Resultat<Option<CopieOuverte>> {
+pub fn copie_choisir<R: Runtime>(
+    fenetre: WebviewWindow<R>,
+    etat: State<'_, Etat>,
+    copies: State<'_, Copies>,
+) -> Resultat<Option<CopieOuverte>> {
     choix_d_essai(etat.dossier()?, None)
         .unwrap_or_else(|| chemin(boite(&fenetre, "Ouvrir une copie").blocking_pick_file()))
         .map(|f| ouvrir(&etat, &copies, &f))
@@ -159,29 +221,52 @@ pub fn copie_choisir<R: Runtime>(fenetre: WebviewWindow<R>, etat: State<'_, Etat
 }
 
 #[tauri::command(async)]
-pub fn copie_demandee(etat: State<'_, Etat>, copies: State<'_, Copies>) -> Resultat<Option<CopieOuverte>> {
+pub fn copie_demandee(
+    etat: State<'_, Etat>,
+    copies: State<'_, Copies>,
+) -> Resultat<Option<CopieOuverte>> {
     let f = prendre(&copies.demandees).pop_front();
     f.map(|f| ouvrir(&etat, &copies, &f)).transpose()
 }
 
 #[tauri::command(async)]
-pub fn copie_restaurer(etat: State<'_, Etat>, copies: State<'_, Copies>, reference: String) -> Resultat<()> {
+pub fn copie_restaurer(
+    etat: State<'_, Etat>,
+    copies: State<'_, Copies>,
+    reference: String,
+) -> Resultat<()> {
     let mut ouvertes = prendre(&copies.ouvertes);
-    let absente = || Erreur::nouvelle(Code::Introuvable, "Cette copie n'est plus ouverte. Choisissez-la de nouveau.", "");
+    let absente = || {
+        Erreur::nouvelle(
+            Code::Introuvable,
+            "Cette copie n'est plus ouverte. Choisissez-la de nouveau.",
+            "",
+        )
+    };
     etat.agir("copie_restaurer", |base, dossier| {
         let base = Mutex::new(base);
         avec_place(dossier, &mut ouvertes, &reference, |ouvertes, lieu| {
-            Base::restaurer(&mut prendre(&base), dossier, lieu, ouvertes.get(&reference).ok_or_else(absente)?)
+            Base::restaurer(
+                &mut prendre(&base),
+                dossier,
+                lieu,
+                ouvertes.get(&reference).ok_or_else(absente)?,
+            )
         })
     })
 }
 
 #[tauri::command(async)]
-pub fn copie_annuler_restauration(etat: State<'_, Etat>, copies: State<'_, Copies>) -> Resultat<bool> {
+pub fn copie_annuler_restauration(
+    etat: State<'_, Etat>,
+    copies: State<'_, Copies>,
+) -> Resultat<bool> {
     let mut ouvertes = prendre(&copies.ouvertes);
     etat.agir("copie_annuler_restauration", |base, dossier| {
         let base = Mutex::new(base);
-        avec_place(dossier, &mut ouvertes, "", |_, lieu| Base::annuler_restauration(&mut prendre(&base), dossier, lieu))
+        avec_place(dossier, &mut ouvertes, "", |_, lieu| {
+            Base::annuler_restauration(&mut prendre(&base), dossier, lieu)
+        })
     })
 }
 
@@ -199,24 +284,40 @@ pub fn copie_etats(etat: State<'_, Etat>, copies: State<'_, Copies>) -> Resultat
 }
 
 #[tauri::command(async)]
-pub fn copie_remettre_etat(etat: State<'_, Etat>, copies: State<'_, Copies>, reference: String) -> Resultat<()> {
+pub fn copie_remettre_etat(
+    etat: State<'_, Etat>,
+    copies: State<'_, Copies>,
+    reference: String,
+) -> Resultat<()> {
     let mut ouvertes = prendre(&copies.ouvertes);
     etat.agir("copie_remettre_etat", |base, dossier| {
         let base = Mutex::new(base);
-        avec_place(dossier, &mut ouvertes, "", |_, lieu| Base::remettre_etat(&mut prendre(&base), dossier, lieu, &reference))
+        avec_place(dossier, &mut ouvertes, "", |_, lieu| {
+            Base::remettre_etat(&mut prendre(&base), dossier, lieu, &reference)
+        })
     })
 }
 
 #[tauri::command(async)]
-pub fn copie_oublier_etat(etat: State<'_, Etat>, copies: State<'_, Copies>, reference: String) -> Resultat<()> {
+pub fn copie_oublier_etat(
+    etat: State<'_, Etat>,
+    copies: State<'_, Copies>,
+    reference: String,
+) -> Resultat<()> {
     let _une_a_la_fois = prendre(&copies.ouvertes);
     let dossier = etat.dossier()?;
-    etat.avec("copie_oublier_etat", |b| b.oublier_etat(dossier, &reference))
+    etat.avec("copie_oublier_etat", |b| {
+        b.oublier_etat(dossier, &reference)
+    })
 }
 
 /// Les copies ouvertes partent aussi : elles contiennent les mêmes données.
 #[tauri::command(async)]
-pub fn tout_effacer<R: Runtime>(fenetre: WebviewWindow<R>, etat: State<'_, Etat>, copies: State<'_, Copies>) -> Resultat<()> {
+pub fn tout_effacer<R: Runtime>(
+    fenetre: WebviewWindow<R>,
+    etat: State<'_, Etat>,
+    copies: State<'_, Copies>,
+) -> Resultat<()> {
     let mut ouvertes = prendre(&copies.ouvertes);
     ouvertes.clear();
     prendre(&copies.demandees).clear();
@@ -225,11 +326,17 @@ pub fn tout_effacer<R: Runtime>(fenetre: WebviewWindow<R>, etat: State<'_, Etat>
     fs::write(&repere, "")?;
     let r = etat.agir("tout_effacer", |base, dossier| {
         let base = Mutex::new(base);
-        avec_place(dossier, &mut ouvertes, "", |_, lieu| Base::tout_effacer(&mut prendre(&base), dossier, lieu))
+        avec_place(dossier, &mut ouvertes, "", |_, lieu| {
+            Base::tout_effacer(&mut prendre(&base), dossier, lieu)
+        })
     });
     // Un échec peut laisser les données entières : la navigation reste alors aussi.
     let intactes = r.is_err()
-        && etat.avec("tout_effacer", |b| b.lire_dossier()).map_or(true, |d| !(d.mois.is_empty() && d.enfants.is_empty() && d.prenom.as_str().is_empty()));
+        && etat
+            .avec("tout_effacer", |b| b.lire_dossier())
+            .map_or(true, |d| {
+                !(d.mois.is_empty() && d.enfants.is_empty() && d.prenom.as_str().is_empty())
+            });
     if intactes {
         let _ = fs::remove_file(&repere);
     } else {
@@ -247,14 +354,19 @@ fn finir_navigation<R: Runtime>(fenetre: &WebviewWindow<R>, repere: &Path) {
         }
         Err(_) => {
             if let Some(dossier) = repere.parent() {
-                noter(dossier, "données de navigation à effacer à la prochaine ouverture");
+                noter(
+                    dossier,
+                    "données de navigation à effacer à la prochaine ouverture",
+                );
             }
         }
     }
 }
 /// À l'ouverture, si le premier passage n'est pas allé au bout.
 pub fn reprendre_navigation<R: Runtime>(app: &AppHandle<R>) {
-    let Ok(repere) = app.state::<Etat>().dossier().map(|d| d.join(NAVIGATION)) else { return };
+    let Ok(repere) = app.state::<Etat>().dossier().map(|d| d.join(NAVIGATION)) else {
+        return;
+    };
     if let (true, Some(fenetre)) = (repere.exists(), app.get_webview_window("main")) {
         finir_navigation(&fenetre, &repere);
     }
@@ -278,8 +390,14 @@ fn devant<R: Runtime>(app: &AppHandle<R>) {
 }
 
 /// Premier fichier « .abbmat » parmi les arguments ; `lieu` : dossier de départ, pour un chemin relatif.
-fn dans_les_arguments<'a>(arguments: impl Iterator<Item = &'a Path>, lieu: &Path) -> Option<PathBuf> {
-    arguments.skip(1).find(|a| est_une_copie(a)).map(|a| lieu.join(a))
+fn dans_les_arguments<'a>(
+    arguments: impl Iterator<Item = &'a Path>,
+    lieu: &Path,
+) -> Option<PathBuf> {
+    arguments
+        .skip(1)
+        .find(|a| est_une_copie(a))
+        .map(|a| lieu.join(a))
 }
 
 pub fn ouverture_au_demarrage<R: Runtime>(app: &AppHandle<R>) {

@@ -31,8 +31,16 @@ pub struct Erreur {
 pub type Resultat<T> = Result<T, Erreur>;
 
 impl Erreur {
-    pub fn nouvelle(code: Code, message: impl Into<Cow<'static, str>>, cause: impl Into<String>) -> Self {
-        Self { code, message: message.into(), cause: cause.into() }
+    pub fn nouvelle(
+        code: Code,
+        message: impl Into<Cow<'static, str>>,
+        cause: impl Into<String>,
+    ) -> Self {
+        Self {
+            code,
+            message: message.into(),
+            cause: cause.into(),
+        }
     }
     pub fn abime(cause: impl Into<String>) -> Self {
         Self::nouvelle(
@@ -77,7 +85,11 @@ impl Erreur {
         )
     }
     pub fn refusee(cause: impl Into<String>) -> Self {
-        Self::nouvelle(Code::Autre, "Ces données ne sont pas valables. Rien n'a été enregistré.", cause)
+        Self::nouvelle(
+            Code::Autre,
+            "Ces données ne sont pas valables. Rien n'a été enregistré.",
+            cause,
+        )
     }
     pub fn autre(cause: impl Into<String>) -> Self {
         Self::nouvelle(
@@ -103,13 +115,24 @@ impl From<rusqlite::Error> for Erreur {
         use rusqlite::Error as E;
         match &e {
             E::SqliteFailure(f, detail) => {
-                let mut cause = format!("SQLite {} ({})", f.extended_code, ffi::code_to_str(f.extended_code));
+                let mut cause = format!(
+                    "SQLite {} ({})",
+                    f.extended_code,
+                    ffi::code_to_str(f.extended_code)
+                );
                 match (f.code, f.extended_code) {
                     (ErrorCode::DatabaseCorrupt | ErrorCode::NotADatabase, _)
                     | (_, ffi::SQLITE_IOERR_CORRUPTFS) => Self::abime(cause),
-                    (ErrorCode::DatabaseBusy | ErrorCode::DatabaseLocked, _) => Self::deja_ouvert(cause),
-                    (ErrorCode::DiskFull, _) | (_, ffi::SQLITE_IOERR_SHMSIZE) => Self::disque_plein(cause),
-                    (ErrorCode::ReadOnly | ErrorCode::CannotOpen | ErrorCode::PermissionDenied, _) => Self::lecture_seule(cause),
+                    (ErrorCode::DatabaseBusy | ErrorCode::DatabaseLocked, _) => {
+                        Self::deja_ouvert(cause)
+                    }
+                    (ErrorCode::DiskFull, _) | (_, ffi::SQLITE_IOERR_SHMSIZE) => {
+                        Self::disque_plein(cause)
+                    }
+                    (
+                        ErrorCode::ReadOnly | ErrorCode::CannotOpen | ErrorCode::PermissionDenied,
+                        _,
+                    ) => Self::lecture_seule(cause),
                     (ErrorCode::ConstraintViolation | ErrorCode::TooBig, _) => {
                         // Ce détail ne cite que la règle ou la colonne, jamais la valeur.
                         cause.extend(detail.iter().flat_map(|d| [" ", d.as_str()]));
@@ -121,7 +144,9 @@ impl From<rusqlite::Error> for Erreur {
             // Une valeur lue que le logiciel n'aurait jamais écrite.
             E::FromSqlConversionFailure(colonne, ..)
             | E::InvalidColumnType(colonne, ..)
-            | E::IntegralValueOutOfRange(colonne, _) => Self::abime(format!("valeur inattendue, colonne {colonne}")),
+            | E::IntegralValueOutOfRange(colonne, _) => {
+                Self::abime(format!("valeur inattendue, colonne {colonne}"))
+            }
             _ => Self::autre("demande à la base mal formée"),
         }
     }
@@ -129,7 +154,9 @@ impl From<rusqlite::Error> for Erreur {
 
 impl From<std::io::Error> for Erreur {
     fn from(e: std::io::Error) -> Self {
-        use std::io::ErrorKind::{PermissionDenied, QuotaExceeded, ReadOnlyFilesystem, StorageFull};
+        use std::io::ErrorKind::{
+            PermissionDenied, QuotaExceeded, ReadOnlyFilesystem, StorageFull,
+        };
         let cause = format!("fichier : {:?}, système {:?}", e.kind(), e.raw_os_error());
         match e.kind() {
             StorageFull | QuotaExceeded => Self::disque_plein(cause),

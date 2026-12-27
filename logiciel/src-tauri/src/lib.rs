@@ -64,8 +64,9 @@ pub fn contexte<R: Runtime>() -> Context<R> {
 /// Démarre le logiciel.
 pub fn run() {
     // L'instance unique passe en premier : un second logiciel s'arrête avant d'avoir touché à quoi que ce soit.
-    let logiciel = tauri::Builder::default()
-        .plugin(tauri_plugin_single_instance::init(|app, arguments, lieu| copies::autre_ouverture(app, &arguments, lieu.as_ref())));
+    let logiciel = tauri::Builder::default().plugin(tauri_plugin_single_instance::init(
+        |app, arguments, lieu| copies::autre_ouverture(app, &arguments, lieu.as_ref()),
+    ));
     brancher(logiciel, None)
         .build(contexte())
         .expect("impossible d'ouvrir la fenêtre")
