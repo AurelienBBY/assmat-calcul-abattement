@@ -3,7 +3,7 @@ import type { Page } from "playwright";
 import type { Atelier, Options } from "./atelier.ts";
 
 type PartieAnnee = "mois" | "declaration" | "justificatifs";
-export interface Ici extends Options { cas?: "exemple" | "complete" | "debut" | "attendus" | "sans" | "repas" | "dix" | "enfants" | "vide"; date?: string; heure?: string; annee?: number; partie?: PartieAnnee }
+export interface Ici extends Options { cas?: "exemple" | "complete" | "debut" | "attendus" | "sans" | "repas" | "dix" | "oubli" | "douteux" | "enfants" | "vide"; date?: string; heure?: string; annee?: number; partie?: PartieAnnee }
 export const essai = <T = unknown>(p: Page, code: string): Promise<T> => p.evaluate(`(() => { const essai = window.essai, etat = essai.etat; return ${code}; })()`);
 /** Sans `annee`, sur l'accueil. */
 export async function ouvrir(a: Atelier, { cas = "exemple", date = "2027-01-05", heure = "10:12", annee, partie = "mois", ...o }: Ici = {}): Promise<Page> {

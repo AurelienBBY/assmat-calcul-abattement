@@ -2,7 +2,7 @@
   /** Ce qu'il faut garder, les photos des fiches de présence, et le détail du calcul de l'année. */
   import { abattementEnfant, COEFFICIENT, COEFFICIENT_MAJORE, JOURNEE_PLEINE } from "../../core/abattement.ts";
   import { facesManquantes } from "../../core/accueil.ts";
-  import { smicsDeLAnnee } from "../../core/bilan.ts";
+  import { estProvisoire, smicsDeLAnnee } from "../../core/bilan.ts";
   import { Bouton, Carte, Icone, Repliable } from "../composants/index.ts";
   import type { Etat } from "../etat.svelte.ts";
   import { dateComplete, duree, majuscule, montant, nomMois, pluriel } from "../formats.ts";
@@ -54,8 +54,9 @@
 </Carte>
 
 <Repliable titre="Détail du calcul de l'année" resume="Jours par enfant et SMIC utilisés">
-  {#if b.recalcul}<p class="alerte">Ce détail est recalculé aujourd'hui. L'abattement déclaré est de {montant(b.abattement)}.</p>
-  {:else if !b.declaree && b.clotures.length < 12}<p class="doux">Provisoire : les mois pas encore clôturés sont compris.</p>{/if}
+  {#if b.recalcul}<p class="alerte">Ce détail est recalculé aujourd'hui. {b.choix === "sans" ? "L'année a été déclarée sans abattement." : `L'abattement déclaré est de ${montant(b.abattement)}.`}</p>
+  {:else if b.declaree && b.choix === "sans"}<p class="doux">Pour information : l'année a été déclarée sans abattement.</p>
+  {:else if estProvisoire(b)}<p class="doux">{b.clotures.length < 12 ? "Provisoire : les mois pas encore clôturés sont compris." : "Provisoire : il reste un point à vérifier avant la déclaration."}</p>{/if}
   {#if b.smicManquant}<p class="alerte">Un SMIC manque : l'abattement de certains jours n'est pas compté.</p>{/if}
   {#if b.parEnfant.length}
     <table class="nombre">
@@ -66,7 +67,7 @@
           <tr><th scope="row">{nomDe(etat, d.qui)}{#if d.majore}{" "}<span class="petit doux">(salaire majoré)</span>{/if}</th><td>{d.joursPleins}</td><td>{d.joursPartiels}{#if d.joursPartiels}{" "}<span class="petit doux">({duree(d.minutesPartielles)})</span>{/if}</td><td>{montant(d.montant)}</td></tr>
         {/each}
       </tbody>
-      <tfoot><tr><th scope="row" colspan="3">Total</th><td>{montant((b.recalcul ?? b).abattement)}</td></tr></tfoot>
+      <tfoot><tr><th scope="row" colspan="3">Total</th><td>{montant(b.calcul.abattement)}</td></tr></tfoot>
     </table>
     <p class="petit doux">{pluriel(b.joursAccueil, "jour d'accueil", "jours d'accueil")} dans l'année. Un enfant absent ne donne pas d'abattement ce jour-là.</p>
   {:else}<p class="doux">Aucune présence complète cette année.</p>{/if}

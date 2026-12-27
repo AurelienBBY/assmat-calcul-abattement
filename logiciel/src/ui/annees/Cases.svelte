@@ -24,7 +24,7 @@
       { titre: "Ne pas écrire d'abattement", texte: "Cette année, il n'est pas avantageux.", code: abt, valeur: null }
     ];
     if (!enLigne) return [
-      { titre: "Écrire le montant après abattement", texte: "Si un montant est déjà imprimé, le remplacer par celui-ci : sur papier, la soustraction n'est pas faite.", code: rev, valeur: revenu },
+      { titre: "Écrire le montant après abattement", texte: `Si un montant est déjà imprimé, le remplacer par celui-ci : sur papier, la soustraction n'est pas faite.${repas ? ` Il comprend ${repas} de repas fournis par les parents, moins l'abattement.` : ""}`, code: rev, valeur: revenu },
       { titre: "Écrire l'abattement", texte: "Il s'indique aussi, dans sa propre case.", code: abt, valeur: abattement }
     ];
     return [
@@ -68,7 +68,7 @@
     </li>
   {/each}
 </ol>
-<p class="petit doux">Les cases {rev} et {abt} valent pour un employeur comme une crèche, une commune ou un CCAS. Les montants s'écrivent en euros, sans centimes : chacun est arrondi, d'où parfois 1 € d'écart avec la partie Mois. Si le site ou le formulaire donne une autre consigne, c'est elle qui compte.</p>
+<p class="petit doux">Les cases {rev} et {abt} valent pour un employeur comme une crèche, une mairie ou un CCAS. Avec un particulier employeur, le revenu irait en {choix.declarant === 2 ? "1BA" : "1AA"}. Les montants s'écrivent en euros, sans centimes : chacun est arrondi, d'où parfois 1 € d'écart avec la partie Mois. Si le site ou le formulaire donne une autre consigne, c'est elle qui compte.</p>
 
 <style>
   .reglages { display: flex; flex-wrap: wrap; align-items: end; gap: var(--e-3) var(--e-5); }

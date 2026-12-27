@@ -1,15 +1,15 @@
 import { estDeclaree, identique, ModificationRefusee, reglagesAnnee, vivants, type Contexte } from "./contexte.ts";
-import { bilanAnnee, bilanMois, manqueAuBilan, type ManqueAnnee } from "./bilan.ts";
+import { bilanAnnee, bilanMois, manqueAuBilan, montantsAGarder, type ManqueAnnee } from "./bilan.ts";
 import type { Annee, Dossier, Mois } from "./modele.ts";
 import { bareme as baremeDe, type Bareme } from "./smic.ts";
 import { somme, type Centimes } from "./types.ts";
 
 export const manquePourDeclarer = (mois: readonly Mois[], annee: Annee, ctx: Contexte, bareme: Bareme): ManqueAnnee[] => manqueAuBilan(bilanAnnee(mois, annee, ctx, bareme));
-/** Marque l'année comme déclarée et garde ses montants : sa règle du SMIC, ses mois et ses réglages ne changent plus. */
+/** Marque l'année comme déclarée et garde les montants reportés (sans abattement : le salaire seul) : sa règle du SMIC, ses mois et ses réglages ne changent plus. */
 export function declarerAnnee(mois: readonly Mois[], annee: Annee, ctx: Contexte, bareme: Bareme): { readonly etat: "declaree"; readonly annee: Annee } | { readonly etat: "refuse"; readonly manque: readonly ManqueAnnee[] } {
   if (annee.declaree) return { etat: "declaree", annee };
   const b = bilanAnnee(mois, annee, ctx, bareme), manque = manqueAuBilan(b);
-  return manque.length ? { etat: "refuse", manque } : { etat: "declaree", annee: { ...annee, declaree: true, montantsDeclares: { recu: b.recu, abattement: b.abattement, resteImposable: b.resteImposable }, modifieLe: ctx.maintenant } };
+  return manque.length ? { etat: "refuse", manque } : { etat: "declaree", annee: { ...annee, declaree: true, montantsDeclares: montantsAGarder(b), modifieLe: ctx.maintenant } };
 }
 /** Toute correction devra aussi être faite sur la déclaration. */
 export const rouvrirAnnee = (annee: Annee, maintenant: string): Annee => (annee.declaree ? { ...annee, declaree: false, montantsDeclares: null, modifieLe: maintenant } : annee);

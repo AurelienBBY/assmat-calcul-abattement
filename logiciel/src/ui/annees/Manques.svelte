@@ -10,7 +10,7 @@
   import { etapeUtile, etiquette, lignes, listeMois, moisSansActivite } from "./lecture.ts";
 
   /** `onfini` : la ligne pressée a disparu, le clavier doit reprendre ailleurs. */
-  const { etat, annee, manque, onfini }: { etat: Etat; annee: number; manque: readonly ManqueAnnee[]; onfini: () => void } = $props();
+  const { etat, annee, manque, onfini }: { etat: Etat; annee: number; manque: readonly ManqueAnnee[]; onfini: (reussi: boolean) => void } = $props();
   interface Ligne { cle: string; titre: string; detail: string; bouton?: string; nom?: string; aller?: () => void; second?: { texte: string; aller: () => void } }
   /** Au-delà, une seule ligne et un bouton pour le premier mois. */
   const LIGNES_MAX = 4;
@@ -53,8 +53,8 @@
     attente = true; bouleverser();
     const n = await cloturerSansActivite(etat, annee);
     attente = false; demande = false;
+    onfini(n > 0);
     if (!n) return;
-    onfini();
     etat.message = { texte: n > 1 ? `${n} mois clôturés à 0 €. Chacun peut être rouvert.` : "Mois clôturé à 0 €. Il peut être rouvert." };
   }
 </script>
@@ -66,7 +66,7 @@
         <div><h3>{p.titre}</h3><p class="doux">{p.detail}</p></div>
         {#if p.aller}<div class="rangee">
           {#if p.second}<Bouton onclick={p.second.aller}>{p.second.texte}</Bouton>{/if}
-          <Bouton aria-label={p.nom} onclick={p.aller}>{p.bouton}</Bouton>
+          <Bouton aria-label={p.nom} data-geste={p.cle === "sans" || undefined} onclick={p.aller}>{p.bouton}</Bouton>
         </div>{/if}
       </li>
     {/each}

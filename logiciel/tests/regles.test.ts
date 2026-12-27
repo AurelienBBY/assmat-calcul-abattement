@@ -210,7 +210,7 @@ test("bilan : mois négatif déduit des autres, plancher sur l'année, détail p
   assert.deepEqual([49, 50, 150, 0].map((x) => arrondirEuro(centimes(x))), [0, 1, 2, 0]);
 });
 test("année : déclarer exige 12 mois clôturés, puis plus rien ne change jusqu'à la réouverture", () => {
-  const ctx = deux({}, "2027-02-01"), l = Array.from({ length: 12 }, (_, i) => clos(2026, i + 1, ctx)), a = geler(annee(2026));
+  const ctx = deux({}, "2027-01-31"), l = Array.from({ length: 12 }, (_, i) => clos(2026, i + 1, ctx)), a = geler(annee(2026));
   assert.deepEqual(declarerAnnee(l.slice(0, 11), a, ctx, B), { etat: "refuse", manque: [{ type: "mois-a-cloturer", mois: [12] }] });
   const r = declarerAnnee(l, a, ctx, B); assert.ok(r.etat === "declaree"); refuse("annee-declaree", () => reglerAnnee(r.annee, { regleSmic: "janvier" }, "t"));
   const d = geler({ ...ctx, mois: l, annees: [r.annee] }), o = geler({ ...d, annees: [a] }), plus: Partial<Dossier> = { smicAjoutes: [{ du: D("2026-12-01"), montant: centimes(1300) }] }, sept: Partial<Dossier> = { smicAjoutes: [{ du: D("2027-01-01"), montant: centimes(1300) }] };

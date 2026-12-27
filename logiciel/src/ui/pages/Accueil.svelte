@@ -20,12 +20,12 @@
   $effect(() => { if (etat.fenetre === null) etat.copies?.derniere().then((c) => { derniere = c; }, () => { derniere = undefined; }); });
   const a = $derived(accueilDe(etat)), tache = $derived(tacheDe(etat, a)), points = $derived(pointsDe(etat, a, tache)), rappel = $derived(derniere === undefined ? null : rappelCopie(etat.dossier, etat.photos, derniere, etat.contexte.maintenant)), r = $derived(a.resume);
   const aFaire = $derived(rappel ? [...points.aFaire, { cle: "copie", titre: "Copie de sauvegarde", detail: rappel.genre === "jamais" ? "Aucune copie pour l'instant" : `La dernière date de ${rappel.jours} jours`, bouton: "Faire une copie", aller: () => { etat.fenetre = "sauvegarde"; } }] : points.aFaire);
-  const titre = $derived(tache.type === "mois" ? majuscule(moisAnnee(tache.mois.annee, tache.mois.mois)) : tache.type === "declarer" ? `Année ${tache.annee} complète` : tache.type === "completer" ? `Année ${tache.annee} à compléter` : tache.type === "enfants" ? "Bienvenue" : "Saisie à jour");
+  const titre = $derived(tache.type === "mois" ? majuscule(moisAnnee(tache.mois.annee, tache.mois.mois)) : tache.type === "declarer" ? `Année ${tache.annee} complète` : tache.type === "completer" ? `Année ${tache.annee} à compléter` : tache.type === "verifier" ? `Année ${tache.annee} à vérifier` : tache.type === "enfants" ? "Bienvenue" : "Saisie à jour");
   const suite = $derived(tache.type === "mois" ? tache.etapes.find((e) => !e.faite) : undefined);
   const an = $derived(anneeEnCours(etat)), ici = $derived(Number(etat.contexte.aujourdhui.slice(5, 7))), courant = $derived(moisDe(etat, an, ici));
 </script>
 
-<TitrePage page="accueil" {titre} {salut} phrase={phraseDe(tache, a)} {soir}>
+<TitrePage page="accueil" {titre} {salut} phrase={phraseDe(tache, a, aFaire.length)} {soir}>
   {#if tache.type === "mois"}
     {const m = $derived(tache.mois)} {const nom = $derived(nomMois(m.mois))}
     <ul class="etapes">
@@ -39,6 +39,9 @@
     <Bouton genre="principal" gros onclick={() => etat.versAnnee(tache.annee, "declaration")}>Préparer la déclaration</Bouton>
   {:else if tache.type === "completer"}
     <p>Des mois n'ont aucune saisie : il faut les remplir, ou confirmer qu'il n'y a pas eu d'activité.</p>
+    <Bouton genre="principal" gros onclick={() => etat.versAnnee(tache.annee, "declaration")}>Voir ce qui manque</Bouton>
+  {:else if tache.type === "verifier"}
+    <p>Il reste un point à revoir avant de préparer la déclaration {tache.annee + 1}.</p>
     <Bouton genre="principal" gros onclick={() => etat.versAnnee(tache.annee, "declaration")}>Voir ce qui manque</Bouton>
   {:else if tache.type === "enfants"}
     <Bouton genre="principal" gros onclick={() => etat.versParametres("enfants")}>Ajouter les enfants</Bouton>
@@ -64,7 +67,7 @@
       <BarreAnnee annee={r.annee} mois={barre(lignes(etat, r.annee))} />
       <p>{pluriel(r.clotures.length, "mois clôturé", "mois clôturés")} sur 12</p>
       <dl>
-        <div><dt>Abattement{r.provisoire ? " provisoire" : ""}{#if r.provisoire}<span class="petit">, mois non clôturés compris</span>{/if}</dt><dd class="nombre">{r.smicManquant ? "non calculé" : montant(r.abattement)}</dd></div>
+        <div><dt>Abattement{r.provisoire ? " provisoire" : ""}{#if r.provisoire && r.clotures.length < 12}<span class="petit">, mois non clôturés compris</span>{/if}</dt><dd class="nombre">{r.smicManquant ? "non calculé" : montant(r.abattement)}</dd></div>
         <div><dt>Heures sup., pour information</dt><dd class="nombre">{duree(r.heuresSupMinutes)}</dd></div>
       </dl>
       <div><Bouton onclick={() => etat.versAnnee(r.annee)}>Voir l'année {r.annee}</Bouton></div>
