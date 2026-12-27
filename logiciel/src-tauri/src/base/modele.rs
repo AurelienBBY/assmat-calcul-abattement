@@ -163,6 +163,7 @@ choix!(RegleSmic { Janvier = "janvier", Jour = "jour" });
 choix!(TailleTexte { Normale = "normale", Grande = "grande", TresGrande = "tres-grande" });
 choix!(VueSaisie { Semaine = "semaine", Tableau = "tableau", Jour = "jour" });
 choix!(Face { Recto = "recto", Verso = "verso" });
+choix!(EtatPhoto { Attendue = "attendue", Reprise = "reprise", Ecartee = "ecartee" });
 choix!(TypePhoto { Jpeg = "image/jpeg", Png = "image/png" });
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
@@ -402,6 +403,17 @@ pub struct ReferencePhoto {
     pub mois: NumeroMois,
     pub face: Face,
     pub modifie_le: Horodatage,
+}
+
+/// Photo vue par la dernière reprise de l'ancien outil.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
+pub struct PhotoReprise {
+    pub annee: NumeroAnnee,
+    pub mois: NumeroMois,
+    pub face: Face,
+    pub modifie_le: Horodatage,
+    pub etat: EtatPhoto,
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize)]

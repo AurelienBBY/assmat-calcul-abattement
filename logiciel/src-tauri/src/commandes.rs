@@ -141,6 +141,11 @@ pub fn lire_base_reprise(etat: State<'_, Etat>) -> Resultat<Option<Dossier>> {
 }
 
 #[tauri::command(async)]
-pub fn enregistrer_reprise(etat: State<'_, Etat>, dossier: Dossier, base: Dossier) -> Resultat<()> {
-    etat.avec("enregistrer_reprise", |b| b.enregistrer_reprise(&dossier, &base))
+pub fn enregistrer_reprise(etat: State<'_, Etat>, dossier: Dossier, base: Option<Dossier>, photos: Vec<PhotoReprise>) -> Resultat<()> {
+    etat.avec("enregistrer_reprise", |b| b.enregistrer_reprise(&dossier, base.as_ref(), &photos))
+}
+
+#[tauri::command(async)]
+pub fn lire_photos_reprises(etat: State<'_, Etat>) -> Resultat<Vec<PhotoReprise>> {
+    etat.avec("lire_photos_reprises", |b| b.lire_photos_reprises())
 }

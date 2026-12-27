@@ -9,10 +9,13 @@ pub mod modele;
 mod ouverture;
 mod photos;
 mod restauration;
+mod suivi;
 mod trace;
 
 pub use copies::{controler, livrer, nom_propose, CopieFaite, Preparee, ResumeCopie};
 pub use erreur::{Code, Erreur, Resultat};
 pub use ouverture::{insister, Base, FICHIER, MONTEES};
 pub use photos::PHOTO_MAX;
+pub use restauration::EtatGarde;
+pub use suivi::Suivi;
 pub use trace::noter;

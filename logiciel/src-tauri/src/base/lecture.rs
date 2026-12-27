@@ -40,6 +40,16 @@ impl Base {
     pub fn lire_base_reprise(&self) -> Resultat<Option<Dossier>> {
         base_reprise(&self.cx)
     }
+
+    pub fn lire_photos_reprises(&self) -> Resultat<Vec<PhotoReprise>> {
+        photos_reprises(&self.cx)
+    }
+}
+
+pub(super) fn photos_reprises(cx: &Connection) -> Resultat<Vec<PhotoReprise>> {
+    liste(cx, "SELECT annee, mois, face, modifie_le, etat FROM reprise_photo ORDER BY annee, mois, face", |l| {
+        Ok(PhotoReprise { annee: l.get(0)?, mois: l.get(1)?, face: l.get(2)?, modifie_le: l.get(3)?, etat: l.get(4)? })
+    })
 }
 
 pub(super) fn base_reprise(cx: &Connection) -> Resultat<Option<Dossier>> {

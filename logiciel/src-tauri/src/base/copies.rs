@@ -9,7 +9,7 @@
 //! L'empreinte de fin révèle un fichier coupé ou un seul octet changé, ce que SQLite ne sait pas faire.
 
 use std::fs::{self, File};
-use std::io::{ErrorKind, Read, Write};
+use std::io::{ErrorKind, Read, Seek, SeekFrom, Write};
 use std::path::{Path, PathBuf};
 use std::time::Duration;
 
@@ -27,6 +27,7 @@ const IDENTITE: i32 = 0x4142_426d;
 const MARQUE: &[u8; 15] = b"ABASSMAT-COPIE-";
 const VERSION: u8 = b'1';
 const FIN: usize = 80;
+const PLACE_IDENTITE: std::ops::Range<usize> = 68..72;
 const MORCEAU: usize = 256 * 1024;
 
 #[derive(Debug, Clone, PartialEq, Serialize)]
@@ -54,6 +55,8 @@ pub struct Preparee {
     pub fichier: PathBuf,
     pub resume: ResumeCopie,
     pub empreinte: String,
+    /// Empreinte des saisies et des photos elles-mêmes, la même quel que soit le fichier qui les porte.
+    pub contenu: String,
     pub(super) dossier: Dossier,
 }
 
@@ -98,7 +101,7 @@ fn lecture_impossible(e: std::io::Error) -> Erreur {
 }
 /// Écriture à l'endroit choisi.
 fn ecriture_impossible(e: std::io::Error) -> Erreur {
-    use ErrorKind::{FileTooLarge, PermissionDenied, QuotaExceeded, ReadOnlyFilesystem, StorageFull};
+    use ErrorKind::{FileTooLarge, InvalidFilename, PermissionDenied, QuotaExceeded, ReadOnlyFilesystem, StorageFull};
     let (code, message) = match e.kind() {
         StorageFull | QuotaExceeded | FileTooLarge => {
             (Code::DisquePlein, "Il n'y a pas assez de place à cet endroit. La copie n'a pas été faite. Choisissez un autre endroit.")
@@ -107,6 +110,7 @@ fn ecriture_impossible(e: std::io::Error) -> Erreur {
             Code::LectureSeule,
             "Impossible d'écrire ce fichier : il est protégé ou déjà ouvert. La copie n'a pas été faite. Choisissez un autre nom ou un autre endroit.",
         ),
+        InvalidFilename => (Code::Autre, "Ce nom de fichier est trop long ou contient un signe refusé. La copie n'a pas été faite. Choisissez un nom plus court."),
         _ => (
             Code::Autre,
             "L'endroit choisi n'est plus accessible. La clé ou le disque a peut-être été retiré. La copie n'a pas été faite.",
@@ -129,7 +133,7 @@ pub fn nom_propose(prenom: &str, date: &str) -> String {
 }
 
 /// Copie toutes les lignes de la base ouverte dans une base neuve, de même version. Les contraintes de la
-/// base neuve jugent chaque ligne. `etat_avant` n'a de sens que sur l'ordinateur où il a été écrit.
+/// base neuve jugent chaque ligne. La table `local` ne sort jamais de son fichier.
 pub(super) fn copier_lignes(cx: &Connection, vers: &Path) -> Resultat<()> {
     let chemin = vers.to_str().ok_or_else(|| Erreur::autre("dossier de données au nom illisible"))?;
     cx.execute("ATTACH ? AS vers", [chemin])?;
@@ -142,7 +146,7 @@ fn lignes(cx: &Connection) -> Resultat<()> {
     let noms = |sql: &str, p: &[&str]| -> Resultat<Vec<String>> {
         Ok(cx.prepare(sql)?.query_map(rusqlite::params_from_iter(p), |l| l.get(0))?.collect::<Result<_, _>>()?)
     };
-    let tables = noms("SELECT name FROM vers.sqlite_schema WHERE type = 'table' AND name NOT LIKE 'sqlite_%' AND name <> 'etat_avant'", &[])?;
+    let tables = noms("SELECT name FROM vers.sqlite_schema WHERE type = 'table' AND name NOT LIKE 'sqlite_%' AND name <> 'local'", &[])?;
     let tx = cx.unchecked_transaction()?;
     tx.pragma_update(None, "defer_foreign_keys", true)?;
     for t in tables {
@@ -203,7 +207,8 @@ pub fn livrer(p: &Preparee, vers: &Path) -> Resultat<CopieFaite> {
         Ok(m) if m.is_dir() || m.permissions().readonly() => return Err(ecriture_impossible(ErrorKind::PermissionDenied.into())),
         _ => {}
     }
-    let partiel = Partiel(a_cote(vers, ".partiel"));
+    // Nom court et fixe : ajouté au nom choisi, un suffixe pourrait le rendre trop long.
+    let partiel = Partiel(vers.with_file_name("copie-abassmat.partiel"));
     let ecrite = ecrire_fichier(&p.fichier, &partiel.0, &p.resume.faite_le)?;
     let (_, relue) = lire_fichier(&partiel.0, &mut std::io::sink())?;
     if relue != ecrite {
@@ -255,8 +260,8 @@ fn ecrire_fichier(source: &Path, vers: &Path, date: &str) -> Resultat<String> {
     Ok(hexa(&empreinte))
 }
 
-/// Lit tout le fichier, le contrôle et en écrit la base dans `vers`. Rend la date et l'empreinte.
-fn lire_fichier(fichier: &Path, vers: &mut dyn Write) -> Resultat<(String, String)> {
+/// Le début et la fin seulement : un film renommé « .abbmat » ne doit pas être recopié avant d'être refusé.
+fn ouvrir_fichier(fichier: &Path) -> Resultat<(File, u64, [u8; FIN])> {
     let mut f = File::open(fichier).map_err(lecture_impossible)?;
     let m = f.metadata().map_err(lecture_impossible)?;
     if !m.is_file() {
@@ -265,34 +270,42 @@ fn lire_fichier(fichier: &Path, vers: &mut dyn Write) -> Resultat<(String, Strin
     let Some(taille) = m.len().checked_sub(FIN as u64) else {
         return Err(if m.len() == 0 { abimee("vide") } else { pas_une_copie() });
     };
-    let mut empreinte = Sha256::new();
-    let mut morceau = vec![0; MORCEAU];
-    let (mut reste, mut debut) = (taille, true);
-    let mut a_nous = false;
-    while reste > 0 {
-        let voulu = usize::try_from(reste).unwrap_or(MORCEAU).min(MORCEAU);
-        f.read_exact(&mut morceau[..voulu]).map_err(lecture_impossible)?;
-        if debut {
-            let identite = morceau.get(68..72).is_some_and(|i| i == IDENTITE.to_be_bytes());
-            a_nous = voulu >= 100 && morceau.starts_with(SQLITE) && identite;
-            debut = false;
-        }
-        empreinte.update(&morceau[..voulu]);
-        vers.write_all(&morceau[..voulu]).map_err(provisoire)?;
-        reste -= voulu as u64;
-    }
+    let mut debut = Vec::new();
+    Read::by_ref(&mut f).take(100).read_to_end(&mut debut).map_err(lecture_impossible)?;
+    let a_nous = debut.starts_with(SQLITE) && debut.get(PLACE_IDENTITE).is_some_and(|i| i == IDENTITE.to_be_bytes());
     let mut fin = [0; FIN];
-    f.read_exact(&mut fin).map_err(lecture_impossible)?;
-    let (entete, attendue) = fin.split_at(FIN - 32);
+    f.seek(SeekFrom::Start(taille)).and_then(|_| f.read_exact(&mut fin)).map_err(lecture_impossible)?;
+    let entete = &fin[..FIN - 32];
     if !entete.starts_with(MARQUE) {
         return Err(if a_nous { abimee("fin absente") } else { pas_une_copie() });
     }
     if entete[15].is_ascii_digit() && entete[15] > VERSION {
         return Err(recente("format de copie"));
     }
+    if entete[15] != VERSION || entete[16..24] != taille.to_be_bytes() {
+        return Err(abimee("fin fausse"));
+    }
+    f.rewind().map_err(lecture_impossible)?;
+    Ok((f, taille, fin))
+}
+
+/// Lit tout le fichier, le contrôle et en écrit la base dans `vers`. Rend la date et l'empreinte.
+fn lire_fichier(fichier: &Path, vers: &mut dyn Write) -> Resultat<(String, String)> {
+    let (mut f, taille, fin) = ouvrir_fichier(fichier)?;
+    let (entete, attendue) = fin.split_at(FIN - 32);
+    let mut empreinte = Sha256::new();
+    let mut morceau = vec![0; MORCEAU];
+    let mut reste = taille;
+    while reste > 0 {
+        let voulu = usize::try_from(reste).unwrap_or(MORCEAU).min(MORCEAU);
+        f.read_exact(&mut morceau[..voulu]).map_err(lecture_impossible)?;
+        empreinte.update(&morceau[..voulu]);
+        vers.write_all(&morceau[..voulu]).map_err(provisoire)?;
+        reste -= voulu as u64;
+    }
     empreinte.update(entete);
     let trouvee = empreinte.finalize();
-    if entete[15] != VERSION || entete[16..24] != taille.to_be_bytes() || trouvee[..] != *attendue {
+    if trouvee[..] != *attendue {
         return Err(abimee("empreinte"));
     }
     let date = std::str::from_utf8(&entete[24..48]).map_err(|_| abimee("date"))?;
@@ -302,6 +315,7 @@ fn lire_fichier(fichier: &Path, vers: &mut dyn Write) -> Resultat<(String, Strin
 /// Contrôle tout le fichier choisi, sans toucher aux données. Ce qui est contrôlé est ce qui sera restauré : la
 /// clé peut être retirée ensuite.
 pub fn controler(fichier: &Path, dossier_provisoire: &Path) -> Resultat<Preparee> {
+    ouvrir_fichier(fichier)?;
     let essai = dossier_provisoire.join("controle.sqlite");
     for suffixe in ["", "-journal", "-wal", "-shm"] {
         effacer(&a_cote(&essai, suffixe)).map_err(provisoire)?;
@@ -331,6 +345,10 @@ pub(super) fn preparer(fichier: PathBuf, faite_le: String, empreinte: String) ->
     if version > MONTEES.len() {
         return Err(recente(format!("version {version}")));
     }
+    // Avant toute autre lecture : une vue cachée sous le nom d'une table pourrait tourner sans fin.
+    if schema(&cx)? != schema_attendu(version)? {
+        return Err(Erreur::abime("tables inattendues"));
+    }
     verifier(&cx)?;
     if version < MONTEES.len() {
         monter(&mut cx, version, MONTEES)?;
@@ -340,12 +358,40 @@ pub(super) fn preparer(fichier: PathBuf, faite_le: String, empreinte: String) ->
     }
     let dossier = lecture::dossier(&cx)?;
     lecture::base_reprise(&cx)?;
+    lecture::photos_reprises(&cx)?;
     let photos = photos::verifier_toutes(&cx)?;
+    let contenu = empreinte_contenu(&cx, &dossier)?;
     cx.close().map_err(|(_, e)| e)?;
-    Ok(Preparee { fichier, resume: resumer(&dossier, photos, faite_le), empreinte, dossier })
+    Ok(Preparee { fichier, resume: resumer(&dossier, photos, faite_le), empreinte, contenu, dossier })
 }
 
-fn resumer(d: &Dossier, photos: u32, faite_le: String) -> ResumeCopie {
+type Schema = Vec<(String, String, String, Option<String>)>;
+fn schema(cx: &Connection) -> Resultat<Schema> {
+    let mut requete = cx.prepare("SELECT type, name, tbl_name, sql FROM sqlite_schema ORDER BY type, name")?;
+    let lignes = requete.query_map([], |l| Ok((l.get(0)?, l.get(1)?, l.get(2)?, l.get(3)?)))?.collect::<Result<_, _>>()?;
+    Ok(lignes)
+}
+fn schema_attendu(version: usize) -> Resultat<Schema> {
+    let mut cx = Connection::open_in_memory()?;
+    monter(&mut cx, 0, &MONTEES[..version])?;
+    schema(&cx)
+}
+
+/// Saisies et photos, sans les réglages d'affichage : deux états qui ont la même n'ont rien à s'apprendre.
+pub(super) fn empreinte_contenu(cx: &Connection, d: &Dossier) -> Resultat<String> {
+    let mut v = serde_json::to_value(d).map_err(|_| Erreur::autre("empreinte du contenu"))?;
+    v["reglages"] = serde_json::Value::Null;
+    let mut h = Sha256::new();
+    h.update(v.to_string());
+    let mut requete = cx.prepare("SELECT printf('|%d-%d-%s-%s-%s', annee, mois, face, modifie_le, empreinte_sha256) FROM photo ORDER BY annee, mois, face")?;
+    let mut lignes = requete.query([])?;
+    while let Some(l) = lignes.next()? {
+        h.update(l.get::<_, String>(0)?);
+    }
+    Ok(hexa(&h.finalize()))
+}
+
+pub(super) fn resumer(d: &Dossier, photos: u32, faite_le: String) -> ResumeCopie {
     let mois: Vec<_> = d.mois.iter().filter(|m| m.supprime_le.is_none()).collect();
     let mut annees: Vec<_> = mois.iter().map(|m| m.annee.valeur()).collect();
     annees.sort_unstable();
