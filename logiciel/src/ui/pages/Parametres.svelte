@@ -6,7 +6,7 @@
   import { Repliable, TitrePage } from "../composants/index.ts";
   import type { Etat, PartieParametres } from "../etat.svelte.ts";
   import { dateComplete, montant } from "../formats.ts";
-  import { oublierBrouillon } from "../ouverture/brouillon.ts";
+  import EnAttente from "../ouverture/EnAttente.svelte";
   import { Demande } from "../parametres/demande.svelte.ts";
   import FenetreEffet from "../parametres/FenetreEffet.svelte";
   import { jours } from "../parametres/nombre.ts";
@@ -29,6 +29,8 @@
   async function montrer(p: PartieParametres): Promise<void> {
     await tick(); await new Promise((r) => { requestAnimationFrame(r); });
     const bloc = zone?.querySelector<HTMLElement>(`[data-partie="${p}"]`); if (!bloc) return;
+    // Hauteur réelle de l'en-tête : elle dépend de la taille du texte et de la largeur.
+    bloc.style.setProperty("scroll-margin-top", `${(document.querySelector<HTMLElement>("header")?.offsetHeight ?? 0) + 14}px`);
     bloc.scrollIntoView({ block: "start" }); bloc.querySelector<HTMLElement>("summary, h3")?.focus({ preventScroll: true });
   }
   // Le bouton pressé peut disparaître avec sa ligne (montant supprimé, enfant parti) : le clavier revient au titre de la partie.
@@ -40,8 +42,6 @@
     garde.observe(zone, { childList: true, subtree: true });
     return () => garde.disconnect();
   });
-  // Une première ouverture commencée puis remplacée par une saisie faite ici ne doit pas revenir plus tard.
-  $effect(() => { if (!etat.vide) oublierBrouillon(); });
 
   const nom = $derived(`${d.prenom} ${d.nom}`.trim()), conges = $derived(totauxAbsences(d.mois, etat.contexte, annee).conges), rtt = $derived(bilanRtt(d.mois, etat.contexte, annee));
   const personne = $derived([nom, d.employeur, conges ? `congés ${annee} : ${jours(conges)}` : "", rtt && rtt.restants !== null ? `RTT ${annee} : ${rtt.restants < 0 ? `${jours(-rtt.restants)} de trop` : `${jours(rtt.restants)} ${rtt.restants >= 2 ? "restants" : "restant"}`}` : ""].filter(Boolean).join(" · ") || "Nom, employeur, RTT, congés et absences");
@@ -51,6 +51,7 @@
 
 <TitrePage page="parametres" titre="Paramètres" />
 <div class="contenu" bind:this={zone} onfocusin={suivre}>
+  <EnAttente {etat} />
   <div data-partie="personne"><Repliable titre="Assistante maternelle" resume={personne} bind:ouvert={ouvertes.personne}><div class="partie"><PartiePersonne {etat} /></div></Repliable></div>
   <div data-partie="enfants"><Repliable titre="Enfants accueillis" resume={enfants} bind:ouvert={ouvertes.enfants}><div class="partie"><PartieEnfants {etat} {demande} /></div></Repliable></div>
   <div data-partie="smic"><Repliable titre="SMIC" resume={smic} bind:ouvert={ouvertes.smic}><div class="partie"><PartieSmic {etat} {demande} /></div></Repliable></div>
@@ -61,6 +62,5 @@
 <style>
   /* Place pour l'anneau du clavier du titre. */
   .partie{ display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--e-4); padding-top: .6rem; }
-  [data-partie]{ scroll-margin-top: 6rem; min-width: 0; }
-  .contenu :global([data-partie="absences"]){ scroll-margin-top: 6rem; }
+  [data-partie]{ min-width: 0; }
 </style>

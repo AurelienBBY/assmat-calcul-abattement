@@ -12,7 +12,7 @@
   import { viser } from "../parametres/viser.ts";
   import { bouleverser } from "../saisie/jour/clics.ts";
   import { brouillonVide, ETAPES, garderBrouillon, lireBrouillon, moisPossibles, oublierBrouillon, type Brouillon, type EtapeOuverture } from "./brouillon.ts";
-  import { departDe, dossierOuvert } from "./terminer.ts";
+  import { aReprendre, departDe, dossierOuvert } from "./terminer.ts";
 
   const { etat }: { etat: Etat } = $props();
   const TITRES: Record<EtapeOuverture, string> = { identite: "Assistante maternelle", enfants: "Enfants accueillis", depart: "Mois de départ", affichage: "Affichage", verification: "Vérification" };
@@ -81,8 +81,8 @@
     if (!b.enfants.length) etat.versParametres("enfants"); else if (premier) etat.versMois(premier.annee, premier.mois); else etat.versMois(Number(aujourdhui.slice(0, 4)), Number(aujourdhui.slice(5, 7)));
     if (await fini) { oublierBrouillon(); etat.message = { texte: b.enfants.length ? "Tout est prêt." : "Enregistré. Il reste à ajouter les enfants accueillis." }; } else { garderBrouillon(b); etat.aller("accueil"); }
   }
-  // Un exemple, une reprise ou une copie a rempli le logiciel : le brouillon n'a plus de sens.
-  $effect(() => () => { untrack(() => { if (!encours && !etat.vide) oublierBrouillon(); }); });
+  // Un exemple, une reprise ou une copie a rempli le logiciel : ce qui était tapé attend dans les Paramètres (`EnAttente`).
+  $effect(() => () => { untrack(() => { if (!encours && !etat.vide && !etat.message && aReprendre(b, etat.dossier, etat.contexte, () => crypto.randomUUID() as Id)) etat.message = { texte: "La première ouverture commencée se retrouve dans les Paramètres." }; }); });
   function clavier(e: KeyboardEvent): void {
     if (e.key !== "Enter" || e.defaultPrevented || !(e.target instanceof HTMLInputElement) || e.target.type !== "text") return;
     e.preventDefault(); if (etape === "enfants" && formulaire && commenceEnfant(formulaire.enfant)) void ajouter(); else continuer();
@@ -154,7 +154,7 @@
           <legend class="lecteur">Depuis quel mois suivre les présences ?</legend>
           {@render mois(ceMois, majuscule(nomDe(ceMois)), "Pour commencer maintenant, sans reprendre les mois passés.", !autreMois && depart === ceMois, () => { autreMois = false; poser({ depart: ceMois }); })}
           {@render mois(janvier, majuscule(nomDe(janvier)), `Pour préparer la déclaration ${Number(janvier.slice(0, 4)) + 1} : elle porte sur les 12 mois de ${janvier.slice(0, 4)}.`, !autreMois && depart === janvier, () => { autreMois = false; poser({ depart: janvier }); })}
-          {@render mois("autre", "Un autre mois", "Une année incomplète ne permet pas de calculer la déclaration.", autreMois, () => { autreMois = true; if (depart === ceMois || depart === janvier) poser({ depart: choix[1] ?? ceMois }); })}
+          {@render mois("autre", "Un autre mois", "Par exemple le premier mois d'accueil, si l'activité a commencé en cours d'année.", autreMois, () => { autreMois = true; if (depart === ceMois || depart === janvier) poser({ depart: choix[1] ?? ceMois }); })}
         </fieldset>
         {#if autreMois}<label class="liste">Mois de départ <select value={depart} onchange={(e) => poser({ depart: e.currentTarget.value })}>{#each choix as m (m)}<option value={m}>{majuscule(nomDe(m))}</option>{/each}</select></label>{/if}
       {:else if etape === "affichage"}

@@ -1,15 +1,20 @@
 <script lang="ts">
   import type { Enfant } from "../../core/modele.ts";
-  import { horairesEnVigueur } from "../../core/horaires.ts";
+  import { ajouterJours } from "../../core/calendrier.ts";
+  import type { DateIso } from "../../core/types.ts";
+  import { horairesEnVigueur, interruptions } from "../../core/horaires.ts";
   import { Bouton } from "../composants/index.ts";
-  import { dateComplete, majuscule } from "../formats.ts";
+  import { dateComplete, de, majuscule } from "../formats.ts";
   import type { Etat } from "../etat.svelte.ts";
   import { JOURS, textePeriode, texteDates, texteHoraire, texteSemaine } from "./enfant.ts";
   import type { Action } from "./FenetreEnfant.svelte";
   import type { Genre } from "./FenetrePeriodes.svelte";
   const { etat, enfant, onaction, onperiodes }: { etat: Etat; enfant: Enfant; onaction: (a: Action) => void; onperiodes: (g: Genre) => void } = $props();
   const aujourdhui = $derived(etat.contexte.aujourdhui), actuel = $derived(horairesEnVigueur(enfant, aujourdhui)), nom = $derived(enfant.prenom), date = $derived(actuel?.du ?? null), parti = $derived(enfant.dernierJour !== null && enfant.dernierJour < aujourdhui);
-  const avant = $derived(enfant.horaires.filter((h) => h !== actuel && (h.du ?? "") < (actuel?.du ?? ""))), prevus = $derived(enfant.horaires.filter((h) => h.du !== null && h.du > aujourdhui));
+  /** L'interruption entre un départ et un retour se dit en toutes lettres, pas comme des horaires vides. */
+  const coupures = $derived(interruptions(enfant)), estCoupure = (h: Enfant["horaires"][number]): boolean => coupures.some((c) => c.du === h.du), estRetour = (du: DateIso | null): boolean => du !== null && coupures.some((c) => c.au !== null && ajouterJours(c.au, 1) === du);
+  const enPause = $derived(actuel !== null && estCoupure(actuel));
+  const avant = $derived(enfant.horaires.filter((h) => !estCoupure(h) && h !== actuel && (h.du ?? "") < (actuel?.du ?? ""))), prevus = $derived(enfant.horaires.filter((h) => h.du !== null && h.du > aujourdhui));
   const periodes = $derived([
     { genre: "repasFournis" as const, titre: "Repas", l: enfant.repasFournis, oui: "fournis par les parents", non: "fournis par l'assistante maternelle" },
     { genre: "salaireMajore" as const, titre: "Abattement", l: enfant.salaireMajore, oui: "majoré (4 SMIC)", non: "normal (3 SMIC)" }
@@ -18,16 +23,19 @@
 
 <section class="enfant" aria-label={nom} data-enfant={enfant.id}>
   <div class="tete"><h3>{nom}</h3><span class="petit doux">{texteDates(enfant, aujourdhui)}</span></div>
-  {#if actuel}
+  {#each coupures as c (c.du)}<p class="petit">Accueil interrompu du {dateComplete(c.du)} au {c.au ? dateComplete(c.au) : ""}.</p>{/each}
+  {#if enPause}<p class="petit doux">Pas d'accueil en ce moment.</p>
+  {:else if actuel}
     <p class="petit">{actuel.du ? `Horaires habituels depuis le ${dateComplete(actuel.du)} :` : "Horaires habituels :"}</p>
     <dl class="semaine nombre">{#each JOURS as j, i (j)}<div><dt><span aria-hidden="true">{majuscule(j.slice(0, 3))}</span><span class="lecteur">{j}</span></dt><dd>{#if actuel.semaine[i]}{texteHoraire(actuel.semaine[i])}{:else}<span aria-hidden="true">—</span><span class="lecteur">pas d'accueil</span>{/if}</dd></div>{/each}</dl>
   {:else}<p class="petit doux">Pas d'horaires habituels : ses présences s'ajoutent jour par jour.</p>{/if}
-  {#each prevus as h (h.du)}<p class="petit suite"><span>À partir du {h.du ? dateComplete(h.du) : ""} : {texteSemaine(h.semaine)}.</span> <Bouton genre="discret" aria-label={`Retirer les horaires prévus pour ${nom}`} onclick={() => { if (h.du) onaction({ quoi: "retrait", enfant, du: h.du }); }}>Retirer</Bouton></p>{/each}
-  {#if avant.length || date}
+  {#each prevus as h (h.du)}<p class="petit suite"><span>À partir du {h.du ? dateComplete(h.du) : ""} : {texteSemaine(h.semaine)}.</span> <Bouton genre="discret" aria-label={estRetour(h.du) && h.du ? `Annuler le retour ${de(nom)}, ${dateComplete(h.du)}` : `Retirer les horaires prévus pour ${nom}`} onclick={() => { if (h.du) onaction({ quoi: "retrait", enfant, du: h.du }); }}>{estRetour(h.du) ? "Annuler le retour" : "Retirer"}</Bouton></p>{/each}
+  {#if avant.length || (date && !enPause)}
     <details>
       <summary>Anciens horaires</summary>
       {#each [...avant].reverse() as h (h.du)}<p class="petit">{h.du ? `Depuis le ${dateComplete(h.du)}` : "Au début"} : {texteSemaine(h.semaine)}.</p>{/each}
-      {#if date}<Bouton aria-label={`Retirer le changement d'horaires de ${nom}, ${dateComplete(date)}`} onclick={() => onaction({ quoi: "retrait", enfant, du: date })}>Retirer le changement du {dateComplete(date)}</Bouton>{/if}
+      {#if date && estRetour(date)}<Bouton aria-label={`Annuler le retour ${de(nom)}, ${dateComplete(date)}`} onclick={() => onaction({ quoi: "retrait", enfant, du: date })}>Annuler le retour du {dateComplete(date)}</Bouton>
+      {:else if date && !enPause}<Bouton aria-label={`Retirer le changement d'horaires de ${nom}, ${dateComplete(date)}`} onclick={() => onaction({ quoi: "retrait", enfant, du: date })}>Retirer le changement du {dateComplete(date)}</Bouton>{/if}
     </details>
   {/if}
   {#each periodes as p (p.genre)}

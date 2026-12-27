@@ -1,6 +1,6 @@
-import { ferieLe, joursOuvres, bornesMois, jourSemaine } from "./calendrier.ts";
+import { ajouterJours, ferieLe, joursOuvres, bornesMois, jourSemaine, lundiDe } from "./calendrier.ts";
 import { enfantParId, ModificationRefusee, remplacerJours, verrou, vivants, type Contexte } from "./contexte.ts";
-import type { AbsencePrevue, Creneau, Enfant, Jour, Mois, Presence, QuiEstLa, Semaine } from "./modele.ts";
+import type { AbsencePrevue, Creneau, Enfant, Jour, Mois, Periode, Presence, QuiEstLa, Semaine } from "./modele.ts";
 import type { DateIso, Id } from "./types.ts";
 
 export const estAccueilli = (e: Enfant, date: DateIso): boolean => (e.premierJour === null || e.premierJour <= date) && (e.dernierJour === null || date <= e.dernierJour);
@@ -80,6 +80,29 @@ export function changerDates(e: Enfant, premierJour: DateIso | null, dernierJour
   return { ...e, premierJour, dernierJour, modifieLe: maintenant };
 }
 
+// --- Partir puis revenir. L'interruption s'écrit comme des horaires vides entre le départ et le retour : personne n'est attendu.
+const SANS_HORAIRES: Semaine = [null, null, null, null, null];
+const semaineVide = (s: Semaine): boolean => s.every((c) => c === null || creneauVide(c));
+const parDate = (l: readonly Horaire[]): Horaire[] => [...l].sort((a, b) => ((a.du ?? "") < (b.du ?? "") ? -1 : 1));
+/** L'enfant est parti (`dernierJour`) et revient à cette date, avec ces horaires. Les changements qui étaient prévus entre-temps sont oubliés. */
+export function reprendreAccueil(e: Enfant, retour: DateIso, semaine: Semaine, maintenant: string): Enfant {
+  const dernier = e.dernierJour; if (dernier === null) throw new ModificationRefusee("date-manquante");
+  if (retour <= dernier) throw new ModificationRefusee("dates-inversees");
+  const lendemain = ajouterJours(dernier, 1), gardes = e.horaires.filter((h) => h.du === null || h.du <= dernier || h.du > retour);
+  return { ...e, dernierJour: null, horaires: parDate([...gardes, ...(lendemain < retour ? [{ du: lendemain, semaine: SANS_HORAIRES }] : []), { du: retour, semaine }]), modifieLe: maintenant };
+}
+/** Périodes sans accueil entre un départ et un retour. */
+export function interruptions(e: Enfant): Periode[] {
+  const l = parDate(e.horaires);
+  return l.flatMap((h, i): Periode[] => { const suite = l[i + 1]?.du; return i > 0 && h.du !== null && suite && semaineVide(h.semaine) ? [{ du: h.du, au: ajouterJours(suite, -1) }] : []; });
+}
+/** Retire un changement d'horaires : ceux d'avant continuent. Pour un retour après une interruption, le départ est rétabli. */
+export function retirerHoraires(e: Enfant, du: DateIso, maintenant: string): Enfant {
+  const coupure = interruptions(e).find((x) => x.au !== null && ajouterJours(x.au, 1) === du);
+  if (!coupure) return { ...e, horaires: e.horaires.filter((h) => h.du !== du), modifieLe: maintenant };
+  return { ...e, dernierJour: ajouterJours(coupure.du, -1), horaires: e.horaires.filter((h) => h.du !== du && h.du !== coupure.du), modifieLe: maintenant };
+}
+
 /**
  * Reporte un changement d'enfant sur les mois déjà remplis. `ctx.enfants` contient l'enfant APRÈS le changement.
  * Seuls bougent les jours encore habituels et pas confirmés des mois ouverts. Rend uniquement les mois changés.
@@ -109,6 +132,24 @@ export function reporterEnfant(mois: readonly Mois[], ctx: Contexte, avant: Enfa
 export function supprimerEnfant(e: Enfant, mois: readonly Mois[], maintenant: string): Enfant {
   if (vivants(mois).some((m) => m.jours.some((j) => j.presences.some((p) => p.qui.type === "enfant" && p.qui.enfant === e.id)))) throw new ModificationRefusee("enfant-avec-presences");
   return { ...e, modifieLe: maintenant, supprimeLe: maintenant };
+}
+
+/**
+ * Enfant ajouté par erreur : les mois sans lui, si toutes ses présences sont des jours préremplis que personne n'a relus ni changés.
+ * null dès qu'une seule est un fait noté, ou dans un mois validé, clôturé ou déclaré. Un jour où il était seul redevient « rien noté ».
+ */
+export function retirerPreremplies(e: Enfant, mois: readonly Mois[], ctx: Contexte): Mois[] | null {
+  const change: Mois[] = [], lui = (p: Presence): boolean => p.qui.type === "enfant" && p.qui.enfant === e.id;
+  for (const m of vivants(mois)) {
+    const nouveaux = new Map<DateIso, Jour | null>();
+    for (const j of m.jours) {
+      const p = j.presences.find(lui); if (!p) continue;
+      if (verrou(m, ctx.annees) || m.presencesValidees || j.confirme || m.semainesRelues.includes(lundiDe(j.date)) || !estHabituelle(p, j.date, ctx.enfants)) return null;
+      const presences = j.presences.filter((q) => !lui(q)); nouveaux.set(j.date, presences.length || j.reunions.length ? { ...j, presences } : null);
+    }
+    if (nouveaux.size) change.push(remplacerJours(m, ctx, nouveaux));
+  }
+  return change;
 }
 
 /** Mois verrouillés où l'enfant est noté présent après cette date : choisir un dernier jour plus tardif, ou rouvrir. */

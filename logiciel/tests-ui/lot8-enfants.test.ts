@@ -25,7 +25,7 @@ test("effets annoncés = ce que src/core change, mois par mois", () => {
   assert.ok(e.ouverts[0]?.changes.every((x) => x >= "2026-12-10")); assert.equal(e.verrouilles.length, 0);
   // Depuis octobre : les mois clôturés sont nommés, sans jour changé ; validé : à relire.
   const loin = { ...ctx, enfants: d.enfants.map((x) => (x.id === tom.id ? changerHoraires(tom, J("2026-10-01"), [c, c, c, c, c], ctx.maintenant) : x)) }, l = phrases(effetsEnfant(d.mois.map((m) => (m.annee === 2027 ? { ...m, presencesValidees: true } : m)), loin, tom), () => "changent");
-  assert.match(l.join("\n"), /Octobre et novembre 2026 : mois clôturés, rien n'y change\./); assert.match(l.join("\n"), /Janvier 2027 : \d+\sjours changent\. Les présences de ce mois seront à relire\./); assert.match(l.join("\n"), /Décembre 2026 : .*1\sjour noté à la main ne change pas \(le 9\)/);
+  assert.match(l.join("\n"), /Octobre et novembre 2026 : mois laissés clôturés, rien n'y change\./); assert.match(l.join("\n"), /Janvier 2027 : \d+\sjours changent\. Les présences de ce mois seront à relire\./); assert.match(l.join("\n"), /Décembre 2026 : .*1\sjour noté à la main ne change pas \(le 9\)/);
   assert.deepEqual(plages([{ annee: 2026, mois: 12 }, { annee: 2027, mois: 1 }, { annee: 2026, mois: 1 }, { annee: 2026, mois: 2 }, { annee: 2026, mois: 3 }]), ["janvier à mars 2026", "décembre 2026", "janvier 2027"]);
 });
 
@@ -43,11 +43,11 @@ test("ajout avec une date passée : proposé pour les mois ouverts, refusé puis
   const p = await parametres(a, "enfants"), avant = await dossier(p);
   await bouton(p, "Ajouter un enfant").click(); await valider(p); await boite(p).getByText("Indiquer le prénom.").waitFor(); assert.equal(await p.evaluate(() => (document.activeElement as HTMLInputElement).labels?.[0]?.textContent), "Prénom");
   await champ(p, "Prénom").fill("Tom"); await champ(p, "Premier jour d'accueil").fill("3/11/2026"); await champ(p, "Arrivée").fill("9h"); await champ(p, "Départ").fill("16h"); await valider(p); await boite(p).getByText("« Tom » est déjà dans la liste").waitFor();
-  await champ(p, "Prénom").fill("Zoé"); await valider(p); await p.getByRole("dialog", { name: "Ajouter Zoé aux mois déjà remplis ?" }).waitFor();
-  assert.match((await boite(p).getByRole("listitem").allInnerTexts()).join("|"), /^Décembre 2026 : \d+\sjours d'accueil à ajouter\.\|Janvier 2027 : \d+\sjours d'accueil à ajouter\.\|Novembre 2026 : mois clôturé, rien n'y change\.$/); assert.deepEqual(await dossier(p), avant);
+  await champ(p, "Prénom").fill("Zoé"); await valider(p); await valider(p, "Laisser ce mois clôturé"); await p.getByRole("dialog", { name: "Ajouter Zoé aux mois déjà remplis ?" }).waitFor();
+  assert.match((await boite(p).getByRole("listitem").allInnerTexts()).join("|"), /^Décembre 2026 : \d+\sjours d'accueil à ajouter\.\|Janvier 2027 : \d+\sjours d'accueil à ajouter\.$/); assert.deepEqual(await dossier(p), avant);
   await valider(p, "Ne pas changer ces mois"); await ferme(p); let d = await dossier(p); assert.deepEqual(d.mois, avant.mois); assert.equal(trouver(d, "Zoé").premierJour, "2026-11-03"); assert.equal(await foyer(p), "Ajouter un enfant");
   await message(p).getByRole("button", { name: "Annuler" }).click(); d = await dossier(p); assert.notEqual(trouver(d, "Zoé").supprimeLe, null);
-  await bouton(p, "Ajouter un enfant").click(); await champ(p, "Prénom").fill("Zoé B."); await champ(p, "Premier jour d'accueil").fill("3/11/2026"); await champ(p, "Arrivée").fill("9h"); await champ(p, "Départ").fill("16h"); await valider(p); await valider(p, "Ajouter à ces mois"); await ferme(p);
+  await bouton(p, "Ajouter un enfant").click(); await champ(p, "Prénom").fill("Zoé B."); await champ(p, "Premier jour d'accueil").fill("3/11/2026"); await champ(p, "Arrivée").fill("9h"); await champ(p, "Départ").fill("16h"); await valider(p); await valider(p, "Laisser ce mois clôturé"); await valider(p, "Ajouter à ces mois"); await ferme(p);
   d = await dossier(p); const l = presences(d, trouver(d, "Zoé B.")); assert.ok(l.length > 20); assert.ok(l.every((x) => x >= "2026-12-01"));
   await message(p).getByRole("button", { name: "Annuler" }).click(); d = await dossier(p); assert.deepEqual(d.mois.map((m) => m.jours), avant.mois.map((m) => m.jours));
 });
@@ -67,10 +67,10 @@ test("horaires changés en milieu de mois : comme src/core, brouillon abandonné
 
 test("départ : refusé dans un mois clôturé, accepté, repris ; suppression refusée puis acceptée ; panne", async () => {
   const p = await parametres(a, "enfants"), avant = await dossier(p), tom = trouver(avant, "Tom");
-  await bouton(p, "Fin d'accueil de Tom").click(); await champ(p, "Dernier jour d'accueil").fill("15/10/2026"); await valider(p); await boite(p).getByText("en octobre et novembre 2026, déjà clôturés").waitFor(); assert.deepEqual(await dossier(p), avant);
+  await bouton(p, "Fin d'accueil de Tom").click(); await champ(p, "Dernier jour d'accueil").fill("15/10/2026"); await valider(p); await p.getByRole("dialog", { name: "Des mois clôturés sont concernés" }).getByText("Octobre et novembre 2026").waitFor(); assert.equal(await boite(p).getByRole("button", { name: /^Laisser/ }).count(), 0); await boite(p).getByRole("button", { name: "Retour" }).click(); assert.deepEqual(await dossier(p), avant);
   await champ(p, "Dernier jour d'accueil").fill("31/12/2026"); await valider(p); await boite(p).getByText(/^Janvier 2027 : \d+\sjours ne seront plus comptés/).waitFor(); await valider(p); await ferme(p);
   let d = await dossier(p); assert.equal(trouver(d, "Tom").dernierJour, "2026-12-31"); assert.ok(presences(d, tom).every((x) => x < "2027")); await p.getByText("2 enfants partis").click();
-  await bouton(p, "Reprendre l'accueil de Tom").click(); await valider(p, "Reprendre l'accueil"); await valider(p); await ferme(p); d = await dossier(p); assert.deepEqual(d.mois.map((m) => m.jours), avant.mois.map((m) => m.jours));
+  await bouton(p, "Reprendre l'accueil de Tom").click(); await champ(p, "À partir du").fill("1/1/2027"); await valider(p, "Reprendre l'accueil"); await valider(p); await ferme(p); d = await dossier(p); assert.deepEqual(d.mois.map((m) => m.jours), avant.mois.map((m) => m.jours));
   await bouton(p, "Supprimer Léa").click(); await p.getByRole("dialog", { name: "Suppression impossible" }).waitFor(); assert.equal(await boite(p).getByRole("button", { name: "Supprimer", exact: true }).count(), 0); await valider(p, "Indiquer le dernier jour"); await p.getByRole("dialog", { name: "Dernier jour de Léa" }).waitFor(); await valider(p, "Annuler"); await ferme(p);
   await bouton(p, "Ajouter un enfant").click(); await champ(p, "Prénom").fill("Zoé"); await champ(p, "Premier jour d'accueil").fill("1/9/2027"); await champ(p, "Arrivée").fill("9h"); await champ(p, "Départ").fill("16h");
   await p.evaluate(() => { (window as unknown as Fenetre).essai.pannes.push("ecrireEnsemble"); }); await valider(p); await p.getByRole("alert").getByText("Non enregistré").waitFor(); assert.equal((await dossier(p)).enfants.some((e) => e.prenom === "Zoé"), false); assert.equal(await p.getByRole("region", { name: "Zoé" }).count(), 0);
