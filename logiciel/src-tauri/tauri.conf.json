@@ -50,6 +50,17 @@
       "icons/icon.icns",
       "icons/icon.ico"
     ],
+    "fileAssociations": [
+      {
+        "ext": ["abbmat"],
+        "name": "Copie-ABassmat",
+        "description": "Copie de sauvegarde AB'assmat",
+        "role": "Editor",
+        "rank": "Owner",
+        "mimeType": "application/x-abbmat",
+        "exportedType": { "identifier": "fr.abassmat.copie", "conformsTo": ["public.data"] }
+      }
+    ],
     "category": "Finance",
     "copyright": "Aurélien BBY",
     "windows": {

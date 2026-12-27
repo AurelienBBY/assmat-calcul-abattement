@@ -165,6 +165,16 @@ export const EXIGENCES: readonly { readonly nom: string; readonly verifier: (s: 
     assert.ok(Buffer.from(await s.lirePhoto(2026, 1, "recto")).equals(p)); assert.equal((await s.listerPhotos()).length, 1);
   } },
 
+  { nom: "reprise : les données et leur base en une fois ; tout remplacer oublie la base", verifier: async (s) => {
+    assert.equal(await s.lireBaseReprise(), null); const [d, b, x] = [dossierInvente(57), dossierInvente(58), dossierInvente(59)];
+    await s.enregistrerReprise(d, b); assert.deepEqual([await s.lireDossier(), await s.lireBaseReprise()], [d, b]);
+    const m = premier(x.mois), faux: Dossier = { ...x, mois: [{ ...m, jours: [{ date: "2010-01-01" as DateIso, sansAccueil: null, confirme: false, presences: [], reunions: [] }] }] };
+    await refuse(s.enregistrerReprise(faux, x), "autre"); await refuse(s.enregistrerReprise(x, faux), "autre"); await refuse(s.enregistrerReprise(x, { ...x, version: VERSION_DONNEES + 1 }), "version-recente");
+    assert.deepEqual([await s.lireDossier(), await s.lireBaseReprise()], [d, b]);
+    await s.ecrireMois(moisSimple(2026, 1)); await s.ecrireIdentite({ prenom: "Z", nom: "", employeur: "" }); assert.deepEqual(await s.lireBaseReprise(), b, "une saisie n'y touche pas");
+    await s.remplacerDossier(x); assert.equal(await s.lireBaseReprise(), null);
+  } },
+
   { nom: "écritures lancées sans attendre : toutes faites, la dernière l'emporte", verifier: async (s) => {
     await Promise.all([1, 2, 3, 4, 5, 6].map((n) => s.ecrireMois(moisSimple(2026, n)))); assert.equal((await s.lireDossier()).mois.length, 6);
     for (let tour = 0; tour < 5; tour++) {

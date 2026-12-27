@@ -44,7 +44,7 @@ impl Contenu {
         if !(512..=65536).contains(&taille) {
             return Ok(c);
         }
-        for bloc in octets[32..].chunks_exact(24 + taille) {
+        for bloc in octets.get(32..).unwrap_or_default().chunks_exact(24 + taille) {
             // Un autre sel : reste d'un journal précédent, que SQLite ignore aussi.
             if &bloc[8..16] != sel {
                 continue;

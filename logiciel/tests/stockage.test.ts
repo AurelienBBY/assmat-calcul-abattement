@@ -6,10 +6,15 @@ import { ErreurStockage } from "../src/stockage/contrat.ts";
 import { stockageMemoire } from "../src/stockage/memoire.ts";
 import { stockageTauri } from "../src/stockage/tauri.ts";
 import { conformite, dossierInvente } from "./stockage.conformite.ts";
-import { brancher, enregistrer, fauxOrdinateur } from "./stockage.parcours.ts";
+import { copiesMemoire } from "../src/stockage/copies-memoire.ts";
+import { conformiteCopies } from "./stockage.copies.ts";
+import { brancher, enregistrer, fauxOrdinateur, posteTauri } from "./stockage.parcours.ts";
 
 conformite("mémoire", () => stockageMemoire());
 conformite("tauri.ts", () => { brancher(fauxOrdinateur(stockageMemoire())); return stockageTauri(); });
+
+conformiteCopies("copies en mémoire", () => { const s = stockageMemoire(), c = copiesMemoire(s); return { s, c, g: c.gestes }; });
+conformiteCopies("copies-tauri.ts", () => posteTauri(fauxOrdinateur(stockageMemoire())));
 
 /** Comme Tauri : les demandes en cours se font la course. Ici la première partie est la dernière servie. */
 conformite("tauri.ts, ordinateur qui sert dans le désordre", () => {

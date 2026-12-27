@@ -1,8 +1,69 @@
 <script lang="ts">
-  /** Lot 9. */
-  import { Fenetre } from "../composants/index.ts";
+  /** Reprise de l'ancien outil, en quelques étapes. Rien n'est écrit avant la confirmation. */
+  import { tick, untrack } from "svelte";
+  import { Bouton, Case, Fenetre } from "../composants/index.ts";
   import type { Etat } from "../etat.svelte.ts";
+  import { pluriel } from "../formats.ts";
+  import Comparaison from "./reprise/Comparaison.svelte";
+  import Ecarts from "./reprise/Ecarts.svelte";
+  import Fichiers from "./reprise/Fichiers.svelte";
+  import { RepriseEnCours, type EtapeReprise } from "./reprise/reprise.svelte.ts";
   const { etat, ouverte, onfermer }: { etat: Etat; ouverte: boolean; onfermer: () => void } = $props();
+
+  // svelte-ignore state_referenced_locally (l'état partagé ne change jamais d'objet)
+  const r = new RepriseEnCours(etat);
+  const TITRES: Record<EtapeReprise, string> = { fichiers: "Reprendre l'ancien outil", declarees: "Années déjà déclarées", ecarts: "Données déjà ici", comparaison: "Vérifier avant de reprendre", resultat: "Reprise terminée" };
+  /** Pendant l'écriture, la fenêtre reste : son résultat doit être vu. */
+  const retenue = $derived(r.travail.startsWith("Enregistrement"));
+  const occupee = $derived(r.travail !== "");
+  let titre: HTMLElement | undefined = $state();
+
+  $effect(() => { if (ouverte) return () => { untrack(() => { r.recommencer(); }); }; return undefined; });
+  // À chaque étape, la lecture à voix haute et le défilement repartent du haut.
+  let vue: EtapeReprise = "fichiers";
+  $effect(() => { const e = r.etape; if (e === vue) return; vue = e; void tick().then(() => { titre?.focus({ preventScroll: true }); titre?.closest("dialog")?.scrollTo(0, 0); }); });
+  const fermer = (): void => { if (!retenue) onfermer(); };
 </script>
 
-<Fenetre {ouverte} titre={"Reprendre les données de l'ancien outil"} {onfermer}><p>Tout est enregistré sur cet ordinateur{etat.vide ? "." : ". La suite arrive bientôt."}</p></Fenetre>
+{#snippet pied()}
+  {#if r.etape === "resultat"}
+    <Bouton onclick={() => { etat.fenetre = "sauvegarde"; }}>Faire une copie</Bouton>
+    <Bouton genre="principal" onclick={fermer}>Terminer</Bouton>
+  {:else}
+    <Bouton disabled={retenue} onclick={fermer}>Annuler</Bouton>
+    {#if r.etape === "comparaison"}
+      {#if !r.rienDeNouveau}<Bouton genre="principal" disabled={occupee} onclick={() => { void r.enregistrer(); }}>Reprendre ces données</Bouton>{/if}
+    {:else}<Bouton genre="principal" disabled={occupee || !r.aDesDonnees} onclick={() => { void r.suivante(); }}>Continuer</Bouton>{/if}
+  {/if}
+{/snippet}
+
+<!-- Un fichier lâché dans la fenêtre remplacerait la page du logiciel. -->
+<svelte:window ondragover={(e) => { if (ouverte) e.preventDefault(); }} ondrop={(e) => { if (ouverte) e.preventDefault(); }} />
+
+<Fenetre {ouverte} large titre={TITRES[r.etape]} onfermer={fermer} onretour={r.etape === "fichiers" || r.etape === "resultat" || occupee ? undefined : () => { r.precedente(); }} {pied}>
+  <h3 class="lecteur" tabindex="-1" bind:this={titre}>{TITRES[r.etape]}</h3>
+  <p class="travail" role="status">{r.travail}</p>
+  <p class="alerte" role="alert">{r.erreur}</p>
+  {#if r.etape === "fichiers"}<Fichiers {r} annee={etat.instant.getFullYear()} />
+  {:else if r.etape === "declarees"}
+    <p>L'ancien outil ne dit pas dans sa copie quelles années sont déjà déclarées aux impôts. Cocher celles qui le sont : leurs montants ne changeront pas.</p>
+    <div>{#each r.aDemander as a (a)}<Case texte={`${a} : déjà déclarée`} cochee={r.declarees.has(a)} desactive={occupee} onchange={(v) => { r.declarer(a, v); }} />{/each}</div>
+  {:else if r.etape === "ecarts"}<Ecarts {r} {etat} />
+  {:else if r.etape === "comparaison"}<Comparaison {r} />
+  {:else if r.resultat}
+    <p><b>{pluriel(r.resultat.mois, "mois", "mois")} et {pluriel(r.resultat.photos, "photo")} : c'est enregistré sur cet ordinateur.</b></p>
+    {#if r.resultat.echecs.length}
+      <p class="alerte">{pluriel(r.resultat.echecs.length, "photo n'a pas été enregistrée", "photos n'ont pas été enregistrées")}. Refaire la reprise plus tard les ajoutera.</p>
+      <ul>{#each r.resultat.echecs as e (e)}<li>{e}</li>{/each}</ul>
+    {/if}
+    <p>L'ancien outil n'a pas changé. Une nouvelle reprise reste possible : ce qui est saisi ici ne sera pas perdu.</p>
+  {/if}
+</Fenetre>
+
+<style>
+  .travail:empty, .alerte:empty { display: none; }
+  .travail { font-weight: 700; }
+  .alerte { color: var(--alerte); font-weight: 700; }
+  ul { margin: 0; padding-left: 1.2rem; }
+  .lecteur:focus { outline: none; }
+</style>

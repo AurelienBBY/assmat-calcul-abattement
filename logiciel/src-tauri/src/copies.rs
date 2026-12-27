@@ -1,0 +1,199 @@
+//! Copies de sauvegarde : choix du fichier, double-clic, restauration. Aucun chemin ne part vers la fenêtre :
+//! seulement un nom de fichier et une référence, valable jusqu'à la fermeture du logiciel.
+
+use std::collections::HashMap;
+use std::fs;
+use std::path::{Path, PathBuf};
+use std::sync::{Mutex, MutexGuard, PoisonError};
+
+use serde::Serialize;
+use tauri::{AppHandle, Emitter, Manager, Runtime, State, WebviewWindow};
+use tauri_plugin_dialog::{DialogExt, FileDialogBuilder, FilePath};
+
+use crate::base::{controler, livrer, nom_propose, noter, Base, Code, CopieFaite, Erreur, Preparee, ResumeCopie, Resultat};
+use crate::commandes::{signaler, Etat};
+
+const EXTENSION: &str = "abbmat";
+/// Écouté par src/stockage/copies-tauri.ts.
+const DEMANDE: &str = "copie-demandee";
+/// À côté de la base, et non dedans : une copie restaurée n'y change rien.
+const DERNIERE: &str = "derniere-copie.json";
+const PROVISOIRE: &str = "provisoire";
+
+#[derive(Default)]
+pub struct Copies {
+    /// Copies déjà contrôlées. Le verrou sert aussi à ne faire qu'une opération à la fois.
+    ouvertes: Mutex<HashMap<String, Preparee>>,
+    demandee: Mutex<Option<PathBuf>>,
+}
+fn prendre<T>(m: &Mutex<T>) -> MutexGuard<'_, T> {
+    m.lock().unwrap_or_else(PoisonError::into_inner)
+}
+
+#[derive(Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct CopieOuverte {
+    #[serde(rename = "ref")]
+    reference: String,
+    nom_fichier: String,
+    resume: ResumeCopie,
+}
+
+/// Efface les fichiers de travail, y compris ceux d'un arrêt brutal.
+pub fn vider(etat: &Etat) {
+    if let Ok(dossier) = etat.dossier() {
+        let _ = fs::remove_dir_all(dossier.join(PROVISOIRE));
+    }
+}
+fn provisoire(dossier: &Path) -> Resultat<PathBuf> {
+    let p = dossier.join(PROVISOIRE);
+    fs::create_dir_all(&p)?;
+    Ok(p)
+}
+
+// --- Choix du fichier
+
+/// Essais : le contenu de « essai-choix.txt », dans le dossier des données, remplace la réponse à la boîte de
+/// dialogue (vide = choix annulé). N'existe pas dans la version distribuée.
+#[cfg(debug_assertions)]
+fn choix_d_essai(dossier: &Path, propose: Option<&str>) -> Option<Option<PathBuf>> {
+    let reponse = fs::read_to_string(dossier.join("essai-choix.txt")).ok()?;
+    let chemin = PathBuf::from(reponse.trim());
+    Some(match (reponse.trim().is_empty(), propose) {
+        (true, _) => None,
+        (false, Some(nom)) if chemin.is_dir() => Some(chemin.join(nom)),
+        _ => Some(chemin),
+    })
+}
+#[cfg(not(debug_assertions))]
+fn choix_d_essai(_: &Path, _: Option<&str>) -> Option<Option<PathBuf>> {
+    None
+}
+
+fn boite<R: Runtime>(fenetre: &WebviewWindow<R>, titre: &str) -> FileDialogBuilder<R> {
+    fenetre.dialog().file().set_parent(fenetre).set_title(titre).add_filter("Copie AB'assmat", &[EXTENSION])
+}
+fn chemin(f: Option<FilePath>) -> Option<PathBuf> {
+    f.and_then(|f| f.into_path().ok())
+}
+fn est_une_copie(f: &Path) -> bool {
+    f.extension().is_some_and(|e| e.eq_ignore_ascii_case(EXTENSION))
+}
+
+/// Selon le système, la boîte de dialogue n'ajoute pas toujours l'extension. Elle n'a alors pas pu demander s'il
+/// fallait remplacer « nom.abbmat » : on ne remplace jamais ce fichier-là.
+fn avec_extension(f: PathBuf) -> PathBuf {
+    if est_une_copie(&f) {
+        return f;
+    }
+    let base = f.file_name().map(|n| n.to_string_lossy().into_owned()).unwrap_or_default();
+    (1u32..)
+        .map(|n| f.with_file_name(if n == 1 { format!("{base}.{EXTENSION}") } else { format!("{base} ({n}).{EXTENSION}") }))
+        .find(|c| !c.exists())
+        .unwrap_or(f)
+}
+
+// --- Commandes
+
+#[tauri::command(async)]
+pub fn copie_faire<R: Runtime>(fenetre: WebviewWindow<R>, etat: State<'_, Etat>, copies: State<'_, Copies>) -> Resultat<Option<CopieFaite>> {
+    let nom = etat.avec("copie_faire", |b| Ok(nom_propose(b.lire_dossier()?.prenom.as_str(), &b.date_locale()?)))?;
+    let dossier = etat.dossier()?;
+    let choix = choix_d_essai(dossier, Some(&nom))
+        .unwrap_or_else(|| chemin(boite(&fenetre, "Faire une copie").set_file_name(&nom).blocking_save_file()));
+    let Some(vers) = choix.map(avec_extension) else { return Ok(None) };
+    let _une_a_la_fois = prendre(&copies.ouvertes);
+    let lieu = signaler(dossier, "copie_faire", provisoire(dossier))?;
+    // La base n'est retenue que le temps de la lire : sur une clé lente, la saisie continue pendant l'écriture.
+    let p = etat.avec("copie_faire", |b| b.preparer_copie(&lieu))?;
+    let r = signaler(dossier, "copie_faire", livrer(&p, &vers));
+    let _ = fs::remove_file(&p.fichier);
+    let faite = r?;
+    // La copie est bonne même si sa date ne peut pas être notée.
+    if serde_json::to_vec(&faite).ok().and_then(|t| fs::write(dossier.join(DERNIERE), t).ok()).is_none() {
+        noter(dossier, "date de la dernière copie non notée");
+    }
+    Ok(Some(faite))
+}
+
+#[tauri::command(async)]
+pub fn copie_derniere(etat: State<'_, Etat>) -> Resultat<Option<CopieFaite>> {
+    Ok(fs::read(etat.dossier()?.join(DERNIERE)).ok().and_then(|t| serde_json::from_slice(&t).ok()))
+}
+
+fn ouvrir(etat: &Etat, copies: &Copies, fichier: &Path) -> Resultat<CopieOuverte> {
+    let dossier = etat.dossier()?;
+    let mut ouvertes = prendre(&copies.ouvertes);
+    let p = signaler(dossier, "copie_ouvrir", provisoire(dossier).and_then(|lieu| controler(fichier, &lieu)))?;
+    let reference = p.empreinte.clone();
+    let nom_fichier = fichier.file_name().map(|n| n.to_string_lossy().into_owned()).unwrap_or_default();
+    let ouverte = CopieOuverte { reference: reference.clone(), nom_fichier, resume: p.resume.clone() };
+    ouvertes.insert(reference, p);
+    Ok(ouverte)
+}
+
+#[tauri::command(async)]
+pub fn copie_choisir<R: Runtime>(fenetre: WebviewWindow<R>, etat: State<'_, Etat>, copies: State<'_, Copies>) -> Resultat<Option<CopieOuverte>> {
+    choix_d_essai(etat.dossier()?, None)
+        .unwrap_or_else(|| chemin(boite(&fenetre, "Ouvrir une copie").blocking_pick_file()))
+        .map(|f| ouvrir(&etat, &copies, &f))
+        .transpose()
+}
+
+#[tauri::command(async)]
+pub fn copie_demandee(etat: State<'_, Etat>, copies: State<'_, Copies>) -> Resultat<Option<CopieOuverte>> {
+    let f = prendre(&copies.demandee).take();
+    f.map(|f| ouvrir(&etat, &copies, &f)).transpose()
+}
+
+#[tauri::command(async)]
+pub fn copie_restaurer(etat: State<'_, Etat>, copies: State<'_, Copies>, reference: String) -> Resultat<()> {
+    let ouvertes = prendre(&copies.ouvertes);
+    let p = ouvertes.get(&reference).ok_or_else(|| {
+        Erreur::nouvelle(Code::Introuvable, "Cette copie n'est plus ouverte. Choisissez-la de nouveau.", "")
+    })?;
+    etat.agir("copie_restaurer", |base, dossier| Base::restaurer(base, dossier, &provisoire(dossier)?, p))
+}
+
+#[tauri::command(async)]
+pub fn copie_annuler_restauration(etat: State<'_, Etat>, copies: State<'_, Copies>) -> Resultat<bool> {
+    let _une_a_la_fois = prendre(&copies.ouvertes);
+    etat.agir("copie_annuler_restauration", |base, dossier| Base::annuler_restauration(base, dossier, &provisoire(dossier)?))
+}
+
+// --- Double-clic sur une copie. Rien n'est restauré ici : la fenêtre demande toujours confirmation.
+
+pub fn demander<R: Runtime>(app: &AppHandle<R>, fichier: PathBuf) {
+    *prendre(&app.state::<Copies>().demandee) = Some(fichier);
+    devant(app);
+    // Si la page n'est pas encore prête, elle demandera elle-même.
+    let _ = app.emit(DEMANDE, ());
+}
+
+fn devant<R: Runtime>(app: &AppHandle<R>) {
+    if let Some(f) = app.get_webview_window("main") {
+        let _ = f.unminimize();
+        let _ = f.show();
+        let _ = f.set_focus();
+    }
+}
+
+/// Premier fichier « .abbmat » parmi les arguments ; `lieu` : dossier de départ, pour un chemin relatif.
+fn dans_les_arguments<'a>(arguments: impl Iterator<Item = &'a Path>, lieu: &Path) -> Option<PathBuf> {
+    arguments.skip(1).find(|a| est_une_copie(a)).map(|a| lieu.join(a))
+}
+
+pub fn ouverture_au_demarrage<R: Runtime>(app: &AppHandle<R>) {
+    let arguments: Vec<PathBuf> = std::env::args_os().map(PathBuf::from).collect();
+    if let Some(f) = dans_les_arguments(arguments.iter().map(PathBuf::as_path), Path::new("")) {
+        demander(app, f);
+    }
+}
+
+/// Le logiciel a été lancé une seconde fois : la fenêtre déjà ouverte revient devant, avec le fichier s'il y en a un.
+pub fn autre_ouverture<R: Runtime>(app: &AppHandle<R>, arguments: &[String], lieu: &Path) {
+    match dans_les_arguments(arguments.iter().map(Path::new), lieu) {
+        Some(f) => demander(app, f),
+        None => devant(app),
+    }
+}

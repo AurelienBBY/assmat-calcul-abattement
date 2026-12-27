@@ -1,10 +1,10 @@
 use std::collections::HashMap;
 use std::hash::Hash;
 
-use rusqlite::{Connection, Row};
+use rusqlite::{Connection, OptionalExtension, Row};
 
 use super::modele::*;
-use super::{Base, Resultat};
+use super::{Base, Erreur, Resultat};
 
 fn liste<T>(cx: &Connection, sql: &str, ligne: impl FnMut(&Row) -> rusqlite::Result<T>) -> Resultat<Vec<T>> {
     let mut requete = cx.prepare_cached(sql)?;
@@ -33,50 +33,68 @@ fn creneau(l: &Row, colonne: usize) -> rusqlite::Result<Creneau> {
 
 impl Base {
     pub fn lire_dossier(&self) -> Resultat<Dossier> {
-        let cx = &self.cx;
-        let (prenom, nom, employeur) = cx.query_row("SELECT prenom, nom, employeur FROM assistante", [], |l| {
-            Ok((l.get(0)?, l.get(1)?, l.get(2)?))
-        })?;
-        let reglages = cx.query_row(
-            "SELECT taille_texte, animations, vue_saisie, chercher_mises_a_jour FROM reglages",
-            [],
+        dossier(&self.cx)
+    }
+
+    /// `None` : aucune reprise, ou base d'un ancien modèle ; toute différence est alors à décider.
+    pub fn lire_base_reprise(&self) -> Resultat<Option<Dossier>> {
+        base_reprise(&self.cx)
+    }
+}
+
+pub(super) fn base_reprise(cx: &Connection) -> Resultat<Option<Dossier>> {
+    let Some(texte) = cx.query_row("SELECT base FROM reprise", [], |l| l.get::<_, String>(0)).optional()? else { return Ok(None) };
+    let illisible = |_| Erreur::abime("base de reprise illisible");
+    let v: serde_json::Value = serde_json::from_str(&texte).map_err(illisible)?;
+    if v["version"].as_u64().is_some_and(|n| n < u64::from(VERSION_DONNEES)) {
+        return Ok(None);
+    }
+    serde_json::from_value(v).map(Some).map_err(illisible)
+}
+
+pub(super) fn dossier(cx: &Connection) -> Resultat<Dossier> {
+    let (prenom, nom, employeur) = cx.query_row("SELECT prenom, nom, employeur FROM assistante", [], |l| {
+        Ok((l.get(0)?, l.get(1)?, l.get(2)?))
+    })?;
+    let reglages = cx.query_row(
+        "SELECT taille_texte, animations, vue_saisie, chercher_mises_a_jour FROM reglages",
+        [],
+        |l| {
+            Ok(Reglages {
+                taille_texte: l.get(0)?,
+                animations: l.get(1)?,
+                vue_saisie: l.get(2)?,
+                chercher_mises_a_jour: l.get(3)?,
+            })
+        },
+    )?;
+    Ok(Dossier {
+        version: VERSION_DONNEES,
+        prenom,
+        nom,
+        employeur,
+        enfants: enfants(cx)?,
+        absences: liste(
+            cx,
+            "SELECT id, du, au, motif, modifie_le, supprime_le FROM absence ORDER BY rang",
             |l| {
-                Ok(Reglages {
-                    taille_texte: l.get(0)?,
-                    animations: l.get(1)?,
-                    vue_saisie: l.get(2)?,
-                    chercher_mises_a_jour: l.get(3)?,
+                Ok(AbsencePrevue {
+                    id: l.get(0)?,
+                    du: l.get(1)?,
+                    au: l.get(2)?,
+                    motif: l.get(3)?,
+                    modifie_le: l.get(4)?,
+                    supprime_le: l.get(5)?,
                 })
             },
-        )?;
-        Ok(Dossier {
-            version: VERSION_DONNEES,
-            prenom,
-            nom,
-            employeur,
-            enfants: enfants(cx)?,
-            absences: liste(
-                cx,
-                "SELECT id, du, au, motif, modifie_le, supprime_le FROM absence ORDER BY rang",
-                |l| {
-                    Ok(AbsencePrevue {
-                        id: l.get(0)?,
-                        du: l.get(1)?,
-                        au: l.get(2)?,
-                        motif: l.get(3)?,
-                        modifie_le: l.get(4)?,
-                        supprime_le: l.get(5)?,
-                    })
-                },
-            )?,
-            smic_ajoutes: liste(cx, "SELECT du, montant_centimes FROM smic_ajoute ORDER BY rang", |l| {
-                Ok(SmicAjoute { du: l.get(0)?, montant: l.get(1)? })
-            })?,
-            reglages,
-            annees: annees(cx)?,
-            mois: mois(cx)?,
-        })
-    }
+        )?,
+        smic_ajoutes: liste(cx, "SELECT du, montant_centimes FROM smic_ajoute ORDER BY rang", |l| {
+            Ok(SmicAjoute { du: l.get(0)?, montant: l.get(1)? })
+        })?,
+        reglages,
+        annees: annees(cx)?,
+        mois: mois(cx)?,
+    })
 }
 
 fn enfants(cx: &Connection) -> Resultat<Vec<Enfant>> {

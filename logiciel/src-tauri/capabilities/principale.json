@@ -18,6 +18,14 @@
     "allow-ecrire-photo",
     "allow-lire-photo",
     "allow-supprimer-photo",
-    "allow-lister-photos"
+    "allow-lister-photos",
+    "allow-lire-base-reprise",
+    "allow-enregistrer-reprise",
+    "allow-copie-faire",
+    "allow-copie-derniere",
+    "allow-copie-choisir",
+    "allow-copie-demandee",
+    "allow-copie-restaurer",
+    "allow-copie-annuler-restauration"
   ]
 }

@@ -13,10 +13,11 @@ const VERROU: &str = "donnees.verrou";
 
 /// Le numéro n de `PRAGMA user_version` correspond aux n premières montées. Une montée publiée ne
 /// change plus jamais : toute évolution s'ajoute à la fin.
-pub const MONTEES: &[&str] = &[include_str!("001.sql")];
+pub const MONTEES: &[&str] = &[include_str!("001.sql"), include_str!("002.sql")];
 
 const COPIE: &str = "donnees-avant-montee-v";
 const COPIES_GARDEES: usize = 2;
+pub(super) const COPIE_EN_COURS: &str = "donnees-copie.partiel";
 /// Sa seule présence compte : une base a déjà existé ici.
 const TEMOIN: &str = "donnees.temoin";
 
@@ -25,7 +26,7 @@ pub struct Base {
     pub(super) cx: Connection,
     pub(super) fichier: PathBuf,
     pub(super) journal_a_marquer: bool,
-    _verrou: File,
+    verrou: File,
 }
 
 impl Base {
@@ -45,8 +46,12 @@ impl Base {
     }
 
     fn demarrer(dossier: &Path, montees: &[&str], de_zero: bool) -> Resultat<Self> {
-        fs::create_dir_all(dossier)?;
-        let verrou = verrouiller(&dossier.join(VERROU))?;
+        Self::demarrer_avec(prendre_verrou(dossier)?, dossier, montees, de_zero)
+    }
+
+    pub(super) fn demarrer_avec(verrou: File, dossier: &Path, montees: &[&str], de_zero: bool) -> Resultat<Self> {
+        // Reste d'un arrêt brutal : il pourrait remplir le disque pour rien.
+        effacer(&dossier.join(COPIE_EN_COURS))?;
         let fichier = dossier.join(FICHIER);
         let existe = fichier.try_exists()?;
         let disparue = !existe && a_existe(dossier, &fichier)?;
@@ -77,10 +82,21 @@ impl Base {
             monter(&mut cx, version, montees)?;
         }
         cx.pragma_update(None, "foreign_keys", true)?;
-        let mut base = Self { cx, fichier, journal_a_marquer: true, _verrou: verrou };
+        let mut base = Self { cx, fichier, journal_a_marquer: true, verrou };
         base.verser_journal()?;
         poser_temoin(dossier)?;
         Ok(base)
+    }
+
+    /// Ferme la base, réunie dans un seul fichier, sans rendre le verrou : personne ne peut l'ouvrir entre-temps.
+    pub(super) fn fermer(mut self) -> Resultat<File> {
+        self.verser_journal()?;
+        let Self { cx, fichier, verrou, .. } = self;
+        cx.close().map_err(|(_, e)| e)?;
+        if longueur(&a_cote(&fichier, "-wal"))? > 0 {
+            return Err(Erreur::deja_ouvert("journal encore présent"));
+        }
+        Ok(verrou)
     }
 
     /// Limite la taille du fichier, pour les essais de disque plein.
@@ -90,6 +106,11 @@ impl Base {
         self.cx.pragma_update_and_check(None, "max_page_count", pages.saturating_add(pages_en_plus), |_| Ok(()))?;
         Ok(())
     }
+}
+
+pub(super) fn prendre_verrou(dossier: &Path) -> Resultat<File> {
+    fs::create_dir_all(dossier)?;
+    verrouiller(&dossier.join(VERROU))
 }
 
 /// Le système rend ce verrou tout seul si le logiciel est coupé.
@@ -126,7 +147,7 @@ pub(super) fn a_cote(fichier: &Path, suffixe: &str) -> PathBuf {
     nom.into()
 }
 
-fn effacer(chemin: &Path) -> Resultat<()> {
+pub(super) fn effacer(chemin: &Path) -> Resultat<()> {
     match insister(|| fs::remove_file(chemin)) {
         Err(e) if e.kind() != ErrorKind::NotFound => Err(e.into()),
         _ => Ok(()),
@@ -143,7 +164,7 @@ pub(super) fn longueur(chemin: &Path) -> Resultat<u64> {
 }
 
 /// Rend durable un changement de nom. Windows et NTFS s'en chargent seuls.
-fn graver(dossier: &Path) -> Resultat<()> {
+pub(super) fn graver(dossier: &Path) -> Resultat<()> {
     if cfg!(unix) {
         File::open(dossier)?.sync_all()?;
     }
@@ -177,7 +198,7 @@ fn poser_temoin(dossier: &Path) -> Resultat<()> {
 
 /// Le journal ne doit pas s'appliquer à la base neuve, et les copies, seules traces des données perdues,
 /// ne doivent pas être remplacées à la prochaine montée de version.
-fn mettre_les_restes_de_cote(dossier: &Path, fichier: &Path) -> Resultat<()> {
+pub(super) fn mettre_les_restes_de_cote(dossier: &Path, fichier: &Path) -> Resultat<()> {
     // Avant de déplacer la dernière trace : une coupure ici ne doit pas faire oublier la disparition.
     poser_temoin(dossier)?;
     if longueur(&a_cote(fichier, "-wal"))? > 0 {
@@ -206,6 +227,10 @@ fn creer(dossier: &Path, fichier: &Path, montees: &[&str]) -> Resultat<()> {
 
 /// Tout est vérifié en lecture seule, avant la moindre écriture dans le fichier.
 fn controler(fichier: &Path, version_connue: usize) -> Resultat<usize> {
+    // Sans ce refus, SQLite effacerait le journal resté à côté d'une base vidée : il contient peut-être des saisies.
+    if longueur(fichier)? == 0 {
+        return Err(Erreur::abime("base vide"));
+    }
     let cx = Connection::open_with_flags(fichier, OpenFlags::SQLITE_OPEN_READ_ONLY)?;
     cx.busy_timeout(Duration::from_secs(3))?;
     let version: i64 = cx.pragma_query_value(None, "user_version", |l| l.get(0))?;
@@ -227,7 +252,7 @@ fn controler(fichier: &Path, version_connue: usize) -> Resultat<usize> {
     Ok(version)
 }
 
-fn verifier(cx: &Connection) -> Resultat<()> {
+pub(super) fn verifier(cx: &Connection) -> Resultat<()> {
     let etat: String = cx.query_row("PRAGMA quick_check(1)", [], |l| l.get(0))?;
     if etat == "ok" { Ok(()) } else { Err(Erreur::abime(etat)) }
 }
@@ -251,7 +276,7 @@ fn regler(cx: &Connection) -> Resultat<()> {
 /// Copie vérifiée de la base, faite juste avant une montée de version. Une montée ratée puis
 /// recommencée remplace sa propre copie : la base n'avait pas changé de version.
 fn copier(source: &Connection, dossier: &Path, version: usize) -> Resultat<()> {
-    let partiel = dossier.join("donnees-copie.partiel");
+    let partiel = dossier.join(COPIE_EN_COURS);
     for suffixe in ["", "-journal", "-wal", "-shm"] {
         effacer(&a_cote(&partiel, suffixe))?;
     }
@@ -268,7 +293,7 @@ fn copier(source: &Connection, dossier: &Path, version: usize) -> Resultat<()> {
 }
 
 /// Toutes les montées manquantes, ou aucune.
-fn monter(cx: &mut Connection, depuis: usize, montees: &[&str]) -> Resultat<()> {
+pub(super) fn monter(cx: &mut Connection, depuis: usize, montees: &[&str]) -> Resultat<()> {
     // Refaire une table oblige à la supprimer : sans cela, ses lignes liées partiraient avec elle.
     cx.pragma_update(None, "foreign_keys", false)?;
     let tx = cx.transaction_with_behavior(TransactionBehavior::Immediate)?;

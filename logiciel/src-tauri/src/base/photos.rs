@@ -1,4 +1,4 @@
-use rusqlite::{params, OptionalExtension};
+use rusqlite::{params, Connection, OptionalExtension};
 
 use sha2::{Digest, Sha256};
 
@@ -20,6 +20,32 @@ fn type_photo(contenu: &[u8]) -> Option<TypePhoto> {
 
 fn empreinte(contenu: &[u8]) -> String {
     Sha256::digest(contenu).iter().map(|o| format!("{o:02x}")).collect()
+}
+
+/// Relit chaque photo en entier. Rend leur nombre.
+pub(super) fn verifier_toutes(cx: &Connection) -> Resultat<u32> {
+    let mut requete = cx.prepare("SELECT annee, mois, face, type, empreinte_sha256, contenu FROM photo ORDER BY annee, mois, face")?;
+    let mut lignes = requete.query([])?;
+    let mut nombre = 0;
+    while let Some(l) = lignes.next()? {
+        let (annee, mois, face): (NumeroAnnee, NumeroMois, Face) = (l.get(0)?, l.get(1)?, l.get(2)?);
+        let (type_, attendue): (TypePhoto, String) = (l.get(3)?, l.get(4)?);
+        let contenu = l.get_ref(5)?.as_blob().map_err(|_| Erreur::abime("photo sans contenu"))?;
+        if type_photo(contenu) != Some(type_) || empreinte(contenu) != attendue {
+            let face = if face == Face::Recto { "recto" } else { "verso" };
+            return Err(Erreur::nouvelle(
+                Code::FichierAbime,
+                format!(
+                    "Une photo est abîmée : fiche du {:02}/{}, {face}. Supprimez-la ou remplacez-la dans ce mois, puis recommencez.",
+                    mois.valeur(),
+                    annee.valeur()
+                ),
+                "photo altérée",
+            ));
+        }
+        nombre += 1;
+    }
+    Ok(nombre)
 }
 
 impl Base {

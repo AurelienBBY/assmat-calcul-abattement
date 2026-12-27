@@ -1,3 +1,5 @@
+use std::borrow::Cow;
+
 use rusqlite::{ffi, ErrorCode};
 use serde::Serialize;
 
@@ -21,7 +23,7 @@ pub enum Code {
 #[derive(Debug, Serialize)]
 pub struct Erreur {
     pub code: Code,
-    pub message: &'static str,
+    pub message: Cow<'static, str>,
     #[serde(skip)]
     pub cause: String,
 }
@@ -29,8 +31,8 @@ pub struct Erreur {
 pub type Resultat<T> = Result<T, Erreur>;
 
 impl Erreur {
-    pub fn nouvelle(code: Code, message: &'static str, cause: impl Into<String>) -> Self {
-        Self { code, message, cause: cause.into() }
+    pub fn nouvelle(code: Code, message: impl Into<Cow<'static, str>>, cause: impl Into<String>) -> Self {
+        Self { code, message: message.into(), cause: cause.into() }
     }
     pub fn abime(cause: impl Into<String>) -> Self {
         Self::nouvelle(
@@ -88,7 +90,7 @@ impl Erreur {
     pub(super) fn a_l_ouverture(self) -> Self {
         let message = match self.code {
             Code::DisquePlein => {
-                "Il n'y a plus assez de place sur l'ordinateur pour ouvrir vos données. Elles sont intactes. Libérez de la place, puis réessayez."
+                "Il n'y a plus assez de place sur l'ordinateur pour ouvrir vos données. Elles sont intactes. Libérez de la place, puis réessayez.".into()
             }
             _ => self.message,
         };

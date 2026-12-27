@@ -24,7 +24,7 @@ impl Etat {
         self.dossier.get_or_init(|| dossier);
     }
 
-    fn avec<T>(&self, commande: &str, f: impl FnOnce(&mut Base) -> Resultat<T>) -> Resultat<T> {
+    pub(crate) fn avec<T>(&self, commande: &str, f: impl FnOnce(&mut Base) -> Resultat<T>) -> Resultat<T> {
         self.agir(commande, |base, dossier| {
             f(match base {
                 Some(base) => base,
@@ -33,24 +33,32 @@ impl Etat {
         })
     }
 
-    fn agir<T>(&self, commande: &str, f: impl FnOnce(&mut Option<Base>, &Path) -> Resultat<T>) -> Resultat<T> {
+    pub(crate) fn agir<T>(&self, commande: &str, f: impl FnOnce(&mut Option<Base>, &Path) -> Resultat<T>) -> Resultat<T> {
         // Une panique passée n'a rien laissé à moitié : la base annule ce qui n'est pas terminé.
         let mut garde = self.base.lock().unwrap_or_else(PoisonError::into_inner);
-        let dossier = self.dossier.wait().as_ref().ok_or_else(|| Erreur::autre("dossier de données inconnu"))?;
-        let r = f(&mut garde, dossier);
-        if let Err(e) = &r {
-            // Ces deux-là font partie de l'usage normal.
-            if !matches!(e.code, Code::Introuvable | Code::PhotoRefusee) {
-                noter(dossier, &format!("{commande} : {:?}, {}", e.code, e.cause));
-            }
-        }
-        r
+        let dossier = self.dossier()?;
+        signaler(dossier, commande, f(&mut garde, dossier))
+    }
+
+    pub(crate) fn dossier(&self) -> Resultat<&Path> {
+        self.dossier.wait().as_deref().ok_or_else(|| Erreur::autre("dossier de données inconnu"))
     }
 
     /// Fermeture propre : tout revient dans un seul fichier.
     pub fn fermer(&self) {
         self.base.lock().unwrap_or_else(PoisonError::into_inner).take();
     }
+}
+
+/// Garde la trace d'un échec dans le journal technique.
+pub(crate) fn signaler<T>(dossier: &Path, commande: &str, r: Resultat<T>) -> Resultat<T> {
+    if let Err(e) = &r {
+        // Ces deux-là font partie de l'usage normal.
+        if !matches!(e.code, Code::Introuvable | Code::PhotoRefusee) {
+            noter(dossier, &format!("{commande} : {:?}, {}", e.code, e.cause));
+        }
+    }
+    r
 }
 
 #[tauri::command(async)]
@@ -125,4 +133,14 @@ pub fn supprimer_photo(etat: State<'_, Etat>, annee: NumeroAnnee, mois: NumeroMo
 #[tauri::command(async)]
 pub fn lister_photos(etat: State<'_, Etat>) -> Resultat<Vec<InfoPhoto>> {
     etat.avec("lister_photos", |b| b.lister_photos())
+}
+
+#[tauri::command(async)]
+pub fn lire_base_reprise(etat: State<'_, Etat>) -> Resultat<Option<Dossier>> {
+    etat.avec("lire_base_reprise", |b| b.lire_base_reprise())
+}
+
+#[tauri::command(async)]
+pub fn enregistrer_reprise(etat: State<'_, Etat>, dossier: Dossier, base: Dossier) -> Resultat<()> {
+    etat.avec("enregistrer_reprise", |b| b.enregistrer_reprise(&dossier, &base))
 }

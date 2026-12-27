@@ -41,7 +41,7 @@ export function fusionner(ici: Dossier, repris: Dossier, base: Dossier | null): 
   const mois = [...ici.mois];
   for (const k of [...new Set([...neufs.keys(), ...avant.keys()])].sort()) {
     const n = neufs.get(k), b = avant.get(k), i = locaux.get(k), un = n ?? b;
-    if (!un || !annees.has(un.annee) || memeMois(i, n) || (base && memeMois(n, b))) continue;
+    if (!un || !annees.has(un.annee) || memeMois(i, n) || (base && memeMois(n, b) && (i || !n))) continue; // absent d'ici sans trace de suppression : tout a été remplacé depuis, il revient
     const raison: RaisonMois | null = estDeclaree(ici.annees, un.annee) ? "annee-declaree" : !n ? "absent-de-l-ancien" : !i ? null : i.cloture ? "mois-cloture" : !base ? "sans-reference" : memeMois(i, b) ? null : "modifie-des-deux-cotes";
     if (raison || !n) { if (i || n) aDecider.push({ type: "mois", annee: un.annee, mois: un.mois, raison: raison ?? "absent-de-l-ancien", ici: i ?? null, ancien: n ?? null }); continue; }
     if (i) mois[mois.indexOf(i)] = n; else mois.push(n);
