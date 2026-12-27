@@ -1,6 +1,6 @@
 <script lang="ts">
   /** Affichée à la place de l'accueil tant que rien n'est saisi. Trois entrées, puis cinq étapes courtes. Seul le prénom est obligatoire ; aucune autre page ne s'ouvre avant la fin. */
-  import { tick } from "svelte";
+  import { tick, untrack } from "svelte";
   import type { Id } from "../../core/types.ts";
   import { dossierExemple } from "../../exemple/exemple.ts";
   import { Bouton, Carte, ChampTexte, Icone, TitrePage, peutQuitter, type NomIcone } from "../composants/index.ts";
@@ -84,8 +84,9 @@
   /** Le brouillon reste de côté : il revient quand on quitte l'exemple. */
   function essayer(): void { bouleverser(); encours = true; void etat.remplacer({ ...dossierExemple(aujourdhui), reglages: etat.dossier.reglages }); etat.aller("accueil"); }
   // Une reprise ou une copie a rempli le logiciel : ce qui était tapé attend dans les Paramètres (`EnAttente`).
-  // Après coup seulement, et relu dans son coffre : pendant le démontage, Svelte rend encore les valeurs d'avant.
-  $effect(() => () => { if (!encours) void tick().then(() => { const reste = lireBrouillon(); if (reste && !etat.vide && !etat.exemple && !etat.message && aReprendre(reste, etat.dossier, etat.contexte, () => crypto.randomUUID() as Id)) etat.message = { texte: "La première ouverture commencée se retrouve dans les Paramètres." }; }); });
+  // Après coup seulement, avec des valeurs prises à part : une fois l'écran démonté, ses propriétés et son état ne se lisent plus.
+  const e = untrack(() => etat);
+  $effect(() => () => { if (!encours) void tick().then(() => { const reste = lireBrouillon(); if (reste && !e.vide && !e.exemple && !e.message && aReprendre(reste, e.dossier, e.contexte, () => crypto.randomUUID() as Id)) e.message = { texte: "La première ouverture commencée se retrouve dans les Paramètres." }; }); });
   function clavier(e: KeyboardEvent): void {
     if (e.key !== "Enter" || e.defaultPrevented || !(e.target instanceof HTMLInputElement) || e.target.type !== "text") return;
     e.preventDefault(); if (etape === "enfants" && formulaire && commenceEnfant(formulaire.enfant)) void ajouter(); else continuer();
