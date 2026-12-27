@@ -191,7 +191,8 @@ fn un_octet_change_ou_un_fichier_coupe_est_refuse() {
     // La base du logiciel ou une autre base SQLite n'est pas une copie.
     assert_eq!(code(controler(&a.donnees().join(FICHIER), &a.travail())), Code::Autre);
     assert_eq!(code(controler(&a.cle("absent.abbmat"), &a.travail())), Code::Introuvable);
-    assert!(matches!(code(controler(&a.cle(""), &a.travail())), Code::Autre));
+    // Un dossier : Windows refuse de l'ouvrir, les autres systèmes refusent de le lire.
+    assert!(matches!(code(controler(&a.cle(""), &a.travail())), Code::Autre | Code::LectureSeule));
     assert!(a.etat() == avant);
     let restes: Vec<_> = fs::read_dir(a.travail()).unwrap().map(|f| f.unwrap().file_name()).collect();
     assert_eq!(restes, ["copie-a-ecrire.sqlite"], "aucun reste d'un contrôle raté");
@@ -495,7 +496,11 @@ fn coupure_pendant_une_restauration() {
     fs::copy(b.cle("b.abbmat"), a.cle("b.abbmat")).unwrap();
     let (etat_a, etat_b) = (a.etat(), b.etat());
     let mut vus = [0, 0];
-    for essai in 0..16u64 {
+    // Un poste lent met plus de temps à atteindre le premier remplacement : on attend plus, jusqu'à avoir coupé des deux côtés.
+    for essai in 0..60u64 {
+        if essai >= 16 && vus[0] > 0 && vus[1] > 0 {
+            break;
+        }
         let mut fils = lancer("restaurer", a.lieu.path());
         attendre_pret(&mut fils);
         std::thread::sleep(Duration::from_millis(60 + essai * 41));
