@@ -81,7 +81,7 @@
   /* Étroit ou très grand texte : une fiche par mois, chaque montant porte son nom. */
   @media (max-width: 58rem) {
     table, tbody, tfoot { display: block; }
-    thead { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+    thead { display: none; }
     tr { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); align-items: center; gap: .3rem var(--e-3); padding: .7rem .2rem; border-bottom: 1px solid var(--trait); }
     th, td { display: block; padding: 0; border: 0; text-align: left; }
     tbody tr:hover { background: transparent; }

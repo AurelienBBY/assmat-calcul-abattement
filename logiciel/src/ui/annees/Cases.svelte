@@ -61,14 +61,14 @@
       <div class="textes"><h3>{p.titre}</h3><p>{p.texte}</p></div>
       {#if p.code}
         <div class="report">
-          <span class="case"><span class="code"><span class="lecteur">Case </span>{p.code}</span><span class={["valeur nombre", { rien: p.valeur === null }]}>{p.valeur === null ? "laisser vide" : nombre(p.valeur)}</span></span>
+          <span class="case"><span class="code"><span class="lecteur">Case{" "}</span>{p.code}<span class="lecteur">{" : "}</span></span><span class={["valeur nombre", { rien: p.valeur === null }]}>{p.valeur === null ? "laisser vide" : nombre(p.valeur)}</span></span>
           {#if p.valeur !== null}<Bouton aria-label={`Copier le montant de la case ${p.code}`} onclick={() => { void prendre(p); }}>Copier</Bouton>{/if}
         </div>
       {:else if p.valeur !== null}<b class="resultat nombre">{euros(p.valeur)}</b>{/if}
     </li>
   {/each}
 </ol>
-<p class="petit doux">Les cases {rev} et {abt} valent pour un employeur comme une crèche, une commune ou un CCAS. Les montants s'écrivent en euros, sans centimes. Si le site ou le formulaire donne une autre consigne, c'est elle qui compte.</p>
+<p class="petit doux">Les cases {rev} et {abt} valent pour un employeur comme une crèche, une commune ou un CCAS. Les montants s'écrivent en euros, sans centimes : chacun est arrondi, d'où parfois 1 € d'écart avec la partie Mois. Si le site ou le formulaire donne une autre consigne, c'est elle qui compte.</p>
 
 <style>
   .reglages { display: flex; flex-wrap: wrap; align-items: end; gap: var(--e-3) var(--e-5); }

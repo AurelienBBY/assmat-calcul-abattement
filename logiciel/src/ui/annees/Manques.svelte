@@ -9,7 +9,8 @@
   import { cloturerSansActivite } from "./ecrire.ts";
   import { etapeUtile, etiquette, lignes, listeMois, moisSansActivite } from "./lecture.ts";
 
-  const { etat, annee, manque }: { etat: Etat; annee: number; manque: readonly ManqueAnnee[] } = $props();
+  /** `onfini` : la ligne pressée a disparu, le clavier doit reprendre ailleurs. */
+  const { etat, annee, manque, onfini }: { etat: Etat; annee: number; manque: readonly ManqueAnnee[]; onfini: () => void } = $props();
   interface Ligne { cle: string; titre: string; detail: string; bouton?: string; nom?: string; aller?: () => void; second?: { texte: string; aller: () => void } }
   /** Au-delà, une seule ligne et un bouton pour le premier mois. */
   const LIGNES_MAX = 4;
@@ -49,10 +50,12 @@
 
   async function clore(): Promise<void> {
     if (attente) return;
-    attente = true;
+    attente = true; bouleverser();
     const n = await cloturerSansActivite(etat, annee);
     attente = false; demande = false;
-    if (n) etat.message = { texte: n > 1 ? `${n} mois clôturés à 0 €. Chacun peut être rouvert.` : "Mois clôturé à 0 €. Il peut être rouvert." };
+    if (!n) return;
+    onfini();
+    etat.message = { texte: n > 1 ? `${n} mois clôturés à 0 €. Chacun peut être rouvert.` : "Mois clôturé à 0 €. Il peut être rouvert." };
   }
 </script>
 

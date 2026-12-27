@@ -50,7 +50,7 @@
 
 <style>
   .annees{ display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)) auto; gap: var(--e-3); align-items: stretch; }
-  .annees > :global(.bouton){ align-self: end; }
+  .annees > :global(.bouton){ align-self: end; justify-self: start; }
   .annees > button{ display: grid; align-content: start; gap: .15rem; min-height: var(--cible); padding: .85rem 1rem; border: 1px solid transparent; border-radius: var(--r-carte); background: var(--surface); color: var(--encre); text-align: left; transition: background-color .18s, transform .18s; }
   .annees > button:hover{ background: var(--survol); }
   .annees > button:active{ transform: scale(.98); }

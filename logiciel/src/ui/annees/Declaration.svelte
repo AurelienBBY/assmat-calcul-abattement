@@ -22,12 +22,15 @@
   function demander(e: "declarer" | "rouvrir"): void { bouleverser(); demande = e; }
   async function confirmer(): Promise<void> {
     if (attente || !demande) return;
-    const quoi = demande; attente = true;
+    const quoi = demande; attente = true; bouleverser();
     const fait = await (quoi === "declarer" ? declarer(etat, annee) : rouvrir(etat, annee));
     attente = false; demande = null;
     if (!fait) return;
     etat.message = { texte: quoi === "declarer" ? `Année ${annee} déclarée : ses montants sont gardés et ne changent plus.` : `Année ${annee} rouverte. Une correction ici est aussi à faire sur la déclaration.` };
-    // Le bouton pressé a disparu : le clavier et la lecture reprennent au titre de la partie.
+    await reprendre();
+  }
+  /** Le bouton pressé a disparu : le clavier et la lecture reprennent au titre de la partie. */
+  async function reprendre(): Promise<void> {
     await tick(); await tick();
     const titre = zone?.querySelector("h2");
     if (titre) { titre.tabIndex = -1; titre.focus({ preventScroll: true }); titre.scrollIntoView({ block: "center" }); }
@@ -65,7 +68,7 @@
     {#if d && pret}<Cases {etat} {b} {d} />{/if}
   </Carte>
 
-  {#if !pret}<Manques {etat} {annee} {manque} />{/if}
+  {#if !pret}<Manques {etat} {annee} {manque} onfini={() => { void reprendre(); }} />{/if}
 
   {#if d && (pret || n > 0)}
     <Carte titre={pret ? "Avec ou sans l'abattement" : "Avec ou sans l'abattement, provisoire"}>

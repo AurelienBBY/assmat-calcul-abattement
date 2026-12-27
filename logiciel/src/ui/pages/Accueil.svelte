@@ -29,14 +29,14 @@
     </ul>
     <Bouton genre="principal" gros onclick={() => etat.versMois(m.annee, m.mois, suite?.cle)}>{suite?.cle === "bilan" ? `Clôturer ${nom}` : suite?.cle === "salaire" ? `Saisir le salaire ${de(nom)}` : m.semainesRelues ? `Reprendre ${nom}` : `Saisir ${nom}`}</Bouton>
   {:else if tache.type === "declarer"}
-    <p>12 mois clôturés. Les montants à reporter sur la déclaration {tache.annee + 1} sont à relire.</p>
+    <p>12 mois clôturés. Les montants à reporter sur la déclaration {tache.annee + 1} peuvent être préparés.</p>
     <Bouton genre="principal" gros onclick={() => etat.versAnnee(tache.annee, "declaration")}>Préparer la déclaration</Bouton>
   {:else if tache.type === "completer"}
     <p>Des mois n'ont aucune saisie : il faut les remplir, ou confirmer qu'il n'y a pas eu d'activité.</p>
     <Bouton genre="principal" gros onclick={() => etat.versAnnee(tache.annee, "declaration")}>Voir ce qui manque</Bouton>
   {:else if tache.type === "enfants"}
     <Bouton genre="principal" gros onclick={() => etat.versParametres("enfants")}>Ajouter les enfants</Bouton>
-  {:else}
+  {:else if tache.type === "rien"}
     <p>Prochaine saisie : fin {nomMois(tache.prochain)}.</p>
     <Bouton gros onclick={() => etat.versMois(an, ici)}>Ouvrir {nomMois(ici)}</Bouton>
   {/if}
