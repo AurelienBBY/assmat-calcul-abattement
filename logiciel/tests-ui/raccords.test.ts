@@ -19,7 +19,7 @@ test("rappel de copie sur l'accueil, et fichier lâché à côté sans effet", a
   assert.deepEqual(await accueil(`{ nomFichier: "x", octets: 1, le: "2027-01-05T08:30:00.000Z" }`), [null, true]);
 });
 test("une fenêtre rouverte aussitôt après sa fermeture reste ouverte", async () => {
-  const p = await a.ouvrir();
+  const p = await a.ouvrir({ chemin: "/?date=2027-01-05" }); await p.waitForFunction("window.etat?.phase === 'pret'");
   assert.equal(await p.evaluate(`(async () => { const e = window.etat; e.fenetre = "affichage"; await new Promise((r) => setTimeout(r, 200)); e.fenetre = null; await new Promise((r) => queueMicrotask(r)); await Promise.resolve(); await new Promise((r) => { const c = new MessageChannel(); c.port1.onmessage = r; c.port2.postMessage(0); }); e.fenetre = "affichage"; await new Promise((r) => setTimeout(r, 400)); return e.fenetre + document.querySelectorAll("dialog[open]").length; })()`), "affichage1");
   await p.close();
 });
