@@ -22,7 +22,7 @@
           <div data-champ={`arrivee-${i}`}><ChampHeure etiquette={`Arrivée du ${nom}`} etiquetteCachee valeur={c.arrivee} habituelle={HUIT} onchange={(v) => jour(i, { arrivee: v })} erreur={erreur(`arrivee-${i}`)} /></div>
           <span aria-hidden="true">à</span>
           <div data-champ={`depart-${i}`}><ChampHeure etiquette={`Départ du ${nom}`} etiquetteCachee valeur={c.depart} habituelle={DIX_SEPT} onchange={(v) => jour(i, { depart: v })} erreur={erreur(`depart-${i}`)} /></div>
-          <Bouton genre="discret" aria-label={`Pas d'accueil le ${nom}`} disabled={c.arrivee === null && c.depart === null} onclick={() => jour(i, { arrivee: null, depart: null })}>Vider</Bouton>
+          <Bouton genre="discret" aria-label={`Pas d'accueil le ${nom}`} disabled={c.arrivee === null && c.depart === null} onclick={(e) => { jour(i, { arrivee: null, depart: null }); e.currentTarget.closest(".ligne")?.querySelector("input")?.focus(); }}>Vider</Bouton>
         </div>
       {/each}
     </div>

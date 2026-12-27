@@ -75,7 +75,8 @@ test("départ : refusé dans un mois clôturé, accepté, repris ; suppression r
   await bouton(p, "Ajouter un enfant").click(); await champ(p, "Prénom").fill("Zoé"); await champ(p, "Premier jour d'accueil").fill("1/9/2027"); await champ(p, "Arrivée").fill("9h"); await champ(p, "Départ").fill("16h");
   await p.evaluate(() => { (window as unknown as Fenetre).essai.pannes.push("ecrireEnsemble"); }); await valider(p); await p.getByRole("alert").getByText("Non enregistré").waitFor(); assert.equal((await dossier(p)).enfants.some((e) => e.prenom === "Zoé"), false); assert.equal(await p.getByRole("region", { name: "Zoé" }).count(), 0);
   await bouton(p, "Ajouter un enfant").click(); await champ(p, "Prénom").fill("Zoé"); await champ(p, "Premier jour d'accueil").fill("1/9/2027"); await champ(p, "Arrivée").fill("9h"); await champ(p, "Départ").fill("16h"); await valider(p); await ferme(p);
-  await bouton(p, "Supprimer Zoé").click(); await valider(p, "Supprimer"); await ferme(p); assert.notEqual(trouver(await dossier(p), "Zoé").supprimeLe, null); assert.equal(await p.getByRole("region", { name: "Zoé" }).count(), 0);
+  await bouton(p, "Supprimer Zoé").click(); await valider(p, "Supprimer"); await ferme(p); assert.notEqual(trouver(await dossier(p), "Zoé").supprimeLe, null); assert.equal(await p.getByRole("region", { name: "Zoé" }).count(), 0); assert.match(await foyer(p), /^Enfants accueillis/);
+  await bouton(p, "Changer les horaires de Léa").click(); await boite(p).getByText("Horaires différents").click(); await bouton(p, "Pas d'accueil le lundi").focus(); await p.keyboard.press("Enter"); assert.equal(await p.evaluate(() => (document.activeElement as HTMLInputElement).labels?.[0]?.textContent), "Arrivée du lundi");
 });
 
 test("repas et salaire majoré : chevauchement, refus d'une année déclarée, confirmation des mois clôturés", async () => {

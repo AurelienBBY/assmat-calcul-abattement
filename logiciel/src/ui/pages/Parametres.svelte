@@ -31,6 +31,15 @@
     const bloc = zone?.querySelector<HTMLElement>(`[data-partie="${p}"]`); if (!bloc) return;
     bloc.scrollIntoView({ block: "start" }); bloc.querySelector<HTMLElement>("summary, h3")?.focus({ preventScroll: true });
   }
+  // Le bouton pressé peut disparaître avec sa ligne (montant supprimé, enfant parti) : le clavier revient au titre de la partie.
+  let dernier: { readonly el: Element; readonly partie: Element | null } | null = null;
+  function suivre(e: FocusEvent): void { if (e.target instanceof Element && !e.target.closest("dialog")) dernier = { el: e.target, partie: e.target.closest(".contenu > [data-partie]") }; }
+  $effect(() => {
+    if (!zone) return;
+    const garde = new MutationObserver(() => { if (dernier && !dernier.el.isConnected && document.activeElement === document.body && !document.querySelector("dialog[open]")) dernier.partie?.querySelector<HTMLElement>("summary")?.focus({ preventScroll: true }); });
+    garde.observe(zone, { childList: true, subtree: true });
+    return () => garde.disconnect();
+  });
   // Une première ouverture commencée puis remplacée par une saisie faite ici ne doit pas revenir plus tard.
   $effect(() => { if (!etat.vide) oublierBrouillon(); });
 
@@ -41,15 +50,17 @@
 </script>
 
 <TitrePage page="parametres" titre="Paramètres" />
-<div class="contenu" bind:this={zone}>
-  <div data-partie="personne"><Repliable titre="Assistante maternelle" resume={personne} bind:ouvert={ouvertes.personne}><PartiePersonne {etat} /></Repliable></div>
-  <div data-partie="enfants"><Repliable titre="Enfants accueillis" resume={enfants} bind:ouvert={ouvertes.enfants}><PartieEnfants {etat} {demande} /></Repliable></div>
-  <div data-partie="smic"><Repliable titre="SMIC" resume={smic} bind:ouvert={ouvertes.smic}><PartieSmic {etat} {demande} /></Repliable></div>
-  <div data-partie="logiciel"><Repliable titre="Logiciel" resume="Affichage, sauvegarde, version, données" bind:ouvert={ouvertes.logiciel}><PartieLogiciel {etat} /></Repliable></div>
+<div class="contenu" bind:this={zone} onfocusin={suivre}>
+  <div data-partie="personne"><Repliable titre="Assistante maternelle" resume={personne} bind:ouvert={ouvertes.personne}><div class="partie"><PartiePersonne {etat} /></div></Repliable></div>
+  <div data-partie="enfants"><Repliable titre="Enfants accueillis" resume={enfants} bind:ouvert={ouvertes.enfants}><div class="partie"><PartieEnfants {etat} {demande} /></div></Repliable></div>
+  <div data-partie="smic"><Repliable titre="SMIC" resume={smic} bind:ouvert={ouvertes.smic}><div class="partie"><PartieSmic {etat} {demande} /></div></Repliable></div>
+  <div data-partie="logiciel"><Repliable titre="Logiciel" resume="Affichage, sauvegarde, version, données" bind:ouvert={ouvertes.logiciel}><div class="partie"><PartieLogiciel {etat} /></div></Repliable></div>
 </div>
 <FenetreEffet {demande} />
 
 <style>
+  /* Place pour l'anneau du clavier du titre. */
+  .partie{ display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--e-4); padding-top: .6rem; }
   [data-partie]{ scroll-margin-top: 6rem; min-width: 0; }
   .contenu :global([data-partie="absences"]){ scroll-margin-top: 6rem; }
 </style>
