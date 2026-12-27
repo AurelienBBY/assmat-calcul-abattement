@@ -71,43 +71,71 @@ impl Base {
 
     /// Les photos ne changent pas.
     pub fn remplacer_dossier(&mut self, d: &Dossier) -> Resultat<()> {
-        if d.version > VERSION_DONNEES {
-            return Err(Erreur::nouvelle(
-                Code::VersionRecente,
-                "Ces données viennent d'une version plus récente du logiciel. Installez la dernière version pour les reprendre. Rien n'a été modifié.",
-                format!("version {}", d.version),
-            ));
-        }
-        if d.version < VERSION_DONNEES {
-            return Err(Erreur::refusee(format!("version {}", d.version)));
-        }
-        sans_doublon(d.enfants.iter().map(|e| &e.id))?;
-        sans_doublon(d.absences.iter().map(|a| &a.id))?;
-        sans_doublon(d.annees.iter().map(|a| a.annee))?;
-        sans_doublon(d.mois.iter().map(|m| (m.annee, m.mois)))?;
+        self.remplacer(d, None)
+    }
+
+    /// Reprise de l'ancien outil : les données et la nouvelle base, en une seule fois.
+    pub fn enregistrer_reprise(&mut self, d: &Dossier, base: &Dossier) -> Resultat<()> {
+        self.remplacer(d, Some(base))
+    }
+
+    fn remplacer(&mut self, d: &Dossier, base: Option<&Dossier>) -> Resultat<()> {
+        verifier_dossier(d)?;
         self.ecrire(|tx| {
-            // Les présences citent les enfants : les mois partent en premier.
-            for table in ["mois", "enfant", "absence", "annee"] {
-                faire(tx, &format!("DELETE FROM {table}"), [])?;
+            // Remplacer tout sans reprise : la base d'avant ne décrit plus ces données.
+            faire(tx, "DELETE FROM reprise", [])?;
+            if let Some(base) = base {
+                verifier_dossier(base)?;
+                // Rangée un instant à la place des données : elle subit ainsi les mêmes contrôles qu'elles.
+                poser(tx, base)?;
+                let base = serde_json::to_string(base).map_err(|_| Erreur::refusee("base de reprise"))?;
+                faire(tx, "INSERT INTO reprise (id, base) VALUES (1, ?)", [base])?;
             }
-            identite(tx, &d.prenom, &d.nom, &d.employeur)?;
-            reglages(tx, &d.reglages)?;
-            smic_ajoutes(tx, &d.smic_ajoutes)?;
-            for e in &d.enfants {
-                enfant(tx, e)?;
-            }
-            for a in &d.absences {
-                absence(tx, a)?;
-            }
-            for (rang, a) in (0..).zip(&d.annees) {
-                annee(tx, a, rang)?;
-            }
-            for (rang, m) in (0..).zip(&d.mois) {
-                mois(tx, m, rang)?;
-            }
-            Ok(())
+            poser(tx, d)
         })
     }
+}
+
+/// Ce que les types ne contrôlent pas déjà.
+fn verifier_dossier(d: &Dossier) -> Resultat<()> {
+    if d.version > VERSION_DONNEES {
+        return Err(Erreur::nouvelle(
+            Code::VersionRecente,
+            "Ces données viennent d'une version plus récente du logiciel. Installez la dernière version pour les reprendre. Rien n'a été modifié.",
+            format!("version {}", d.version),
+        ));
+    }
+    if d.version < VERSION_DONNEES {
+        return Err(Erreur::refusee(format!("version {}", d.version)));
+    }
+    sans_doublon(d.enfants.iter().map(|e| &e.id))?;
+    sans_doublon(d.absences.iter().map(|a| &a.id))?;
+    sans_doublon(d.annees.iter().map(|a| a.annee))?;
+    sans_doublon(d.mois.iter().map(|m| (m.annee, m.mois)))?;
+    Ok(())
+}
+
+fn poser(tx: &Transaction, d: &Dossier) -> Resultat<()> {
+    // Les présences citent les enfants : les mois partent en premier.
+    for table in ["mois", "enfant", "absence", "annee"] {
+        faire(tx, &format!("DELETE FROM {table}"), [])?;
+    }
+    identite(tx, &d.prenom, &d.nom, &d.employeur)?;
+    reglages(tx, &d.reglages)?;
+    smic_ajoutes(tx, &d.smic_ajoutes)?;
+    for e in &d.enfants {
+        enfant(tx, e)?;
+    }
+    for a in &d.absences {
+        absence(tx, a)?;
+    }
+    for (rang, a) in (0..).zip(&d.annees) {
+        annee(tx, a, rang)?;
+    }
+    for (rang, m) in (0..).zip(&d.mois) {
+        mois(tx, m, rang)?;
+    }
+    Ok(())
 }
 
 fn identite(tx: &Transaction, prenom: &Libelle, nom: &Libelle, employeur: &Libelle) -> Resultat<()> {

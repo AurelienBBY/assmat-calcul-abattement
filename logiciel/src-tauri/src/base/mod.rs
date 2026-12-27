@@ -1,5 +1,6 @@
 //! Base de données, sans rien savoir de la fenêtre. Aucun calcul métier : on range et on rend.
 
+mod copies;
 mod ecriture;
 mod erreur;
 mod journal;
@@ -7,8 +8,10 @@ mod lecture;
 pub mod modele;
 mod ouverture;
 mod photos;
+mod restauration;
 mod trace;
 
+pub use copies::{controler, livrer, nom_propose, CopieFaite, Preparee, ResumeCopie};
 pub use erreur::{Code, Erreur, Resultat};
 pub use ouverture::{insister, Base, FICHIER, MONTEES};
 pub use photos::PHOTO_MAX;

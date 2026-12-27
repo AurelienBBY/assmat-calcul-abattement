@@ -11,6 +11,14 @@ const COMMANDES: &[&str] = &[
     "lire_photo",
     "supprimer_photo",
     "lister_photos",
+    "lire_base_reprise",
+    "enregistrer_reprise",
+    "copie_faire",
+    "copie_derniere",
+    "copie_choisir",
+    "copie_demandee",
+    "copie_restaurer",
+    "copie_annuler_restauration",
 ];
 
 fn main() {

@@ -60,6 +60,11 @@ impl<const MIN: usize, const MAX: usize> TryFrom<String> for Texte<MIN, MAX> {
         if (MIN..=MAX).contains(&n) { Ok(Self(t)) } else { Err(format!("texte de {n} caractères")) }
     }
 }
+impl<const MIN: usize, const MAX: usize> Texte<MIN, MAX> {
+    pub fn as_str(&self) -> &str {
+        &self.0
+    }
+}
 impl<const MIN: usize, const MAX: usize> ToSql for Texte<MIN, MAX> {
     fn to_sql(&self) -> rusqlite::Result<ToSqlOutput<'_>> {
         self.0.to_sql()

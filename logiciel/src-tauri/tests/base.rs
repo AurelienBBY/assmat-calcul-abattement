@@ -99,7 +99,7 @@ fn reglages_de_surete_en_place() {
     drop(b);
     assert_eq!(fichiers(t.path()).len(), 1, "fermé, tout tient dans un seul fichier");
     let cx = Connection::open(t.path().join(FICHIER)).unwrap();
-    assert_eq!(cx.pragma_query_value(None, "user_version", |l| l.get::<_, i64>(0)).unwrap(), 1);
+    assert_eq!(cx.pragma_query_value(None, "user_version", |l| l.get::<_, i64>(0)).unwrap(), 2);
     // La base se défend aussi seule, si un autre programme l'ouvre un jour.
     for sql in [
         "INSERT INTO smic_ajoute VALUES (0, '2026-02-30', 1000)",
@@ -421,7 +421,7 @@ fn disque_plein_a_l_ouverture_sans_parler_d_un_changement() {
     Base::ouvrir(t.path()).unwrap().remplacer_dossier(&gros_dossier()).unwrap();
     // Une montée qui n'a plus une seule page de libre.
     let montee = "PRAGMA max_page_count = 1; CREATE TABLE a (x) STRICT;".replace("(x)", "(x BLOB)") + "INSERT INTO a VALUES (zeroblob(9000000));";
-    let e = Base::ouvrir_avec(t.path(), &[MONTEES[0], &montee]).err().unwrap();
+    let e = Base::ouvrir_avec(t.path(), &avec(&[&montee])).err().unwrap();
     assert_eq!(e.code, Code::DisquePlein);
     assert!(!e.message.contains("changement") && e.message.contains("ouvrir"), "{}", e.message);
     assert_eq!(Base::ouvrir(t.path()).unwrap().lire_dossier().unwrap(), gros_dossier());
@@ -447,9 +447,9 @@ fn fichier_tenu_un_instant_nouvel_essai() {
 fn deux_dernieres_copies_de_montee_gardees() {
     let t = tempfile::tempdir().unwrap();
     drop(Base::ouvrir(t.path()).unwrap());
-    let tables: Vec<_> = (2..=12).map(|n| format!("CREATE TABLE t{n} (x TEXT) STRICT;")).collect();
+    let tables: Vec<_> = (3..=12).map(|n| format!("CREATE TABLE t{n} (x TEXT) STRICT;")).collect();
     let montees: Vec<_> = MONTEES.iter().copied().chain(tables.iter().map(String::as_str)).collect();
-    for n in 2..=montees.len() {
+    for n in 3..=montees.len() {
         drop(Base::ouvrir_avec(t.path(), &montees[..n]).unwrap());
     }
     let copies: Vec<_> = fichiers(t.path()).into_iter().map(|f| f.0).filter(|n| n.starts_with("donnees-avant")).collect();
@@ -472,7 +472,7 @@ fn version_future_laissee_intacte() {
     // Un arrêt brutal de la version récente peut avoir laissé un journal : on n'y touche pas non plus.
     let cx = Connection::open(t.path().join(FICHIER)).unwrap();
     cx.pragma_update(None, "wal_autocheckpoint", 0).unwrap();
-    cx.execute_batch("PRAGMA user_version = 2; ALTER TABLE annee ADD COLUMN futur TEXT;").unwrap();
+    cx.execute_batch("PRAGMA user_version = 3; ALTER TABLE annee ADD COLUMN futur TEXT;").unwrap();
     let copie = tempfile::tempdir().unwrap();
     for nom in [FICHIER, "donnees.sqlite-wal"] {
         fs::copy(t.path().join(nom), copie.path().join(nom)).unwrap();
@@ -510,11 +510,16 @@ fn disque_plein_rien_de_change_puis_tout_repart() {
 }
 
 /// Refait une table liée à d'autres : le cas le plus risqué d'une montée de version.
-const MONTEE_2: &str = "
+const MONTEE_SUIVANTE: &str = "
     CREATE TABLE enfant_neuf (id TEXT NOT NULL PRIMARY KEY, rang INTEGER NOT NULL, prenom TEXT NOT NULL, premier_jour TEXT, dernier_jour TEXT, ancien_id TEXT, modifie_le TEXT NOT NULL, supprime_le TEXT, surnom TEXT) STRICT;
     INSERT INTO enfant_neuf SELECT *, NULL FROM enfant;
     DROP TABLE enfant;
     ALTER TABLE enfant_neuf RENAME TO enfant;";
+
+/// Les montées publiées, puis celles de l'essai.
+fn avec<'a>(suite: &[&'a str]) -> Vec<&'a str> {
+    MONTEES.iter().copied().chain(suite.iter().copied()).collect()
+}
 
 fn version(fichier: &Path) -> i64 {
     Connection::open(fichier).unwrap().pragma_query_value(None, "user_version", |l| l.get(0)).unwrap()
@@ -525,28 +530,76 @@ fn montee_de_version_avec_copie() {
     let t = tempfile::tempdir().unwrap();
     let d = gros_dossier();
     Base::ouvrir(t.path()).unwrap().remplacer_dossier(&d).unwrap();
-    let copie = t.path().join("donnees-avant-montee-v1.sqlite");
+    let copie = t.path().join("donnees-avant-montee-v2.sqlite");
     assert!(!copie.exists(), "pas de montée, pas de copie");
 
-    // Ratée : la base reste à la version 1, entière ; la copie est là.
-    let ratee = format!("{MONTEE_2} INSERT INTO table_absente VALUES (1);");
-    assert_eq!(code(Base::ouvrir_avec(t.path(), &[MONTEES[0], &ratee])), Code::Autre);
+    // Ratée : la base reste à sa version, entière ; la copie est là.
+    let ratee = format!("{MONTEE_SUIVANTE} INSERT INTO table_absente VALUES (1);");
+    assert_eq!(code(Base::ouvrir_avec(t.path(), &avec(&[&ratee]))), Code::Autre);
     let rompue = "DELETE FROM enfant;";
-    assert_eq!(code(Base::ouvrir_avec(t.path(), &[MONTEES[0], rompue])), Code::Autre);
+    assert_eq!(code(Base::ouvrir_avec(t.path(), &avec(&[rompue]))), Code::Autre);
     assert!(copie.exists());
     assert_eq!(Base::ouvrir(t.path()).unwrap().lire_dossier().unwrap(), d);
 
     // Réussie : deux montées d'un coup, données et liens gardés.
-    let montees = [MONTEES[0], MONTEE_2, "ALTER TABLE annee ADD COLUMN note TEXT;"];
+    let montees = avec(&[MONTEE_SUIVANTE, "ALTER TABLE annee ADD COLUMN note TEXT;"]);
     assert_eq!(Base::ouvrir_avec(t.path(), &montees).unwrap().lire_dossier().unwrap(), d);
-    assert_eq!(version(&t.path().join(FICHIER)), 3);
+    assert_eq!(version(&t.path().join(FICHIER)), 4);
     assert_eq!(code(Base::ouvrir(t.path())), Code::VersionRecente);
 
     // La copie est une base complète, utilisable telle quelle.
-    assert_eq!(version(&copie), 1);
+    assert_eq!(version(&copie), 2);
     let secours = tempfile::tempdir().unwrap();
     fs::copy(&copie, secours.path().join(FICHIER)).unwrap();
     assert_eq!(Base::ouvrir(secours.path()).unwrap().lire_dossier().unwrap(), d);
+}
+
+/// Base écrite par la vraie version 1, celle qui est déjà installée.
+#[test]
+fn vraie_base_de_la_version_1() {
+    let t = tempfile::tempdir().unwrap();
+    let vieille = include_bytes!("jeux/version-1.sqlite");
+    fs::write(t.path().join(FICHIER), vieille).unwrap();
+    assert_eq!(version(&t.path().join(FICHIER)), 1);
+    let attendu: Dossier = serde_json::from_str(include_str!("jeux/version-1.json")).unwrap();
+    for _ in 0..2 {
+        let b = Base::ouvrir(t.path()).unwrap();
+        assert_eq!(b.lire_dossier().unwrap(), attendu);
+        assert_eq!(b.lire_photo(2025.try_into().unwrap(), 1.try_into().unwrap(), Face::Recto).unwrap(), b"\xff\xd8\xffphoto de la version 1");
+        assert_eq!(b.lire_base_reprise().unwrap(), None);
+    }
+    assert_eq!(version(&t.path().join(FICHIER)), 2);
+    assert!(fs::read(t.path().join("donnees-avant-montee-v1.sqlite")).unwrap().len() == vieille.len());
+    let mut b = Base::ouvrir(t.path()).unwrap();
+    b.enregistrer_reprise(&gros_dossier(), &attendu).unwrap();
+    assert_eq!((b.lire_dossier().unwrap(), b.lire_base_reprise().unwrap()), (gros_dossier(), Some(attendu)));
+}
+
+#[test]
+fn reprise_tout_ou_rien() {
+    let t = tempfile::tempdir().unwrap();
+    let mut b = Base::ouvrir(t.path()).unwrap();
+    let (d, autre) = (gros_dossier(), autre_dossier(&gros_dossier()));
+    b.enregistrer_reprise(&d, &d).unwrap();
+    // Un jour hors de son mois : refusé dans les données comme dans la base de reprise.
+    let mut faux = autre.clone();
+    faux.mois.iter_mut().find_map(|m| m.jours.first_mut()).unwrap().date = "2010-01-01".to_owned().try_into().unwrap();
+    assert_eq!(code(b.enregistrer_reprise(&faux, &autre)), Code::Autre);
+    assert_eq!(code(b.enregistrer_reprise(&autre, &faux)), Code::Autre);
+    b.limiter(3).unwrap();
+    let mut gros = autre.clone();
+    gros.employeur = texte(&"x".repeat(1000));
+    gros.enfants.iter_mut().for_each(|e| e.prenom = texte(&"é".repeat(1000)));
+    assert_eq!(code(b.enregistrer_reprise(&gros, &gros)), Code::DisquePlein);
+    assert_eq!((b.lire_dossier().unwrap(), b.lire_base_reprise().unwrap()), (d.clone(), Some(d)));
+}
+
+#[test]
+fn debut_de_journal_seul() {
+    let t = tempfile::tempdir().unwrap();
+    drop(Base::ouvrir(t.path()).unwrap());
+    fs::write(t.path().join("donnees.sqlite-wal"), [0; 28]).unwrap();
+    Base::ouvrir(t.path()).unwrap().lire_dossier().unwrap();
 }
 
 /// Coupure de courant : le journal s'arrête à n'importe quel octet.
