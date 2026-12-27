@@ -83,7 +83,7 @@ test("enfant déjà saisi ici à la main : le même, pas un double", () => {
 
 test("deuxième reprise, des changements des deux côtés : rien n'est perdu, rien n'est redemandé", async () => {
   vider(); profil(); mois(2025, 12, 1400); for (const m of [1, 2, 3, 4]) mois(2026, m, 1600, { clos: false });
-  const s = stockageMemoire(), un = plan(await s.lireDossier(), await s.lireBaseReprise(), [2025, 2026]); await s.enregistrerReprise(appliquer(un, [], ctx), un.base);
+  const s = stockageMemoire(), un = plan(await s.lireDossier(), await s.lireBaseReprise(), [2025, 2026]); await s.enregistrerReprise(appliquer(un, [], ctx), un.base, []);
   // Refaire la même reprise tout de suite ne change rien.
   const deja = await s.lireDossier(), memes = plan(deja, await s.lireBaseReprise(), [2025, 2026]); assert.deepEqual([memes.repris, memes.ecarts, memes.dossier], [[], [], deja]);
   // Ici : février et mars corrigés. Là-bas : janvier et mars corrigés, mai ajouté, avril effacé.
@@ -95,7 +95,7 @@ test("deuxième reprise, des changements des deux côtés : rien n'est perdu, ri
   assert.deepEqual(nets(appliquer(deux, [], ctx)), [140000, 199900, 111100, 222200, 160000, 177700]); assert.deepEqual(nets(appliquer(deux, deux.ecarts, ctx)), [140000, 199900, 111100, 188800, 177700]);
   assert.deepEqual(comparer(deux, appliquer(deux, deux.ecarts, ctx), LE)[0]!.lignes.map((l) => l.mois), [1, 2, 3, 5]);
   // Garder ici est une réponse : elle n'est pas redemandée, et 2025, absent des fichiers, reste connu.
-  await s.enregistrerReprise(appliquer(deux, [], ctx), deux.base); const trois = plan(await s.lireDossier(), await s.lireBaseReprise(), [2025, 2026]); assert.deepEqual([trois.repris, trois.ecarts], [[], []]);
+  await s.enregistrerReprise(appliquer(deux, [], ctx), deux.base, []); const trois = plan(await s.lireDossier(), await s.lireBaseReprise(), [2025, 2026]); assert.deepEqual([trois.repris, trois.ecarts], [[], []]);
   // Tout effacé ici depuis : tout revient.
   await s.remplacerDossier(dossierVide()); assert.equal(plan(await s.lireDossier(), await s.lireBaseReprise(), [2025, 2026]).repris.length, 5);
 });

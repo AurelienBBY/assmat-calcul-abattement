@@ -549,7 +549,8 @@ fn est_vide(a: &Poste) {
     let (d, reprise, photos) = a.etat();
     assert!(d.prenom.as_str().is_empty() && d.mois.is_empty() && d.enfants.is_empty() && reprise.is_none() && photos.is_empty());
     assert_eq!(d.reglages, dossier_a().reglages, "les réglages d'affichage restent");
-    assert_eq!(a.noms(""), ["donnees.sqlite", "donnees.temoin", "donnees.verrou"]);
+    let noms: Vec<_> = a.noms("").into_iter().filter(|n| !n.starts_with("journal-technique")).collect();
+    assert_eq!(noms, ["donnees.sqlite", "donnees.temoin", "donnees.verrou"]);
 }
 
 #[test]

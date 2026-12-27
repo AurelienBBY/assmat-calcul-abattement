@@ -32,6 +32,11 @@ export class ErreurStockage extends Error {
 export interface Identite { readonly prenom: string; readonly nom: string; readonly employeur: string }
 export type Face = "recto" | "verso";
 export interface InfoPhoto { readonly annee: number; readonly mois: number; readonly face: Face; readonly type: "image/jpeg" | "image/png"; readonly octets: number; readonly modifieLe: string }
+/**
+ * Photo vue par la dernière reprise. « attendue » : annoncée, pas encore enregistrée (reprise interrompue) ; « reprise » : enregistrée ;
+ * « ecartee » : ce qui est ici a été préféré. `modifieLe` : sa date dans l'ancien outil.
+ */
+export interface PhotoReprise { readonly annee: number; readonly mois: number; readonly face: Face; readonly modifieLe: string; readonly etat: "attendue" | "reprise" | "ecartee" }
 /** Au-delà, la photo est refusée (l'écran la réduit avant l'envoi). */
 export const PHOTO_MAX = 12 * 1024 * 1024;
 
@@ -65,8 +70,13 @@ export interface Stockage {
 
   /** Dernière reprise de l'ancien outil, telle qu'elle a été lue (`base` de `fusionner`). null s'il n'y en a pas eu. */
   lireBaseReprise(): Promise<Dossier | null>;
-  /** Reprise : les données et la nouvelle base, en une seule fois. */
-  enregistrerReprise(dossier: Dossier, base: Dossier): Promise<void>;
+  /** Photos vues par la dernière reprise ; vide après `remplacerDossier`. */
+  lirePhotosReprises(): Promise<readonly PhotoReprise[]>;
+  /**
+   * Reprise : les données, la nouvelle base (null : celle d'avant reste) et la liste des photos vues, en une seule fois.
+   * `ecrirePhoto` avec la même date fait passer une photo « attendue » à « reprise ».
+   */
+  enregistrerReprise(dossier: Dossier, base: Dossier | null, photos: readonly PhotoReprise[]): Promise<void>;
 
   /** Remplace la photo de cette face, s'il y en a une. Le contenu est vérifié, pas seulement son nom. */
   ecrirePhoto(annee: number, mois: number, face: Face, contenu: Uint8Array, modifieLe: string): Promise<InfoPhoto>;

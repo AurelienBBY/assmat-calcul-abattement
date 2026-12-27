@@ -105,9 +105,17 @@ fn masquer(v: &Value) -> Value {
     match v {
         Value::Object(o) => o
             .iter()
-            .map(|(k, x)| (k.clone(), if ["ref", "octets", "le", "faiteLe"].contains(&k.as_str()) { json!("…") } else { masquer(x) }))
+            .map(|(k, x)| (k.clone(), if ["ref", "octets", "le", "faiteLe", "gardeLe"].contains(&k.as_str()) { json!("…") } else { masquer(x) }))
             .collect(),
+        Value::Array(l) => l.iter().map(masquer).collect(),
         _ => v.clone(),
+    }
+}
+/// Références des copies ouvertes et des états gardés, dans l'ordre où elles sont rendues.
+fn references(v: &Value) -> Vec<String> {
+    match v {
+        Value::Array(l) => l.iter().flat_map(references).collect(),
+        _ => v["ref"].as_str().map(str::to_owned).into_iter().collect(),
     }
 }
 
@@ -127,7 +135,7 @@ fn la_vraie_base_repond_comme_la_memoire() {
         let (dossier, cle) = (lieu.path().join("données"), lieu.path().join("clé"));
         std::fs::create_dir(&cle).unwrap();
         let logiciel = Logiciel::demarrer(dossier.clone());
-        let mut references = std::collections::HashMap::new();
+        let mut connues = std::collections::HashMap::new();
         for (n, e) in p.etapes.iter().enumerate() {
             let ou = format!("« {} », étape {n} ({})", p.nom, e.commande);
             let donnees = &jeu.valeurs[e.donnees];
@@ -136,7 +144,7 @@ fn la_vraie_base_repond_comme_la_memoire() {
                 continue;
             }
             let mut donnees = donnees.clone();
-            if let Some(vraie) = donnees.get("reference").and_then(|r| references.get(r.as_str().unwrap())) {
+            if let Some(vraie) = donnees.get("reference").and_then(|r| connues.get(&(e.commande.ends_with("_etat"), r.as_str().unwrap().to_owned()))) {
                 donnees["reference"] = json!(vraie);
             }
             let corps = match photo(&donnees) {
@@ -154,10 +162,9 @@ fn la_vraie_base_repond_comme_la_memoire() {
                 }
                 (Ok(recue), None, Some(r)) => {
                     let (mut recue, mut attendue) = (json(recue), jeu.valeurs[r].clone());
-                    if let (true, Some(la), Some(ici)) = (e.commande.starts_with("copie_"), attendue["ref"].as_str(), recue["ref"].as_str()) {
-                        references.insert(la.to_owned(), ici.to_owned());
-                    }
                     if e.commande.starts_with("copie_") {
+                        let (genre, la) = (e.commande == "copie_etats", references(&attendue));
+                        connues.extend(la.into_iter().map(|r| (genre, r)).zip(references(&recue)));
                         assert!(!recue.to_string().contains(lieu.path().to_str().unwrap()), "{ou} : un chemin est donné à la page");
                         (recue, attendue) = (masquer(&recue), masquer(&attendue));
                     }

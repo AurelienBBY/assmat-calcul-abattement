@@ -3,7 +3,7 @@
  * mémoire). src-tauri/tests/parcours.rs rejoue le tout sur la vraie base : les deux réalisations sont
  * donc jugées par la même suite. Refaire le fichier : ECRIRE_JEUX=1 npm test
  */
-import { ErreurStockage, PHOTO_MAX, type Face, type Identite, type Stockage } from "../src/stockage/contrat.ts";
+import { ErreurStockage, PHOTO_MAX, type Face, type Identite, type PhotoReprise, type Stockage } from "../src/stockage/contrat.ts";
 import { stockageMemoire } from "../src/stockage/memoire.ts";
 import type { Dossier, Reglages, SmicAjoute } from "../src/core/modele.ts";
 import { stockageTauri } from "../src/stockage/tauri.ts";
@@ -41,7 +41,12 @@ export function fauxOrdinateur(s: Stockage, c = copiesMemoire(s, HEURE)): Invoke
         case "supprimer_photo": return s.supprimerPhoto(r.annee, r.mois, r.face);
         case "lister_photos": return s.listerPhotos();
         case "lire_base_reprise": return s.lireBaseReprise();
-        case "enregistrer_reprise": return s.enregistrerReprise(d["dossier"] as Dossier, d["base"] as Dossier);
+        case "enregistrer_reprise": return s.enregistrerReprise(d["dossier"] as Dossier, d["base"] as Dossier | null, d["photos"] as PhotoReprise[]);
+        case "lire_photos_reprises": return s.lirePhotosReprises();
+        case "tout_effacer": return s.toutEffacer();
+        case "copie_etats": return c.etats();
+        case "copie_remettre_etat": return c.remettreEtat(d["reference"] as string);
+        case "copie_oublier_etat": return c.oublierEtat(d["reference"] as string);
         case "copie_faire": return c.faire();
         case "copie_derniere": return c.derniere();
         case "copie_choisir": return c.choisir();

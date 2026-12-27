@@ -1,6 +1,6 @@
 import { invoke, type InvokeArgs, type InvokeOptions } from "@tauri-apps/api/core";
 import type { Dossier } from "../core/modele.ts";
-import { ErreurStockage, type CodeErreur, type InfoPhoto, type Stockage } from "./contrat.ts";
+import { ErreurStockage, type CodeErreur, type InfoPhoto, type PhotoReprise, type Stockage } from "./contrat.ts";
 
 const CODES: Readonly<Record<CodeErreur, true>> = { "fichier-abime": true, "version-recente": true, "deja-ouvert": true, "donnees-disparues": true, "lecture-seule": true, "disque-plein": true, "photo-refusee": true, introuvable: true, autre: true };
 const estCode = (c: unknown): c is CodeErreur => typeof c === "string" && Object.hasOwn(CODES, c);
@@ -39,9 +39,9 @@ export async function demander<T>(commande: string, donnees: Record<string, unkn
 }
 
 /** Une fois faites les écritures déjà demandées, et sans retenir les suivantes : choisir un fichier peut durer. */
-export async function demanderAPart<T>(commande: string): Promise<T> {
+export async function demanderAPart<T>(commande: string, donnees: Record<string, unknown> = {}): Promise<T> {
   await file;
-  try { return await invoke<T>(commande); } catch (e) { throw traduire(e); }
+  try { return await invoke<T>(commande, donnees); } catch (e) { throw traduire(e); }
 }
 
 /** Données sur l'ordinateur, dans la base tenue par src-tauri. */
@@ -59,7 +59,8 @@ export function stockageTauri(): Stockage {
     ecrireMois: (m) => ensemble({ mois: [m] }),
     ecrireEnsemble: ensemble,
     lireBaseReprise: () => demander<Dossier | null>("lire_base_reprise"),
-    enregistrerReprise: (dossier, base) => demander("enregistrer_reprise", { dossier, base }),
+    lirePhotosReprises: () => demander<PhotoReprise[]>("lire_photos_reprises"),
+    enregistrerReprise: (dossier, base, photos) => demander("enregistrer_reprise", { dossier, base, photos }),
     remplacerDossier: (dossier) => demander("remplacer_dossier", { dossier }),
     toutEffacer: () => demander("tout_effacer"),
     // Les octets partent tels quels ; ce qui désigne la photo voyage à côté, dans un en-tête.
