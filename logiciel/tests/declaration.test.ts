@@ -52,7 +52,7 @@ test("année prête : une seule réponse, celle de la déclaration", () => {
   const trou = { ...d, mois: d.mois.map((m, i): Mois => (i !== 3 ? m : { ...m, jours: m.jours.map((j, k) => (k ? j : { ...j, presences: j.presences.map((p) => (p.absent ? p : { ...p, creneaux: [{ arrivee: 480 as Minutes, depart: null }] })) })) })) };
   const h = accueil(trou, J); assert.equal(h.anneeADeclarer, null); assert.equal(h.anneeAVerifier, 2027); assert.equal(h.resume.provisoire, true);
   // Forfait repas inconnu : signalé, provisoire, jamais bloquant.
-  const r = { ...d, enfants: [enfant(null, null, { repasFournis: [{ du: D("2027-01-01"), au: null }] })] }, x = accueil(r, J); assert.equal(x.anneeADeclarer, 2027); assert.equal(x.resume.repasAVerifier, true); assert.equal(x.resume.provisoire, true);
+  const r = { ...d, enfants: [enfant(null, null, { repasFournis: [{ du: D("2027-01-01"), au: null }] })] }, x = accueil(r, J); assert.equal(x.anneeADeclarer, 2027); assert.equal(x.resume.repasAVerifier, true); assert.equal(x.resume.provisoire, false, "l'abattement n'en dépend pas");
   assert.equal(oui.resume.repasAVerifier, false);
 });
 test("déclarer sans abattement garde ce qui est vraiment reporté", () => {

@@ -1,6 +1,7 @@
 <script lang="ts">
   /** Les années les plus récentes en cartes ; toutes les autres, même très anciennes, dans une fenêtre. */
   import { tick } from "svelte";
+  import { estPrete } from "../../core/bilan.ts";
   import { Bouton, Etiquette, Fenetre } from "../composants/index.ts";
   import type { Etat } from "../etat.svelte.ts";
   import { montant, pluriel } from "../formats.ts";
@@ -29,7 +30,7 @@
     <button type="button" aria-pressed={a === annee} onclick={() => choisir(a)}>
       <span class="tete"><b>{a}</b><Etiquette etat={e.etat} texte={e.texte} /></span>
       <span class="ligne">{pluriel(n, "mois clôturé", "mois clôturés")} sur 12</span>
-      <span class="ligne nombre">{#if !n && !b.declaree}Aucun montant pour l'instant{:else if b.smicManquant && !b.declaree}Abattement non calculé{:else}Abattement{n < 12 && !b.declaree ? " provisoire" : ""} : {montant(b.abattement)}{/if}</span>
+      <span class="ligne nombre">{#if !n && !b.declaree}Aucun montant pour l'instant{:else if b.smicManquant && !b.declaree}Abattement non calculé{:else if b.declaree && b.choix === "sans"}Sans abattement{:else}Abattement{!estPrete(b) ? " provisoire" : ""} : {montant(b.abattement)}{/if}</span>
     </button>
   {/each}
   <Bouton aria-haspopup="dialog" onclick={() => { enPlus = 1; ouverte = true; }}>Autres années</Bouton>

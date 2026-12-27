@@ -53,7 +53,7 @@ test("accueil : plusieurs mois à finir, année à trous, à jour, sans enfant",
   assert.match(await bandeau(p), /8 mois à terminer, un à la fois\. Mai 2026/); const t = await texte(p, "Points à traiter"); assert.match(t, /Juin 2026 .*Juillet 2026 .*Août 2026 .*4 autres mois Jusqu'à décembre 2026 Voir/); assert.ok(!t.includes("Septembre 2026"));
   await bouton(p, /^Juillet 2026/).click(); assert.equal(await saisie(p), "saisie 2026-07 presences"); await p.close();
   p = await venir({ cas: "debut" }); assert.match(await bandeau(p), /Année 2026 à compléter/); await bouton(p, "Voir ce qui manque").click(); await bouton(p, "Clôturer ces 8 mois").waitFor(); await p.close();
-  p = await venir({ cas: "enfants" }); assert.match(await bandeau(p), /Rien à faire pour le moment\. Saisie à jour Prochaine saisie : fin janvier\./); await bouton(p, "Ouvrir janvier").click(); assert.equal(await saisie(p), "saisie 2027-01 presences"); await p.close();
+  p = await venir({ cas: "enfants" }); assert.match(await bandeau(p), /Aucun mois à terminer\. Saisie à jour Prochaine saisie : fin janvier\./); await bouton(p, "Ouvrir janvier").click(); assert.equal(await saisie(p), "saisie 2027-01 presences"); await p.close();
   p = await venir({ cas: "vide" }); await bouton(p, "Ajouter les enfants").click(); await partieOuverte(p, "enfants"); await p.close();
 });
 
@@ -64,7 +64,7 @@ test("mois : chaque montant affiché est celui de src/core", async () => {
     for (const an of annees) {
       await versAnnee(p, an, "mois");
       const attendu = await essai<{ m: number; recu: number; abattement: number; reste: number; saisi: boolean }[]>(p, `etat.dossier.mois.filter((m) => m.annee === ${an}).map((m) => { const b = essai.mois(${an}, m.mois); return { m: m.mois, recu: b.recu, abattement: b.abattement, reste: b.resteImposable, saisi: b.salaireSaisi }; })`);
-      const lignes = await p.locator("#app tbody tr").evaluateAll((l) => l.map((tr) => [...tr.querySelectorAll(".nombre")].map((c) => c.textContent ?? "")));
+      const lignes = await p.locator("#app tbody tr").evaluateAll((l) => l.map((tr) => [...tr.querySelectorAll(".nombre")].map((c) => c.firstChild?.textContent ?? "")));
       assert.equal(attendu.length, 12);
       for (const x of attendu) assert.deepEqual(lignes[x.m - 1]?.map(net), [x.saisi ? euros(x.recu) : "à saisir", euros(x.abattement), x.saisi ? euros(x.reste) : "–"], `${cas} ${an}-${x.m}`);
       const b = await essai<{ recu: number; abattement: number; resteImposable: number; clotures: number[] }>(p, `essai.annee(${an}, true)`), pied = await p.locator("#app tfoot .nombre").allInnerTexts();
@@ -144,7 +144,7 @@ test("parcours complet : finir décembre, déclarer, tout est figé, rouvrir", a
   const prov = await essai<{ recu: number }>(p, "essai.annee(2026, true)"); assert.ok((await texte(p, "Déclaration 2027, revenus de 2026")).includes(`Reçu, provisoire ${entier(Math.round(prov.recu / 100))} €`));
   await essai(p, "etat.remplacer(essai.clore(etat.dossier, 2026, 12, 185040, 17000)).then(() => null)");
   await bouton(p, "J'ai fait ma déclaration").click(); const b = await essai<{ recu: number; abattement: number; resteImposable: number }>(p, "essai.annee(2026)"), f = net(await p.locator("dialog[open]").innerText());
-  for (const v of [b.recu, b.abattement, b.resteImposable]) assert.ok(f.includes(euros(v)), f);
+  const c = await essai<Declaration>(p, "essai.declaration(2026, 1)"); assert.ok(f.includes(`Case 1AJ ${entier(c.cases.revenu.montant)} € Case 1GA ${entier(c.cases.abattement.montant ?? -1)} € Imposable après abattement ${entier(c.avec.resteImposable)} €`), f);
   await bouton(p, "Pas encore").click(); assert.equal(await disque(p, "d.annees.find((a) => a.annee === 2026).declaree"), false); assert.equal(await auFoyer(p), "J'ai fait ma déclaration");
   await bouton(p, "J'ai fait ma déclaration").click(); await bouton(p, "Oui, elle est envoyée").click(); await message(p, /Année 2026 déclarée/); assert.equal(await auFoyer(p), "Déclaration 2027, revenus de 2026");
   assert.deepEqual(await disque(p, "d.annees.find((a) => a.annee === 2026).montantsDeclares"), { recu: b.recu, abattement: b.abattement, resteImposable: b.resteImposable });

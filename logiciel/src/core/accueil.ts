@@ -1,6 +1,6 @@
 import { anneeDe } from "./calendrier.ts";
 import { estDeclaree, moisVide, reglagesAnnee, vivants, type Contexte } from "./contexte.ts";
-import { bilanAnnee, estPrete, estProvisoire } from "./bilan.ts";
+import { bilanAnnee, estPrete } from "./bilan.ts";
 import { cleMois, type Mois } from "./modele.ts";
 import { commence, etatSemaines, joursPreremplis, nombreDeJours, pointsACompleter } from "./mois.ts";
 import type { Bareme } from "./smic.ts";
@@ -37,7 +37,7 @@ export interface Accueil {
   readonly anneeAVerifier: number | null;
   /** Les autres mois à finir, puis les fiches de présence absentes des mois clôturés. */
   readonly points: readonly PointATraiter[];
-  readonly resume: { readonly annee: number; readonly clotures: readonly number[]; readonly abattement: Centimes; readonly provisoire: boolean; readonly smicAVerifier: boolean; readonly smicManquant: boolean; readonly repasAVerifier: boolean; readonly heuresSupMinutes: number };
+  readonly resume: { readonly annee: number; readonly clotures: readonly number[]; readonly abattement: Centimes; /** L'abattement peut encore changer. */ readonly provisoire: boolean; readonly smicAVerifier: boolean; readonly smicManquant: boolean; readonly repasAVerifier: boolean; readonly heuresSupMinutes: number };
 }
 
 /** Années passées aux 12 mois clôturés et pas encore déclarées, de la plus ancienne à la plus récente. */
@@ -79,6 +79,6 @@ export function donneesAccueil(mois: readonly Mois[], ctx: Contexte, bareme: Bar
     moisAFinir, anneeADeclarer: aDeclarer, anneeAVerifier: aVerifier,
     points: [...moisAFinir.slice(1).map((m): PointATraiter => ({ type: "mois-a-finir", annee: m.annee, mois: m.mois })),
       ...tries.filter((m) => m.cloture).flatMap((m): PointATraiter[] => { const faces = facesManquantes(photos, m.annee, m.mois); return faces.length ? [{ type: "fiche-manquante", annee: m.annee, mois: m.mois, faces }] : []; })],
-    resume: { annee, clotures: b.clotures, abattement: b.abattement, provisoire: estProvisoire(b), smicAVerifier: b.smicAVerifier, smicManquant: b.smicManquant, repasAVerifier: b.repas.aVerifier, heuresSupMinutes: b.heuresSupMinutes }
+    resume: { annee, clotures: b.clotures, abattement: b.abattement, provisoire: !estPrete(b), smicAVerifier: b.smicAVerifier, smicManquant: b.smicManquant, repasAVerifier: b.repas.aVerifier, heuresSupMinutes: b.heuresSupMinutes }
   };
 }

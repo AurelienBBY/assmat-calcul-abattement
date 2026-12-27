@@ -1,6 +1,6 @@
 /** Ce que la page Années et l'accueil lisent dans `src/core`. Aucun montant n'est calculé ici. */
-import { donneesAccueil } from "../../core/accueil.ts";
-import { bilanAnnee, bilanMois, heuresSupMois, manqueAuBilan, type Beneficiaire, type BilanAnnee, type BilanMois, type ManqueAnnee } from "../../core/bilan.ts";
+import { donneesAccueil, moisOublies } from "../../core/accueil.ts";
+import { bilanAnnee, bilanMois, estPrete, heuresSupMois, manqueAuBilan, type Beneficiaire, type BilanAnnee, type BilanMois, type ManqueAnnee } from "../../core/bilan.ts";
 import { enfantParId, moisVide, reglagesAnnee, vivants } from "../../core/contexte.ts";
 import { cleMois, type Annee, type Mois } from "../../core/modele.ts";
 import { cloturer, commence, etapeMois, saisirSalaire, validerPresences, type EtapeMois } from "../../core/mois.ts";
@@ -32,13 +32,13 @@ export function anneesJusqua(etat: Etat, enPlus: number): { readonly annees: num
   const l = anneesPresentes(etat), haut = l[0] ?? anneeEnCours(etat), bas = Math.max(BORNES.annee[0], (l[l.length - 1] ?? haut) - enPlus);
   return { annees: Array.from({ length: haut - bas + 1 }, (_, i) => haut - i), reste: bas > BORNES.annee[0] };
 }
-/** La plus utile en arrivant : à déclarer, sinon celle du plus ancien mois à finir, sinon l'année en cours. */
-export function anneeUtile(etat: Etat): number { const a = accueilDe(etat); return a.anneeADeclarer ?? a.moisAFinir[0]?.annee ?? anneeEnCours(etat); }
+/** La plus utile en arrivant : à déclarer, sinon celle du plus ancien mois à finir, sinon à vérifier, sinon l'année en cours. */
+export function anneeUtile(etat: Etat): number { const a = accueilDe(etat); return a.anneeADeclarer ?? a.moisAFinir[0]?.annee ?? a.anneeAVerifier ?? anneeEnCours(etat); }
 
 export function etatAnnee(etat: Etat, b: BilanAnnee): { readonly etat: EtatEtiquette; readonly texte?: string } {
   if (b.declaree) return { etat: "declare" };
   if (b.annee >= anneeEnCours(etat)) return { etat: b.annee > anneeEnCours(etat) ? "a-venir" : "en-cours" };
-  if (b.clotures.length === 12) return { etat: "a-cloturer", texte: "À déclarer" };
+  if (b.clotures.length === 12) return estPrete(b) ? { etat: "a-cloturer", texte: "À déclarer" } : { etat: "a-completer", texte: "À vérifier" };
   return { etat: b.mois.length ? "a-completer" : "vide" };
 }
 
@@ -49,25 +49,27 @@ export interface LigneMois {
   readonly etape: EtapeMois;
   /** Rien n'est saisi. */
   readonly vide: boolean;
+  /** Vide, alors qu'il fait partie des mois à terminer. */
+  readonly oublie: boolean;
   readonly temps: "passe" | "present" | "futur";
   readonly bilan: BilanMois;
   readonly heuresSup: number;
 }
 export function lignes(etat: Etat, annee: number): LigneMois[] {
-  const ctx = etat.contexte, ici = ctx.aujourdhui.slice(0, 7), r = reglages(etat, annee), b = bareme(etat);
+  const ctx = etat.contexte, ici = ctx.aujourdhui.slice(0, 7), r = reglages(etat, annee), b = bareme(etat), oublies = new Set(moisOublies(etat.dossier.mois, ctx).map((m) => cleMois(m.annee, m.mois)));
   return DOUZE.map((n) => {
     const m = moisDe(etat, annee, n), cle = cleMois(annee, n);
-    return { n, etape: etapeMois(m, ctx), vide: !commence(m) && !m.cloture, temps: cle < ici ? "passe" : cle === ici ? "present" : "futur", bilan: bilanMois(m, r, etat.dossier.enfants, b), heuresSup: heuresSupMois(m, m.cloture ? null : ctx.aujourdhui).duesMinutes };
+    return { n, etape: etapeMois(m, ctx), vide: !commence(m) && !m.cloture, oublie: oublies.has(cle), temps: cle < ici ? "passe" : cle === ici ? "present" : "futur", bilan: bilanMois(m, r, etat.dossier.enfants, b), heuresSup: heuresSupMois(m, m.cloture ? null : ctx.aujourdhui).duesMinutes };
   });
 }
 export function etiquette(l: LigneMois): { readonly etat: EtatEtiquette; readonly texte?: string } {
   if (l.etape === "cloture") return { etat: "cloture" };
   if (l.temps === "futur") return { etat: "a-venir" };
-  if (l.vide) return { etat: "vide", texte: "Aucune saisie" };
+  if (l.vide) return l.oublie ? { etat: "a-completer", texte: "À remplir" } : { etat: "vide", texte: "Aucune saisie" };
   if (l.temps === "present") return { etat: "en-cours" };
   return l.etape === "a-cloturer" ? { etat: "a-cloturer" } : { etat: "a-completer", texte: l.etape === "salaire" ? "Salaire à saisir" : "Présences à valider" };
 }
-export const barre = (l: readonly LigneMois[]): MoisBarre[] => l.map((x) => ({ etat: x.etape === "cloture" ? "cloture" : x.temps === "futur" ? "a-venir" : x.temps === "present" ? "en-cours" : x.vide ? "vide" : "a-completer" }));
+export const barre = (l: readonly LigneMois[]): MoisBarre[] => l.map((x) => ({ etat: x.etape === "cloture" ? "cloture" : x.temps === "futur" ? "a-venir" : x.temps === "present" ? "en-cours" : x.vide && !x.oublie ? "vide" : "a-completer" }));
 /** L'étape de la saisie où se trouve la prochaine chose à faire. */
 export const etapeUtile = (e: EtapeMois): CleEtape => (e === "salaire" ? "salaire" : e === "a-cloturer" || e === "cloture" ? "bilan" : "presences");
 

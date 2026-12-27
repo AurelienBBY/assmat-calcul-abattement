@@ -1,7 +1,9 @@
 <script lang="ts">
   /** La déclaration expliquée : ce qui manque, puis les montants à reporter, puis l'année figée une fois déclarée. */
   import { tick } from "svelte";
-  import { declaration } from "../../core/bilan.ts";
+  import { declaration, estPrete, estProvisoire, type Montants } from "../../core/bilan.ts";
+  import { tarifRepas } from "../../core/repas.ts";
+  import type { DateIso } from "../../core/types.ts";
   import { BarreAnnee, Bouton, Carte, Etiquette, Fenetre } from "../composants/index.ts";
   import type { Etat } from "../etat.svelte.ts";
   import { montant, pluriel } from "../formats.ts";
@@ -9,14 +11,19 @@
   import Cases from "./Cases.svelte";
   import { choix } from "./choix.svelte.ts";
   import { declarer, rouvrir } from "./ecrire.ts";
-  import { anneeEnCours, barre, bilanDe, euros, lignes, manque as manqueDe } from "./lecture.ts";
+  import { anneeEnCours, barre, bilanDe, euros, lignes, nombre, manque as manqueDe } from "./lecture.ts";
   import Manques from "./Manques.svelte";
+  import SmicsUtilises from "./SmicsUtilises.svelte";
 
   const { etat, annee }: { etat: Etat; annee: number } = $props();
-  const manque = $derived(manqueDe(etat, annee)), pret = $derived(!manque.length);
+  const manque = $derived(manqueDe(etat, annee)), pret = $derived(estPrete(bilanDe(etat, annee, false)));
   /** Pas prête : seuls les mois clôturés comptent. */
   const b = $derived(bilanDe(etat, annee, !pret)), d = $derived(declaration(b, choix.declarant)), n = $derived(b.clotures.length);
-  const finie = $derived(annee < anneeEnCours(etat)), avec = $derived(d?.choix === "avec");
+  const finie = $derived(annee < anneeEnCours(etat)), avec = $derived(d?.choix === "avec"), provisoire = $derived(estProvisoire(b)), repas = $derived(!b.declaree && b.repas.aVerifier);
+  /** Le détail des SMIC ne sert que si l'abattement compte dans la comparaison. */
+  const smics = $derived(pret && !b.declaree && b.calcul.abattement > 0);
+  const dire = (m: Montants): string => (m.abattement ? `abattement ${montant(m.abattement)}, ` : "sans abattement, ") + `imposable ${montant(m.resteImposable)}`;
+  const reports = $derived(!d ? [] : choix.support === "ligne" ? [[d.cases.revenu.case, d.cases.revenu.montant], [d.cases.abattement.case, d.cases.abattement.montant]] as const : [[d.cases.revenu.case, d.papier.revenu], [d.cases.abattement.case, d.papier.abattement]] as const);
   let demande = $state<"declarer" | "rouvrir" | null>(null), attente = $state(false), zone: HTMLElement | undefined = $state();
 
   function demander(e: "declarer" | "rouvrir"): void { bouleverser(); demande = e; }
@@ -25,18 +32,24 @@
     const quoi = demande; attente = true; bouleverser();
     const fait = await (quoi === "declarer" ? declarer(etat, annee) : rouvrir(etat, annee));
     attente = false; demande = null;
-    if (!fait) return;
-    etat.message = { texte: quoi === "declarer" ? `Année ${annee} déclarée : ses montants sont gardés et ne changent plus.` : `Année ${annee} rouverte. Une correction ici est aussi à faire sur la déclaration.` };
-    await reprendre();
+    if (fait) etat.message = { texte: quoi === "declarer" ? `Année ${annee} déclarée : ses montants sont gardés et ne changent plus.` : `Année ${annee} rouverte. Une correction ici est aussi à faire sur la déclaration.` };
+    await reprendre(fait);
   }
-  /** Le bouton pressé a disparu : le clavier et la lecture reprennent au titre de la partie. */
-  async function reprendre(): Promise<void> {
+  /** Le bouton pressé a disparu : le clavier et la lecture reprennent au titre. Après un échec, sur le bouton à presser de nouveau. */
+  async function reprendre(reussi: boolean): Promise<void> {
     await tick(); await tick();
-    const titre = zone?.querySelector("h2");
+    const bouton = reussi ? null : zone?.querySelector<HTMLElement>("[data-geste]"), titre = zone?.querySelector("h2");
+    if (bouton) { bouton.focus(); return; }
     if (titre) { titre.tabIndex = -1; titre.focus({ preventScroll: true }); titre.scrollIntoView({ block: "center" }); }
   }
 </script>
 
+{#snippet forfait()}
+  <div class="avis"><p><b>Forfait repas {annee} à vérifier.</b> Il n'est pas encore dans le logiciel et ne peut pas y être saisi : le dernier connu, {montant(tarifRepas(`${annee}-01-01` as DateIso).montant)} par enfant et par jour, a servi. Le comparer avec celui de {annee} sur impots.gouv.fr. S'il est différent, attendre une mise à jour du logiciel avant de déclarer.</p></div>
+{/snippet}
+{#snippet reportes()}
+  <dl class="nombre">{#each reports as [code, valeur] (code)}<div><dt>Case {code}</dt><dd>{valeur === null ? "laissée vide" : `${nombre(valeur)}\u00a0€`}</dd></div>{/each}{#if avec && d}<div><dt>Imposable après abattement</dt><dd>{euros(d.avec.resteImposable)}</dd></div>{/if}</dl>
+{/snippet}
 <div class="partie" bind:this={zone}>
   <Carte titre={`Déclaration ${annee + 1}, revenus de ${annee}`}>
     {#snippet actions()}{#if b.declaree}<Etiquette etat="declare" />{:else if !pret}<Etiquette etat="info" texte={finie ? "Pas encore prête" : "Année en cours"} />{/if}{/snippet}
@@ -50,25 +63,29 @@
     {#if !pret && !n}<!-- aucun montant à montrer -->
     {:else if !d}<p class="alerte">Aucun montant ne peut être donné : un SMIC manque.</p>
     {:else if avec}
-      <div class="equation" role="group" aria-label={pret ? "Le calcul de l'année" : "Le calcul de l'année, provisoire"}>
-        <div class="part"><span>Reçu{pret ? "" : ", provisoire"}</span><b class="nombre">{euros(d.avec.recu)}</b><small>Salaires et indemnités{b.repas.nombre ? ", repas des parents compris" : ""}</small></div>
+      <div class="equation" role="group" aria-label={!provisoire ? "Le calcul de l'année" : "Le calcul de l'année, provisoire"}>
+        <div class="part"><span>Reçu{!provisoire ? "" : ", provisoire"}</span><b class="nombre">{euros(d.avec.recu)}</b><small>Salaires et indemnités{b.repas.nombre ? ", repas des parents compris" : ""}</small></div>
         <i role="img" aria-label="moins">−</i>
-        <div class="part abattement"><span>Abattement{pret ? "" : " provisoire"}</span><b class="nombre">{euros(d.avec.abattement)}</b><small>Calculé avec les présences</small></div>
+        <div class="part abattement"><span>Abattement{!provisoire || pret ? "" : " provisoire"}</span><b class="nombre">{euros(d.avec.abattement)}</b><small>Calculé avec les présences</small></div>
         <i role="img" aria-label="égale">=</i>
-        <div class="part reste"><span>{pret ? "Montant imposable" : "Imposable, provisoire"}</span><b class="nombre">{euros(d.avec.resteImposable)}</b><small>{pret ? "Ce qui compte pour l'impôt" : n > 1 ? `Pour les ${n} mois clôturés` : "Pour le mois clôturé"}</small></div>
+        <div class="part reste"><span>{!provisoire ? "Montant imposable" : "Imposable, provisoire"}</span><b class="nombre">{euros(d.avec.resteImposable)}</b><small>{pret ? "Ce qui compte pour l'impôt" : n > 1 ? `Pour les ${n} mois clôturés` : "Pour le mois clôturé"}</small></div>
       </div>
     {/if}
 
     {#if b.recalcul}
       <div class="avis">
-        <p><b>Écart avec le calcul d'aujourd'hui.</b> Déclaré : abattement {montant(b.abattement)}, imposable {montant(b.resteImposable)}. Le même calcul donne maintenant : abattement {montant(b.recalcul.abattement)}, imposable {montant(b.recalcul.resteImposable)}.</p>
+        <p><b>Écart avec le calcul d'aujourd'hui.</b> Déclaré : {dire(b)}. Le même calcul donne maintenant : {dire(b.recalcul)}.</p>
         <p>Un SMIC corrigé ou une règle plus précise peut l'expliquer. Rien n'a été changé ici. Pour corriger, rouvrir l'année, puis corriger aussi la déclaration.</p>
       </div>
+    {/if}
+    {#if repas}{@render forfait()}{/if}
+    {#if smics}
+      <div class="smics"><div><h3>SMIC utilisés en {annee}</h3><SmicsUtilises {etat} {annee} /><p class="petit doux">À comparer d'un coup d'œil : le SMIC a-t-il changé à une autre date ?</p></div><Bouton onclick={() => etat.versParametres("smic")}>Ajouter un SMIC</Bouton></div>
     {/if}
     {#if d && pret}<Cases {etat} {b} {d} />{/if}
   </Carte>
 
-  {#if !pret}<Manques {etat} {annee} {manque} onfini={() => { void reprendre(); }} />{/if}
+  {#if !pret}<Manques {etat} {annee} {manque} onfini={(reussi) => { void reprendre(reussi); }} />{/if}
 
   {#if d && (pret || n > 0)}
     <Carte titre={pret ? "Avec ou sans l'abattement" : "Avec ou sans l'abattement, provisoire"}>
@@ -89,10 +106,10 @@
     <Carte titre={b.declaree ? "Corriger une année déclarée" : "Une fois la déclaration envoyée"}>
       {#if b.declaree}
         <p>L'année peut être rouverte. Toute correction faite ici est alors aussi à faire sur la déclaration, auprès des impôts.</p>
-        <div><Bouton aria-haspopup="dialog" onclick={() => demander("rouvrir")}>Rouvrir l'année {annee}</Bouton></div>
+        <div><Bouton data-geste aria-haspopup="dialog" onclick={() => demander("rouvrir")}>Rouvrir l'année {annee}</Bouton></div>
       {:else if finie}
         <p>La déclaration se fait au printemps {annee + 1}. Ce bouton n'envoie rien : il garde les montants et protège l'année contre les changements.</p>
-        <div><Bouton genre="principal" gros aria-haspopup="dialog" onclick={() => demander("declarer")}>J'ai fait ma déclaration</Bouton></div>
+        <div><Bouton genre="principal" gros data-geste aria-haspopup="dialog" onclick={() => demander("declarer")}>J'ai fait ma déclaration</Bouton></div>
       {:else}<p>La déclaration des revenus de {annee} se fera au printemps {annee + 1}.</p>{/if}
     </Carte>
   {/if}
@@ -101,7 +118,9 @@
 
 <Fenetre ouverte={demande === "declarer"} titre={`Déclaration ${annee + 1} envoyée ?`} onfermer={() => { demande = null; }}>
   <p>L'année {annee} sera gardée avec ces montants, et ne pourra plus être modifiée :</p>
-  <dl class="nombre"><div><dt>Reçu</dt><dd>{montant(b.recu)}</dd></div><div><dt>Abattement</dt><dd>{montant(b.abattement)}</dd></div><div><dt>Imposable après abattement</dt><dd>{montant(b.resteImposable)}</dd></div></dl>
+  {@render reportes()}
+  {#if repas}{@render forfait()}{/if}
+  {#if smics}<div><h3>SMIC utilisés</h3><SmicsUtilises {etat} {annee} /></div>{/if}
   <p class="doux">Rien n'est envoyé aux impôts par ce logiciel. L'année pourra être rouverte en cas de besoin.</p>
   {#snippet pied()}
     <Bouton onclick={() => { demande = null; }}>Pas encore</Bouton>
@@ -111,7 +130,7 @@
 <Fenetre ouverte={demande === "rouvrir"} titre={`Rouvrir l'année ${annee} ?`} onfermer={() => { demande = null; }}>
   <p>Les montants déclarés ne seront plus gardés à part, et l'année redevient modifiable.</p>
   <p><b>Toute correction devra aussi être faite sur la déclaration.</b></p>
-  <dl class="nombre"><div><dt>Abattement déclaré</dt><dd>{montant(b.abattement)}</dd></div><div><dt>Imposable déclaré</dt><dd>{montant(b.resteImposable)}</dd></div></dl>
+  {@render reportes()}
   {#snippet pied()}
     <Bouton onclick={() => { demande = null; }}>Annuler</Bouton>
     <Bouton genre="principal" disabled={attente} onclick={() => { void confirmer(); }}>Rouvrir l'année</Bouton>
@@ -130,6 +149,7 @@
   small { font-size: var(--t-petit); }
   i { font-style: normal; font-size: 2rem; font-weight: 700; line-height: 1; text-align: center; }
   .avis { display: grid; gap: var(--e-2); padding: .8rem 1rem; border: 2px solid var(--alerte); border-radius: var(--r-moyen); }
+  .smics { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--e-3); padding: .8rem 1rem; border-radius: var(--r-moyen); background: var(--surface-2); }
   .alerte { color: var(--alerte); font-weight: 700; }
   .deux { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 17rem), 1fr)); gap: var(--e-3); }
   .regime { display: grid; align-content: start; gap: .15rem; padding: .95rem 1.05rem; border: 2px solid var(--trait); border-radius: var(--r-moyen); }
