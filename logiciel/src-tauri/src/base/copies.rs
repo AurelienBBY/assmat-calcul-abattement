@@ -61,7 +61,11 @@ pub struct Preparee {
 }
 
 fn pas_une_copie() -> Erreur {
-    Erreur::nouvelle(Code::Autre, "Ce fichier n'est pas une copie d'AB'assmat. Rien n'a été modifié.", "autre fichier")
+    Erreur::nouvelle(
+        Code::Autre,
+        "Ce fichier n'est pas une copie d'AB'assmat. Rien n'a été modifié.",
+        "autre fichier",
+    )
 }
 fn abimee(cause: impl Into<String>) -> Erreur {
     Erreur::nouvelle(
@@ -92,7 +96,11 @@ fn cause_fichier(e: &std::io::Error) -> String {
 }
 /// Lecture du fichier choisi.
 fn lecture_impossible(e: std::io::Error) -> Erreur {
-    let code = if e.kind() == ErrorKind::NotFound { Code::Introuvable } else { Code::Autre };
+    let code = if e.kind() == ErrorKind::NotFound {
+        Code::Introuvable
+    } else {
+        Code::Autre
+    };
     Erreur::nouvelle(
         code,
         "Ce fichier n'a pas pu être lu. Vérifiez que la clé ou le disque est toujours branché, puis recommencez. Rien n'a été modifié.",
@@ -101,7 +109,10 @@ fn lecture_impossible(e: std::io::Error) -> Erreur {
 }
 /// Écriture à l'endroit choisi.
 fn ecriture_impossible(e: std::io::Error) -> Erreur {
-    use ErrorKind::{FileTooLarge, InvalidFilename, PermissionDenied, QuotaExceeded, ReadOnlyFilesystem, StorageFull};
+    use ErrorKind::{
+        FileTooLarge, InvalidFilename, PermissionDenied, QuotaExceeded, ReadOnlyFilesystem,
+        StorageFull,
+    };
     let (code, message) = match e.kind() {
         StorageFull | QuotaExceeded | FileTooLarge => {
             (Code::DisquePlein, "Il n'y a pas assez de place à cet endroit. La copie n'a pas été faite. Choisissez un autre endroit.")
@@ -126,16 +137,32 @@ pub fn nom_propose(prenom: &str, date: &str) -> String {
             // Signes invisibles, dont ceux qui changent le sens de lecture du nom.
             && !matches!(*c, '\u{200b}'..='\u{200f}' | '\u{2028}'..='\u{202e}' | '\u{2060}'..='\u{206f}' | '\u{feff}')
     };
-    let propre: String = prenom.chars().map(|c| if c.is_whitespace() { ' ' } else { c }).filter(garde).collect();
-    let court: String = propre.split_whitespace().collect::<Vec<_>>().join(" ").chars().take(40).collect();
+    let propre: String = prenom
+        .chars()
+        .map(|c| if c.is_whitespace() { ' ' } else { c })
+        .filter(garde)
+        .collect();
+    let court: String = propre
+        .split_whitespace()
+        .collect::<Vec<_>>()
+        .join(" ")
+        .chars()
+        .take(40)
+        .collect();
     let court = court.trim_matches(|c| c == ' ' || c == '.');
-    if court.is_empty() { format!("AB'assmat {date}.abbmat") } else { format!("AB'assmat {court} {date}.abbmat") }
+    if court.is_empty() {
+        format!("AB'assmat {date}.abbmat")
+    } else {
+        format!("AB'assmat {court} {date}.abbmat")
+    }
 }
 
 /// Copie toutes les lignes de la base ouverte dans une base neuve, de même version. Les contraintes de la
 /// base neuve jugent chaque ligne. La table `local` ne sort jamais de son fichier.
 pub(super) fn copier_lignes(cx: &Connection, vers: &Path) -> Resultat<()> {
-    let chemin = vers.to_str().ok_or_else(|| Erreur::autre("dossier de données au nom illisible"))?;
+    let chemin = vers
+        .to_str()
+        .ok_or_else(|| Erreur::autre("dossier de données au nom illisible"))?;
     cx.execute("ATTACH ? AS vers", [chemin])?;
     let fait = lignes(cx);
     let detachee = cx.execute_batch("DETACH vers");
@@ -144,7 +171,10 @@ pub(super) fn copier_lignes(cx: &Connection, vers: &Path) -> Resultat<()> {
 }
 fn lignes(cx: &Connection) -> Resultat<()> {
     let noms = |sql: &str, p: &[&str]| -> Resultat<Vec<String>> {
-        Ok(cx.prepare(sql)?.query_map(rusqlite::params_from_iter(p), |l| l.get(0))?.collect::<Result<_, _>>()?)
+        Ok(cx
+            .prepare(sql)?
+            .query_map(rusqlite::params_from_iter(p), |l| l.get(0))?
+            .collect::<Result<_, _>>()?)
     };
     let tables = noms("SELECT name FROM vers.sqlite_schema WHERE type = 'table' AND name NOT LIKE 'sqlite_%' AND name <> 'local'", &[])?;
     let tx = cx.unchecked_transaction()?;
@@ -164,10 +194,12 @@ impl Base {
     pub fn preparer_copie(&self, dossier_provisoire: &Path) -> Resultat<Preparee> {
         let photos = photos::verifier_toutes(&self.cx)?;
         let vers = dossier_provisoire.join("copie-a-ecrire.sqlite");
-        base_vierge(&vers).and_then(|()| copier_lignes(&self.cx, &vers)).map_err(|e| match e.code {
-            Code::FichierAbime => e,
-            _ => provisoire(e),
-        })?;
+        base_vierge(&vers)
+            .and_then(|()| copier_lignes(&self.cx, &vers))
+            .map_err(|e| match e.code {
+                Code::FichierAbime => e,
+                _ => provisoire(e),
+            })?;
         let p = preparer(vers, maintenant()?, String::new())?;
         if p.dossier != self.lire_dossier()? || p.resume.photos != photos {
             return Err(provisoire(Erreur::autre("copie différente des données")));
@@ -177,13 +209,19 @@ impl Base {
 
     /// Date du jour sur cet ordinateur, pour le nom du fichier.
     pub fn date_locale(&self) -> Resultat<String> {
-        Ok(self.cx.query_row("SELECT date('now', 'localtime')", [], |l| l.get(0))?)
+        Ok(self
+            .cx
+            .query_row("SELECT date('now', 'localtime')", [], |l| l.get(0))?)
     }
 }
 
 /// Date et heure en temps universel, comme `toISOString` : la bibliothèque standard ne sait pas les écrire.
 fn maintenant() -> Resultat<String> {
-    Ok(Connection::open_in_memory()?.query_row("SELECT strftime('%Y-%m-%dT%H:%M:%fZ', 'now')", [], |l| l.get(0))?)
+    Ok(Connection::open_in_memory()?.query_row(
+        "SELECT strftime('%Y-%m-%dT%H:%M:%fZ', 'now')",
+        [],
+        |l| l.get(0),
+    )?)
 }
 
 fn base_vierge(chemin: &Path) -> Resultat<()> {
@@ -208,7 +246,9 @@ impl Drop for Partiel {
 /// ancienne copie du même nom reste donc intacte jusqu'au bout.
 pub fn livrer(p: &Preparee, vers: &Path) -> Resultat<CopieFaite> {
     match fs::metadata(vers) {
-        Ok(m) if m.is_dir() || m.permissions().readonly() => return Err(ecriture_impossible(ErrorKind::PermissionDenied.into())),
+        Ok(m) if m.is_dir() || m.permissions().readonly() => {
+            return Err(ecriture_impossible(ErrorKind::PermissionDenied.into()))
+        }
         _ => {}
     }
     // Nom court et fixe : ajouté au nom choisi, un suffixe pourrait le rendre trop long.
@@ -216,7 +256,9 @@ pub fn livrer(p: &Preparee, vers: &Path) -> Resultat<CopieFaite> {
     let ecrite = ecrire_fichier(&p.fichier, &partiel.0, &p.resume.faite_le)?;
     let (_, relue) = lire_fichier(&partiel.0, &mut std::io::sink())?;
     if relue != ecrite {
-        return Err(ecriture_impossible(std::io::Error::other("relecture différente")));
+        return Err(ecriture_impossible(std::io::Error::other(
+            "relecture différente",
+        )));
     }
     insister(|| fs::rename(&partiel.0, vers)).map_err(ecriture_impossible)?;
     if let Some(dossier) = vers.parent() {
@@ -225,10 +267,19 @@ pub fn livrer(p: &Preparee, vers: &Path) -> Resultat<CopieFaite> {
     }
     let octets = fs::metadata(vers).map_err(ecriture_impossible)?.len();
     if octets != longueur(&p.fichier)? + FIN as u64 {
-        return Err(ecriture_impossible(std::io::Error::other("longueur différente")));
+        return Err(ecriture_impossible(std::io::Error::other(
+            "longueur différente",
+        )));
     }
-    let nom_fichier = vers.file_name().map(|n| n.to_string_lossy().into_owned()).unwrap_or_default();
-    Ok(CopieFaite { nom_fichier, octets, le: p.resume.faite_le.clone() })
+    let nom_fichier = vers
+        .file_name()
+        .map(|n| n.to_string_lossy().into_owned())
+        .unwrap_or_default();
+    Ok(CopieFaite {
+        nom_fichier,
+        octets,
+        le: p.resume.faite_le.clone(),
+    })
 }
 
 fn hexa(octets: &[u8]) -> String {
@@ -260,7 +311,9 @@ fn ecrire_fichier(source: &Path, vers: &Path, date: &str) -> Resultat<String> {
     if fin.len() != FIN {
         return Err(provisoire(Erreur::autre("date de copie")));
     }
-    f.write_all(&fin).and_then(|()| f.sync_all()).map_err(ecriture_impossible)?;
+    f.write_all(&fin)
+        .and_then(|()| f.sync_all())
+        .map_err(ecriture_impossible)?;
     Ok(hexa(&empreinte))
 }
 
@@ -272,16 +325,32 @@ fn ouvrir_fichier(fichier: &Path) -> Resultat<(File, u64, [u8; FIN])> {
         return Err(pas_une_copie());
     }
     let Some(taille) = m.len().checked_sub(FIN as u64) else {
-        return Err(if m.len() == 0 { abimee("vide") } else { pas_une_copie() });
+        return Err(if m.len() == 0 {
+            abimee("vide")
+        } else {
+            pas_une_copie()
+        });
     };
     let mut debut = Vec::new();
-    Read::by_ref(&mut f).take(100).read_to_end(&mut debut).map_err(lecture_impossible)?;
-    let a_nous = debut.starts_with(SQLITE) && debut.get(PLACE_IDENTITE).is_some_and(|i| i == IDENTITE.to_be_bytes());
+    Read::by_ref(&mut f)
+        .take(100)
+        .read_to_end(&mut debut)
+        .map_err(lecture_impossible)?;
+    let a_nous = debut.starts_with(SQLITE)
+        && debut
+            .get(PLACE_IDENTITE)
+            .is_some_and(|i| i == IDENTITE.to_be_bytes());
     let mut fin = [0; FIN];
-    f.seek(SeekFrom::Start(taille)).and_then(|_| f.read_exact(&mut fin)).map_err(lecture_impossible)?;
+    f.seek(SeekFrom::Start(taille))
+        .and_then(|_| f.read_exact(&mut fin))
+        .map_err(lecture_impossible)?;
     let entete = &fin[..FIN - 32];
     if !entete.starts_with(MARQUE) {
-        return Err(if a_nous { abimee("fin absente") } else { pas_une_copie() });
+        return Err(if a_nous {
+            abimee("fin absente")
+        } else {
+            pas_une_copie()
+        });
     }
     if entete[15].is_ascii_digit() && entete[15] > VERSION {
         return Err(recente("format de copie"));
@@ -302,7 +371,8 @@ fn lire_fichier(fichier: &Path, vers: &mut dyn Write) -> Resultat<(String, Strin
     let mut reste = taille;
     while reste > 0 {
         let voulu = usize::try_from(reste).unwrap_or(MORCEAU).min(MORCEAU);
-        f.read_exact(&mut morceau[..voulu]).map_err(lecture_impossible)?;
+        f.read_exact(&mut morceau[..voulu])
+            .map_err(lecture_impossible)?;
         empreinte.update(&morceau[..voulu]);
         vers.write_all(&morceau[..voulu]).map_err(provisoire)?;
         reste -= voulu as u64;
@@ -340,12 +410,19 @@ pub fn controler(fichier: &Path, dossier_provisoire: &Path) -> Resultat<Preparee
 }
 
 /// Contrôle une base à part et la met à la version de ce logiciel.
-pub(super) fn preparer(fichier: PathBuf, faite_le: String, empreinte: String) -> Resultat<Preparee> {
+pub(super) fn preparer(
+    fichier: PathBuf,
+    faite_le: String,
+    empreinte: String,
+) -> Resultat<Preparee> {
     let mut cx = Connection::open_with_flags(&fichier, OpenFlags::SQLITE_OPEN_READ_WRITE)?;
     cx.busy_timeout(Duration::from_secs(3))?;
     cx.pragma_update(None, "trusted_schema", false)?;
     let version: i64 = cx.pragma_query_value(None, "user_version", |l| l.get(0))?;
-    let version = usize::try_from(version).ok().filter(|v| *v > 0).ok_or_else(|| Erreur::abime("copie sans version"))?;
+    let version = usize::try_from(version)
+        .ok()
+        .filter(|v| *v > 0)
+        .ok_or_else(|| Erreur::abime("copie sans version"))?;
     if version > MONTEES.len() {
         return Err(recente(format!("version {version}")));
     }
@@ -366,14 +443,22 @@ pub(super) fn preparer(fichier: PathBuf, faite_le: String, empreinte: String) ->
     let photos = photos::verifier_toutes(&cx)?;
     let contenu = empreinte_contenu(&cx, &dossier)?;
     cx.close().map_err(|(_, e)| e)?;
-    Ok(Preparee { fichier, resume: resumer(&dossier, photos, faite_le), empreinte, contenu, dossier })
+    Ok(Preparee {
+        fichier,
+        resume: resumer(&dossier, photos, faite_le),
+        empreinte,
+        contenu,
+        dossier,
+    })
 }
 
 type Schema = Vec<(String, String, String, Option<String>)>;
 fn schema(cx: &Connection) -> Resultat<Schema> {
     // SQLite garde le texte des tables mot pour mot : une base créée par une version Windows peut y avoir d'autres fins de lignes.
     let mut requete = cx.prepare("SELECT type, name, tbl_name, replace(sql, char(13), '') FROM sqlite_schema ORDER BY type, name")?;
-    let lignes = requete.query_map([], |l| Ok((l.get(0)?, l.get(1)?, l.get(2)?, l.get(3)?)))?.collect::<Result<_, _>>()?;
+    let lignes = requete
+        .query_map([], |l| Ok((l.get(0)?, l.get(1)?, l.get(2)?, l.get(3)?)))?
+        .collect::<Result<_, _>>()?;
     Ok(lignes)
 }
 fn schema_attendu(version: usize) -> Resultat<Schema> {

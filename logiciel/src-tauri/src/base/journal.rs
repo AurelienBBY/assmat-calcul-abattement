@@ -27,7 +27,9 @@ pub(super) struct Contenu {
 }
 
 fn entier(octets: &[u8], place: usize) -> Option<u32> {
-    Some(u32::from_be_bytes(octets.get(place..place + 4)?.try_into().ok()?))
+    Some(u32::from_be_bytes(
+        octets.get(place..place + 4)?.try_into().ok()?,
+    ))
 }
 
 impl Contenu {
@@ -39,12 +41,18 @@ impl Contenu {
             return Ok(c);
         }
         let octets = fs::read(chemin)?;
-        let (Some(taille), Some(sel)) = (entier(&octets, 8), octets.get(16..24)) else { return Ok(c) };
+        let (Some(taille), Some(sel)) = (entier(&octets, 8), octets.get(16..24)) else {
+            return Ok(c);
+        };
         let taille = usize::try_from(taille).unwrap_or(0);
         if !(512..=65536).contains(&taille) {
             return Ok(c);
         }
-        for bloc in octets.get(32..).unwrap_or_default().chunks_exact(24 + taille) {
+        for bloc in octets
+            .get(32..)
+            .unwrap_or_default()
+            .chunks_exact(24 + taille)
+        {
             // Un autre sel : reste d'un journal précédent, que SQLite ignore aussi.
             if &bloc[8..16] != sel {
                 continue;
@@ -65,7 +73,9 @@ impl Contenu {
         fs::File::open(fichier)?.take(100).read_to_end(&mut debut)?;
         Ok(debut.starts_with(b"SQLite format 3\0")
             && !self.pages.is_empty()
-            && debut.get(PLACE_JETON).is_some_and(|jeton| !self.jetons.contains(jeton)))
+            && debut
+                .get(PLACE_JETON)
+                .is_some_and(|jeton| !self.jetons.contains(jeton)))
     }
 
     /// `quick_check` ne voit pas la fin manquante d'une photo : SQLite la remplace par des zéros. Une page
@@ -83,7 +93,12 @@ impl Contenu {
 /// Met de côté, sans le détruire, un journal qui n'est pas celui de la base.
 pub(super) fn ecarter(dossier: &Path, fichier: &Path) -> Resultat<()> {
     let secondes = std::time::UNIX_EPOCH.elapsed().map_or(0, |d| d.as_secs());
-    insister(|| fs::rename(a_cote(fichier, "-wal"), dossier.join(format!("donnees-journal-ecarte-{secondes}.wal"))))?;
+    insister(|| {
+        fs::rename(
+            a_cote(fichier, "-wal"),
+            dossier.join(format!("donnees-journal-ecarte-{secondes}.wal")),
+        )
+    })?;
     noter(dossier, "journal d'une autre base mis de côté");
     Ok(())
 }
@@ -103,9 +118,13 @@ impl Base {
     pub(super) fn verser_journal(&mut self) -> Resultat<()> {
         self.journal_a_marquer = true;
         marquer(&self.cx, jeton(&self.cx)?)?;
-        let neuf: i64 = self.cx.query_row("SELECT abs(random() % 2147483647) + 1", [], |l| l.get(0))?;
+        let neuf: i64 = self
+            .cx
+            .query_row("SELECT abs(random() % 2147483647) + 1", [], |l| l.get(0))?;
         marquer(&self.cx, neuf)?;
-        let occupe: bool = self.cx.query_row("PRAGMA wal_checkpoint(TRUNCATE)", [], |l| l.get(0))?;
+        let occupe: bool = self
+            .cx
+            .query_row("PRAGMA wal_checkpoint(TRUNCATE)", [], |l| l.get(0))?;
         if occupe {
             return Err(Erreur::deja_ouvert("journal occupé"));
         }
@@ -128,7 +147,10 @@ impl Base {
         if trop_long {
             if let Err(e) = self.verser_journal() {
                 if let Some(dossier) = self.fichier.parent() {
-                    noter(dossier, &format!("journal non versé : {:?}, {}", e.code, e.cause));
+                    noter(
+                        dossier,
+                        &format!("journal non versé : {:?}, {}", e.code, e.cause),
+                    );
                 }
             }
         }

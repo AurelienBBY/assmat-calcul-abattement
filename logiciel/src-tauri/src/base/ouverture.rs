@@ -49,7 +49,12 @@ impl Base {
         Self::demarrer_avec(prendre_verrou(dossier)?, dossier, montees, de_zero)
     }
 
-    pub(super) fn demarrer_avec(verrou: File, dossier: &Path, montees: &[&str], de_zero: bool) -> Resultat<Self> {
+    pub(super) fn demarrer_avec(
+        verrou: File,
+        dossier: &Path,
+        montees: &[&str],
+        de_zero: bool,
+    ) -> Resultat<Self> {
         // Reste d'un arrêt brutal : il pourrait remplir le disque pour rien.
         effacer(&dossier.join(COPIE_EN_COURS))?;
         let fichier = dossier.join(FICHIER);
@@ -82,7 +87,12 @@ impl Base {
             monter(&mut cx, version, montees)?;
         }
         cx.pragma_update(None, "foreign_keys", true)?;
-        let mut base = Self { cx, fichier, journal_a_marquer: true, verrou };
+        let mut base = Self {
+            cx,
+            fichier,
+            journal_a_marquer: true,
+            verrou,
+        };
         base.verser_journal()?;
         poser_temoin(dossier)?;
         if montees.len() >= MONTEES.len() {
@@ -94,7 +104,12 @@ impl Base {
     /// Ferme la base, réunie dans un seul fichier, sans rendre le verrou : personne ne peut l'ouvrir entre-temps.
     pub(super) fn fermer(mut self) -> Resultat<File> {
         self.verser_journal()?;
-        let Self { cx, fichier, verrou, .. } = self;
+        let Self {
+            cx,
+            fichier,
+            verrou,
+            ..
+        } = self;
         cx.close().map_err(|(_, e)| e)?;
         if longueur(&a_cote(&fichier, "-wal"))? > 0 {
             return Err(Erreur::deja_ouvert("journal encore présent"));
@@ -105,8 +120,15 @@ impl Base {
     /// Limite la taille du fichier, pour les essais de disque plein.
     #[doc(hidden)]
     pub fn limiter(&self, pages_en_plus: u32) -> Resultat<()> {
-        let pages: u32 = self.cx.pragma_query_value(None, "page_count", |l| l.get(0))?;
-        self.cx.pragma_update_and_check(None, "max_page_count", pages.saturating_add(pages_en_plus), |_| Ok(()))?;
+        let pages: u32 = self
+            .cx
+            .pragma_query_value(None, "page_count", |l| l.get(0))?;
+        self.cx.pragma_update_and_check(
+            None,
+            "max_page_count",
+            pages.saturating_add(pages_en_plus),
+            |_| Ok(()),
+        )?;
         Ok(())
     }
 }
@@ -118,7 +140,13 @@ pub(super) fn prendre_verrou(dossier: &Path) -> Resultat<File> {
 
 /// Le système rend ce verrou tout seul si le logiciel est coupé.
 fn verrouiller(chemin: &Path) -> Resultat<File> {
-    let f = insister(|| File::options().create(true).truncate(false).write(true).open(chemin))?;
+    let f = insister(|| {
+        File::options()
+            .create(true)
+            .truncate(false)
+            .write(true)
+            .open(chemin)
+    })?;
     match f.try_lock() {
         Ok(()) => Ok(f),
         Err(TryLockError::WouldBlock) => Err(Erreur::deja_ouvert("verrou pris")),
@@ -134,7 +162,8 @@ pub fn insister<T>(mut f: impl FnMut() -> std::io::Result<T>) -> std::io::Result
         match f() {
             Err(e)
                 if e.kind() == ErrorKind::PermissionDenied
-                    || cfg!(windows) && e.raw_os_error().is_some_and(|n| FICHIER_TENU.contains(&n)) =>
+                    || cfg!(windows)
+                        && e.raw_os_error().is_some_and(|n| FICHIER_TENU.contains(&n)) =>
             {
                 std::thread::sleep(Duration::from_millis(attente));
             }
@@ -179,7 +208,10 @@ fn copies(dossier: &Path) -> Resultat<Vec<(usize, PathBuf)>> {
     let mut l = Vec::new();
     for f in fs::read_dir(dossier)? {
         let f = f?;
-        let version = f.file_name().to_str().and_then(|n| n.strip_prefix(COPIE)?.strip_suffix(".sqlite")?.parse().ok());
+        let version = f
+            .file_name()
+            .to_str()
+            .and_then(|n| n.strip_prefix(COPIE)?.strip_suffix(".sqlite")?.parse().ok());
         l.extend(version.map(|v| (v, f.path())));
     }
     l.sort_by(|a, b| b.cmp(a));
@@ -187,13 +219,18 @@ fn copies(dossier: &Path) -> Resultat<Vec<(usize, PathBuf)>> {
 }
 
 fn a_existe(dossier: &Path, fichier: &Path) -> Resultat<bool> {
-    Ok(dossier.join(TEMOIN).try_exists()? || longueur(&a_cote(fichier, "-wal"))? > 0 || !copies(dossier)?.is_empty())
+    Ok(dossier.join(TEMOIN).try_exists()?
+        || longueur(&a_cote(fichier, "-wal"))? > 0
+        || !copies(dossier)?.is_empty())
 }
 
 fn poser_temoin(dossier: &Path) -> Resultat<()> {
     let chemin = dossier.join(TEMOIN);
     if !chemin.try_exists()? {
-        fs::write(&chemin, "Ne pas supprimer : ce fichier indique que des données ont été enregistrées ici.\n")?;
+        fs::write(
+            &chemin,
+            "Ne pas supprimer : ce fichier indique que des données ont été enregistrées ici.\n",
+        )?;
         graver(dossier)?;
     }
     Ok(())
@@ -209,7 +246,12 @@ pub(super) fn mettre_les_restes_de_cote(dossier: &Path, fichier: &Path) -> Resul
     }
     let secondes = std::time::UNIX_EPOCH.elapsed().map_or(0, |d| d.as_secs());
     for (version, copie) in copies(dossier)? {
-        insister(|| fs::rename(&copie, dossier.join(format!("donnees-perdues-{secondes}-v{version}.sqlite"))))?;
+        insister(|| {
+            fs::rename(
+                &copie,
+                dossier.join(format!("donnees-perdues-{secondes}-v{version}.sqlite")),
+            )
+        })?;
     }
     Ok(())
 }
@@ -257,7 +299,11 @@ fn controler(fichier: &Path, version_connue: usize) -> Resultat<usize> {
 
 pub(super) fn verifier(cx: &Connection) -> Resultat<()> {
     let etat: String = cx.query_row("PRAGMA quick_check(1)", [], |l| l.get(0))?;
-    if etat == "ok" { Ok(()) } else { Err(Erreur::abime(etat)) }
+    if etat == "ok" {
+        Ok(())
+    } else {
+        Err(Erreur::abime(etat))
+    }
 }
 
 fn regler(cx: &Connection) -> Resultat<()> {

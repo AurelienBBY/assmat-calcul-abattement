@@ -14,9 +14,8 @@ const q = new URLSearchParams(location.search), jour = "2027-01-05", horloge = (
 const reel = (d) => JSON.parse(JSON.stringify(d).replaceAll("exemple-", "enfant-"));
 const vrai = q.get("donnees") === "vide" ? stockageMemoire() : stockageMemoire(q.get("donnees") === "exemple" ? dossierExemple(jour) : reel(dossierExemple(jour)));
 /** `pannes` : noms des commandes qui échoueront une fois. `retard` : durée des copies, en ms. */
-const essai = { /** Réponse imposée à « Préparer le dossier ». */ dossierAncien: null, arret: null, relancer: null, vrai, pannes: [], retard: 0, lecture: q.get("lecture"), etat: null, copies: null };
+const essai = { arret: null, relancer: null, vrai, pannes: [], retard: 0, lecture: q.get("lecture"), etat: null, copies: null };
 const avecPannes = (o) => Object.fromEntries(Object.entries(o).map(([nom, f]) => [nom, typeof f !== "function" || nom === "surDemande" ? f : async (...a) => {
-  if (nom === "preparerDossierAncien" && essai.dossierAncien) return essai.dossierAncien(...a);
   if (essai.arret === nom) await new Promise(() => undefined); // logiciel coupé net
   if (o !== vrai && essai.retard) await new Promise((r) => { setTimeout(r, essai.retard); });
   const i = essai.pannes.indexOf(nom); if (i >= 0) { essai.pannes.splice(i, 1); throw new ErreurStockage("disque-plein", "Il n'y a pas assez de place à cet endroit."); }

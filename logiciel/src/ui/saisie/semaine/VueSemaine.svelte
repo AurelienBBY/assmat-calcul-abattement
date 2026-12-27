@@ -104,7 +104,7 @@
     bouleverser();
     tirage.fermer();
     const r = relireSemaine(ouvert.mois, ouvert.ctx, semaine.lundi);
-    if (r.etat === "refuse") { ouvert.etat.message = { texte: r.raison === "semaine-a-venir" ? "Relecture possible à la fin de la semaine." : "Aucune présence n'est notée ce mois-ci." }; return; }
+    if (r.etat === "refuse") { ouvert.etat.message = { texte: r.raison === "semaine-a-venir" ? "Relecture possible après le dernier accueil de la semaine." : "Aucune présence n'est notée ce mois-ci." }; return; }
     if (r.etat === "a-completer") { await completer(r.points[0]?.date, `Il reste ${pluriel(nombreDeJours(r.points), "jour")} à compléter dans cette semaine.`); return; }
     ouvert.changer(() => r.mois);
     const suite = r.prochaine && semaines.find((s) => s.lundi === r.prochaine);
@@ -159,7 +159,7 @@
       <div class="place-fiche"><FicheJour {ouvert} date={jour} /></div>
       {#if !ouvert.verrou}
         <div class="fin">
-          {#if semaine.aVenir}<p class="doux">Relecture possible à la fin de la semaine.</p>
+          {#if semaine.aVenir}<p class="doux">Relecture possible après le dernier accueil de la semaine.</p>
           {:else}<Bouton genre="principal" gros onclick={() => { void relire(); }}>{derniere ? "Conforme, terminer les présences" : "Conforme, semaine suivante"}</Bouton>{/if}
           <Bouton onclick={arreter}>Arrêter ici</Bouton>
         </div>

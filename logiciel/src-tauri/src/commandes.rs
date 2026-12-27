@@ -24,7 +24,11 @@ impl Etat {
         self.dossier.get_or_init(|| dossier);
     }
 
-    pub(crate) fn avec<T>(&self, commande: &str, f: impl FnOnce(&mut Base) -> Resultat<T>) -> Resultat<T> {
+    pub(crate) fn avec<T>(
+        &self,
+        commande: &str,
+        f: impl FnOnce(&mut Base) -> Resultat<T>,
+    ) -> Resultat<T> {
         self.agir(commande, |base, dossier| {
             f(match base {
                 Some(base) => base,
@@ -33,7 +37,11 @@ impl Etat {
         })
     }
 
-    pub(crate) fn agir<T>(&self, commande: &str, f: impl FnOnce(&mut Option<Base>, &Path) -> Resultat<T>) -> Resultat<T> {
+    pub(crate) fn agir<T>(
+        &self,
+        commande: &str,
+        f: impl FnOnce(&mut Option<Base>, &Path) -> Resultat<T>,
+    ) -> Resultat<T> {
         // Une panique passée n'a rien laissé à moitié : la base annule ce qui n'est pas terminé.
         let mut garde = self.base.lock().unwrap_or_else(PoisonError::into_inner);
         let dossier = self.dossier()?;
@@ -41,12 +49,18 @@ impl Etat {
     }
 
     pub(crate) fn dossier(&self) -> Resultat<&Path> {
-        self.dossier.wait().as_deref().ok_or_else(|| Erreur::autre("dossier de données inconnu"))
+        self.dossier
+            .wait()
+            .as_deref()
+            .ok_or_else(|| Erreur::autre("dossier de données inconnu"))
     }
 
     /// Fermeture propre : tout revient dans un seul fichier.
     pub fn fermer(&self) {
-        self.base.lock().unwrap_or_else(PoisonError::into_inner).take();
+        self.base
+            .lock()
+            .unwrap_or_else(PoisonError::into_inner)
+            .take();
     }
 }
 
@@ -106,14 +120,19 @@ pub fn remplacer_dossier(etat: State<'_, Etat>, dossier: Dossier) -> Resultat<()
 /// Le corps de la demande est la photo elle-même ; ce qui la désigne est dans l'en-tête « x-photo ».
 #[tauri::command(async)]
 pub fn ecrire_photo(etat: State<'_, Etat>, demande: Request<'_>) -> Resultat<InfoPhoto> {
-    let reference = demande.headers().get("x-photo").ok_or_else(|| Erreur::refusee("en-tête absent"))?;
-    let reference: ReferencePhoto = serde_json::from_slice(reference.as_bytes()).map_err(|_| Erreur::refusee("en-tête illisible"))?;
+    let reference = demande
+        .headers()
+        .get("x-photo")
+        .ok_or_else(|| Erreur::refusee("en-tête absent"))?;
+    let reference: ReferencePhoto = serde_json::from_slice(reference.as_bytes())
+        .map_err(|_| Erreur::refusee("en-tête illisible"))?;
     let secours: Vec<u8>;
     let contenu = match demande.body() {
         InvokeBody::Raw(octets) => octets,
         // Voie de secours de Tauri quand la page ne peut pas envoyer d'octets bruts.
         InvokeBody::Json(v) => {
-            secours = serde_json::from_value(v.clone()).map_err(|_| Erreur::refusee("photo illisible"))?;
+            secours = serde_json::from_value(v.clone())
+                .map_err(|_| Erreur::refusee("photo illisible"))?;
             &secours
         }
     };
@@ -121,12 +140,23 @@ pub fn ecrire_photo(etat: State<'_, Etat>, demande: Request<'_>) -> Resultat<Inf
 }
 
 #[tauri::command(async)]
-pub fn lire_photo(etat: State<'_, Etat>, annee: NumeroAnnee, mois: NumeroMois, face: Face) -> Resultat<Response> {
-    etat.avec("lire_photo", |b| b.lire_photo(annee, mois, face)).map(Response::new)
+pub fn lire_photo(
+    etat: State<'_, Etat>,
+    annee: NumeroAnnee,
+    mois: NumeroMois,
+    face: Face,
+) -> Resultat<Response> {
+    etat.avec("lire_photo", |b| b.lire_photo(annee, mois, face))
+        .map(Response::new)
 }
 
 #[tauri::command(async)]
-pub fn supprimer_photo(etat: State<'_, Etat>, annee: NumeroAnnee, mois: NumeroMois, face: Face) -> Resultat<()> {
+pub fn supprimer_photo(
+    etat: State<'_, Etat>,
+    annee: NumeroAnnee,
+    mois: NumeroMois,
+    face: Face,
+) -> Resultat<()> {
     etat.avec("supprimer_photo", |b| b.supprimer_photo(annee, mois, face))
 }
 
@@ -141,8 +171,15 @@ pub fn lire_base_reprise(etat: State<'_, Etat>) -> Resultat<Option<Dossier>> {
 }
 
 #[tauri::command(async)]
-pub fn enregistrer_reprise(etat: State<'_, Etat>, dossier: Dossier, base: Option<Dossier>, photos: Vec<PhotoReprise>) -> Resultat<()> {
-    etat.avec("enregistrer_reprise", |b| b.enregistrer_reprise(&dossier, base.as_ref(), &photos))
+pub fn enregistrer_reprise(
+    etat: State<'_, Etat>,
+    dossier: Dossier,
+    base: Option<Dossier>,
+    photos: Vec<PhotoReprise>,
+) -> Resultat<()> {
+    etat.avec("enregistrer_reprise", |b| {
+        b.enregistrer_reprise(&dossier, base.as_ref(), &photos)
+    })
 }
 
 #[tauri::command(async)]

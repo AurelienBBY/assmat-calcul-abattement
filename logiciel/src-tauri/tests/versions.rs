@@ -38,7 +38,12 @@ fn structure_de_la_version_2_gelee() {
     let fichier = t.path().join(FICHIER);
     fs::write(&fichier, VERSION_2).unwrap();
     let vieille = ouvrir(&fichier);
-    assert_eq!(vieille.pragma_query_value(None, "user_version", |l| l.get::<_, i64>(0)).unwrap(), 2);
+    assert_eq!(
+        vieille
+            .pragma_query_value(None, "user_version", |l| l.get::<_, i64>(0))
+            .unwrap(),
+        2
+    );
     let neuve = Connection::open_in_memory().unwrap();
     for m in &MONTEES[..2] {
         neuve.execute_batch(m).unwrap();
@@ -51,12 +56,23 @@ fn vraie_base_de_la_version_2() {
     let t = tempfile::tempdir().unwrap();
     fs::write(t.path().join(FICHIER), VERSION_2).unwrap();
     let attendu: Contenu = serde_json::from_str(include_str!("jeux/version-2.json")).unwrap();
-    assert!(attendu.dossier.annees.iter().any(|a| a.forfait_repas.is_some()));
+    assert!(attendu
+        .dossier
+        .annees
+        .iter()
+        .any(|a| a.forfait_repas.is_some()));
     for _ in 0..2 {
         let b = Base::ouvrir(t.path()).unwrap();
         assert_eq!(b.lire_dossier().unwrap(), attendu.dossier);
-        assert_eq!(b.lire_base_reprise().unwrap().unwrap(), attendu.base_reprise);
+        assert_eq!(
+            b.lire_base_reprise().unwrap().unwrap(),
+            attendu.base_reprise
+        );
         assert_eq!(b.lire_photos_reprises().unwrap(), attendu.photos_reprises);
-        assert_eq!(b.lire_photo(2025.try_into().unwrap(), 1.try_into().unwrap(), Face::Recto).unwrap(), b"\xff\xd8\xffphoto de la version 2");
+        assert_eq!(
+            b.lire_photo(2025.try_into().unwrap(), 1.try_into().unwrap(), Face::Recto)
+                .unwrap(),
+            b"\xff\xd8\xffphoto de la version 2"
+        );
     }
 }

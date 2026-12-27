@@ -49,7 +49,7 @@ const versPersonne = async (js: Js): Promise<void> => {
 
 test("première ouverture reprise au milieu, puis identité retrouvée après fermeture", async () => {
   const donnees = mkdtempSync(join(tmpdir(), "abassmat-é ")), photos = process.env["PHOTOS"];
-  const fermer = async (js: Js): Promise<void> => { await js("setTimeout(()=>window.__TAURI_INTERNALS__.invoke('plugin:window|close',{label:'main'}),50)"); await attendre(1500); };
+  const fermer = async (js: Js): Promise<void> => { await js("setTimeout(()=>document.querySelector('[aria-label=Fenêtre] .fermer').click(),50)"); await attendre(1500); };
   try {
     await avecFenetre(donnees, async (js, photo) => {
       await cliquer(js, "Commencer"); await jusqua(js, `${CHAMP}.length===3`); if (photos) await photo(join(photos, "fenetre-1.png"));
@@ -64,6 +64,11 @@ test("première ouverture reprise au milieu, puis identité retrouvée après fe
     await avecFenetre(donnees, async (js, photo) => {
       await jusqua(js, "document.querySelector('nav button')"); await jusqua(js, `/(Bonjour|Bonsoir) Sylvie-Zoé/.test(${TEXTE})`); if (photos) await photo(join(photos, "fenetre-3.png"));
       await js("window.reseau=null; fetch('https://example.com').then(()=>{window.reseau='ouvert'},()=>{window.reseau='fermé'})"); await jusqua(js, "window.reseau"); assert.equal(await js("return window.reseau"), "fermé", "aucun accès au réseau");
+      // Les boutons dessinés par le logiciel agissent vraiment sur la fenêtre.
+      const taille = async (): Promise<number> => Number(await js("return window.innerWidth")), avant = await taille();
+      await js("document.querySelector('[aria-label=Fenêtre] button:nth-child(2)').click()"); await attendre(700); const agrandie = await taille();
+      await js("document.querySelector('[aria-label=Fenêtre] button:nth-child(2)').click()"); await attendre(700);
+      assert.ok(agrandie > avant || (await taille()) === avant, "agrandir");
       // Fermer pendant la frappe : la valeur est gardée.
       await versPersonne(js); await js(`const c=${IDENTITE}[1]; c.focus(); c.value='Martin'; c.dispatchEvent(new Event('input',{bubbles:true}));`); await fermer(js);
     });

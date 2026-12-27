@@ -1,5 +1,6 @@
 <script lang="ts">
   import { tick, untrack, type Snippet } from "svelte";
+  import BarreFenetre from "./BarreFenetre.svelte";
   import BoutonRond from "./BoutonRond.svelte";
   import Icone from "./Icone.svelte";
   import { tableau } from "./messages.svelte.ts";
@@ -100,11 +101,14 @@
     <div class="corps">{@render children()}</div>
     {#if pied}<div class="pied">{@render pied()}</div>{/if}
     <ZoneMessages fenetre={id} />
+    <BarreFenetre sur="dialogue" />
   {/if}
 </dialog>
 
 <style>
   dialog{ width: min(34rem, calc(100vw - 2rem)); max-width: none; max-height: calc(100vh - 2.8rem); padding: 0; border: 1px solid transparent; border-radius: 1.2rem; background: var(--surface); color: var(--encre); box-shadow: var(--ombre); overflow-y: auto; overscroll-behavior: contain; }
+  /* Les boutons de la fenêtre restent dégagés au-dessus de la boîte. */
+  :global([data-cadre]) dialog{ max-height: calc(100vh - 76px); }
   dialog.large{ width: min(52rem, calc(100vw - 2rem)); }
   dialog:focus{ outline: none; box-shadow: var(--ombre); }
   dialog[open]{ animation: ouvre .24s var(--courbe); }

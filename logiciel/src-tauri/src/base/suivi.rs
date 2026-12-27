@@ -10,7 +10,9 @@ use super::{CopieFaite, Resultat};
 const DERNIERE: &str = "copies.json";
 
 pub fn derniere_copie(dossier: &Path) -> Option<CopieFaite> {
-    fs::read(dossier.join(DERNIERE)).ok().and_then(|t| serde_json::from_slice(&t).ok())
+    fs::read(dossier.join(DERNIERE))
+        .ok()
+        .and_then(|t| serde_json::from_slice(&t).ok())
 }
 
 pub fn noter_copie(dossier: &Path, faite: &CopieFaite) -> Resultat<()> {

@@ -21,7 +21,16 @@ fn ajouter(dossier: &Path, ligne: &str) -> std::io::Result<()> {
     let date: String = rusqlite::Connection::open_in_memory()
         .and_then(|cx| cx.query_row("SELECT datetime('now')", [], |l| l.get(0)))
         .unwrap_or_default();
-    let texte: String = ligne.chars().take(500).map(|c| if c.is_control() { ' ' } else { c }).collect();
+    let texte: String = ligne
+        .chars()
+        .take(500)
+        .map(|c| if c.is_control() { ' ' } else { c })
+        .collect();
     let mut f = File::options().create(true).append(true).open(chemin)?;
-    writeln!(f, "{date} UTC, version {}, {} : {texte}", env!("CARGO_PKG_VERSION"), std::env::consts::OS)
+    writeln!(
+        f,
+        "{date} UTC, version {}, {} : {texte}",
+        env!("CARGO_PKG_VERSION"),
+        std::env::consts::OS
+    )
 }

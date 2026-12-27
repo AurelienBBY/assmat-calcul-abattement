@@ -12,7 +12,7 @@ import type { MoisOuvert } from "../ouvert.svelte.ts";
 export const bilanDe = (o: MoisOuvert): BilanMois => bilanMois(o.mois, o.reglages, o.etat.dossier.enfants, o.bareme);
 /** Comme dans le bilan de l'année : les jours à venir ne comptent pas encore. */
 export const heuresDe = (o: MoisOuvert): HeuresSupMois => heuresSupMois(o.mois, o.mois.cloture ? null : o.ctx.aujourdhui);
-export const enCours = (o: MoisOuvert): boolean => !o.verrou && moisEnCours(o.mois, o.ctx.aujourdhui);
+export const enCours = (o: MoisOuvert): boolean => !o.verrou && moisEnCours(o.mois, o.ctx);
 export const aVenir = (o: MoisOuvert): boolean => !o.verrou && bornesMois(o.annee, o.numero).premier > o.ctx.aujourdhui;
 /** Montant encore susceptible de changer. Clôturer n'y change rien si le SMIC manque ou reste à vérifier. */
 export function aRevoir(o: MoisOuvert): boolean {

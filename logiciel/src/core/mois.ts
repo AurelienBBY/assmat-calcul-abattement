@@ -54,14 +54,24 @@ export function pointsACompleter(mois: Mois, enfants: readonly Enfant[], avant: 
 }
 export const nombreDeJours = (points: readonly Point[]): number => new Set(points.map((p) => p.date)).size;
 
-/** Le mois peut être validé et clôturé à partir de trois jours avant sa fin. */
-export const moisEnCours = (mois: Pick<Mois, "annee" | "mois">, aujourdhui: DateIso): boolean => ajouterJours(aujourdhui, 3) < bornesMois(mois.annee, mois.mois).dernier;
+type Reperes = Pick<Contexte, "enfants" | "aujourdhui">;
+/** Jours après `depuis` (aujourd'hui par défaut) où quelqu'un est encore attendu : présence ou réunion notée, ou jour habituel dont rien n'est dit. */
+export const accueilsRestants = (mois: Mois, ctx: Reperes, depuis: DateIso = ctx.aujourdhui): DateIso[] => datesDuMois(mois.annee, mois.mois).filter((d) => {
+  if (d <= depuis) return false;
+  const j = jourDu(mois, d); if (!j) return presencesHabituelles(d, ctx.enfants).length > 0;
+  return j.sansAccueil === null && (j.reunions.length > 0 || j.presences.some((p) => !p.absent));
+});
+const commencee = (mois: Pick<Mois, "annee" | "mois">, aujourdhui: DateIso): boolean => bornesMois(mois.annee, mois.mois).premier <= aujourdhui;
+/** Un mois commencé peut être validé et clôturé dès qu'il ne reste plus d'accueil (congés de fin de mois, par exemple). Mois vide ou accueils restants : à partir de trois jours avant sa fin. */
+export const moisEnCours = (mois: Mois, ctx: Reperes): boolean => ajouterJours(ctx.aujourdhui, 3) < bornesMois(mois.annee, mois.mois).dernier && (!mois.jours.length || !commencee(mois, ctx.aujourdhui) || accueilsRestants(mois, ctx).length > 0);
+/** À proposer dès maintenant, sans attendre la fin du mois. La journée en cours doit être finie, ou sans accueil. */
+export const validableEnAvance = (mois: Mois, ctx: Reperes): boolean => mois.jours.length > 0 && !mois.cloture && !mois.presencesValidees && commencee(mois, ctx.aujourdhui) && !accueilsRestants(mois, ctx, ajouterJours(ctx.aujourdhui, -1)).length;
 
 // --- Relecture, semaine par semaine
-export interface EtatSemaine { readonly lundi: DateIso; readonly dates: readonly DateIso[]; readonly relue: boolean; readonly aVenir: boolean; readonly points: readonly Point[] }
-export function etatSemaines(mois: Mois, ctx: Pick<Contexte, "enfants" | "aujourdhui">): EtatSemaine[] {
-  const points = pointsACompleter(mois, ctx.enfants, ctx.aujourdhui);
-  return semainesDuMois(mois).map((s) => { const siens = points.filter((p) => s.dates.includes(p.date)); return { ...s, points: siens, relue: mois.semainesRelues.includes(s.lundi) && !siens.length, aVenir: (s.dates[s.dates.length - 1] ?? s.lundi) > ctx.aujourdhui }; });
+export interface EtatSemaine { readonly lundi: DateIso; readonly dates: readonly DateIso[]; readonly relue: boolean; /** Pas encore relisible : elle n'est pas finie et un accueil y reste prévu. */ readonly aVenir: boolean; readonly points: readonly Point[] }
+export function etatSemaines(mois: Mois, ctx: Reperes): EtatSemaine[] {
+  const restants = new Set(accueilsRestants(mois, ctx)), ouvert = commencee(mois, ctx.aujourdhui), points = pointsACompleter(mois, ctx.enfants, ctx.aujourdhui);
+  return semainesDuMois(mois).map((s) => { const siens = points.filter((p) => s.dates.includes(p.date)); return { ...s, points: siens, relue: mois.semainesRelues.includes(s.lundi) && !siens.length, aVenir: (s.dates[s.dates.length - 1] ?? s.lundi) > ctx.aujourdhui && (!ouvert || s.dates.some((d) => restants.has(d))) }; });
 }
 
 export type Relecture =
@@ -89,7 +99,7 @@ export type Manque =
   | { readonly type: "a-completer"; readonly points: readonly Point[] };
 
 function manquePresences(mois: Mois, ctx: Pick<Contexte, "enfants" | "aujourdhui">): Manque[] {
-  if (moisEnCours(mois, ctx.aujourdhui)) return [{ type: "mois-en-cours" }];
+  if (moisEnCours(mois, ctx)) return [{ type: "mois-en-cours" }];
   // Un mois sans aucun enfant attendu peut rester vide : sinon l'année ne serait jamais complète.
   if (!mois.jours.length && joursPreremplis(mois.annee, mois.mois, ctx.enfants, []).length) return [{ type: "aucune-saisie" }];
   const points = pointsACompleter(mois, ctx.enfants, null);

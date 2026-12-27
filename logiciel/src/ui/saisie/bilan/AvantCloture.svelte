@@ -2,7 +2,7 @@
   /** Ce qui manque encore, avec un bouton qui y mène, puis la clôture. */
   import { facesManquantes } from "../../../core/accueil.ts";
   import type { PointHoraire } from "../../../core/controles.ts";
-  import { cloturer, manquePourCloturer, type Point } from "../../../core/mois.ts";
+  import { accueilsRestants, cloturer, manquePourCloturer, type Point } from "../../../core/mois.ts";
   import type { DateIso } from "../../../core/types.ts";
   import { Bouton, Carte, Icone } from "../../composants/index.ts";
   import { dateLongue, montant, nomMois, pluriel } from "../../formats.ts";
@@ -27,7 +27,7 @@
     const l: Ligne[] = [], a = (t: string) => manque.some((m) => m.type === t);
     const presences = (detail: string, jour: DateIso | null = null) => l.push({ cle: "presences", ton: "manque", titre: "Présences", detail, bouton: "Ouvrir", aller: vers(jour) });
     for (const m of manque) {
-      if (m.type === "mois-en-cours") presences("à valider à la fin du mois");
+      if (m.type === "mois-en-cours") presences(aVenir(ouvert) ? "à valider une fois le mois commencé" : `dernier accueil prévu ${dateLongue(accueilsRestants(ouvert.mois, ouvert.ctx).at(-1) ?? ouvert.ctx.aujourdhui)}`, accueilsRestants(ouvert.mois, ouvert.ctx).at(-1) ?? null);
       else if (m.type === "aucune-saisie") presences("rien n'est encore noté");
       else if (m.type === "presences-a-valider") presences("à relire avec la fiche papier", ouvert.semaines.find((s) => !s.relue)?.dates[0] ?? null);
       else if (m.type === "a-completer") {
@@ -68,7 +68,7 @@
   </ul>
   {#if !manque.length}
     <div class="fin"><Bouton genre="principal" gros onclick={clore}>Clôturer {nomMois(ouvert.numero)}</Bouton><span class="petit doux">Le mois pourra être rouvert.</span></div>
-  {:else if enCours}<p class="doux">La clôture sera possible à la fin du mois.</p>{/if}
+  {:else if enCours}<p class="doux">{aVenir(ouvert) ? "La clôture sera possible une fois le mois commencé." : "La clôture sera possible dès qu'il ne restera plus d'accueil prévu."}</p>{/if}
 </Carte>
 <FenetreFiche {ouvert} ouverte={fiche} onfermer={() => { fiche = false; }} />
 

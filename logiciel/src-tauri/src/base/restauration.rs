@@ -14,9 +14,10 @@ use sha2::{Digest, Sha256};
 use super::copies::{copier_lignes, empreinte_contenu, preparer, resumer, Partiel, Preparee};
 use super::modele::Reglages;
 use super::ouverture::{
-    a_cote, effacer, graver, insister, longueur, mettre_les_restes_de_cote, prendre_verrou, COPIE_EN_COURS, FICHIER, MONTEES, TEMOIN, VERROU,
+    a_cote, effacer, graver, insister, longueur, mettre_les_restes_de_cote, prendre_verrou,
+    COPIE_EN_COURS, FICHIER, MONTEES, TEMOIN, VERROU,
 };
-use super::{lecture, noter, photos, Base, Code, Erreur, ResumeCopie, Resultat};
+use super::{lecture, noter, photos, Base, Code, Erreur, Resultat, ResumeCopie};
 
 /// Suivi d'un numéro, et non d'une date : l'horloge de l'ordinateur peut reculer.
 const AVANT: &str = "donnees-avant-restauration-";
@@ -30,7 +31,10 @@ fn inchange(e: Erreur) -> Erreur {
         Code::Autre | Code::FichierAbime => "Ces données n'ont pas pu être mises en place. Vos données d'ici n'ont pas changé.",
         _ => return e,
     };
-    Erreur { message: message.into(), ..e }
+    Erreur {
+        message: message.into(),
+        ..e
+    }
 }
 
 /// État d'avant une restauration, toujours sur l'ordinateur.
@@ -50,7 +54,11 @@ pub struct EtatGarde {
 /// Ce que la restauration trouve à la place des données.
 enum Avant {
     /// Le nom sous lequel l'état actuel est ou sera gardé ; vrai s'il l'est déjà.
-    Sain { nom: String, deja: bool, empreinte: String },
+    Sain {
+        nom: String,
+        deja: bool,
+        empreinte: String,
+    },
     Abime,
     Disparu,
 }
@@ -59,8 +67,13 @@ enum Avant {
 fn numerotes(dossier: &Path, debut: &str) -> Resultat<Vec<(u64, String)>> {
     let mut l = Vec::new();
     for f in fs::read_dir(dossier)? {
-        let Ok(nom) = f?.file_name().into_string() else { continue };
-        let numero = nom.strip_prefix(debut).and_then(|n| n.strip_suffix(".sqlite")).and_then(|n| n.parse().ok());
+        let Ok(nom) = f?.file_name().into_string() else {
+            continue;
+        };
+        let numero = nom
+            .strip_prefix(debut)
+            .and_then(|n| n.strip_suffix(".sqlite"))
+            .and_then(|n| n.parse().ok());
         l.extend(numero.map(|n| (n, nom)));
     }
     l.sort();
@@ -76,17 +89,27 @@ fn ouvrir_a_part(fichier: &Path) -> Resultat<Connection> {
     Ok(cx)
 }
 fn local(cx: &Connection, cle: &str) -> Resultat<Option<String>> {
-    Ok(cx.query_row("SELECT valeur FROM local WHERE cle = ?", [cle], |l| l.get(0)).optional()?)
+    Ok(cx
+        .query_row("SELECT valeur FROM local WHERE cle = ?", [cle], |l| {
+            l.get(0)
+        })
+        .optional()?)
 }
 fn empreinte_gardee(fichier: &Path) -> Option<String> {
-    ouvrir_a_part(fichier).and_then(|cx| local(&cx, "garde_empreinte")).ok().flatten()
+    ouvrir_a_part(fichier)
+        .and_then(|cx| local(&cx, "garde_empreinte"))
+        .ok()
+        .flatten()
 }
 
 impl Base {
     fn retenir(&mut self, cle: &str, valeur: Option<&str>) -> Resultat<()> {
         self.ecrire(|tx| {
             match valeur {
-                Some(v) => tx.execute("INSERT OR REPLACE INTO local (cle, valeur) VALUES (?, ?)", params![cle, v])?,
+                Some(v) => tx.execute(
+                    "INSERT OR REPLACE INTO local (cle, valeur) VALUES (?, ?)",
+                    params![cle, v],
+                )?,
                 None => tx.execute("DELETE FROM local WHERE cle = ?", [cle])?,
             };
             Ok(())
@@ -103,12 +126,21 @@ impl Base {
 
     /// Ferme la base si elle est ouverte, met la copie à sa place et l'ouvre. En cas d'échec, `base` peut rester
     /// vide : la prochaine demande rouvre les données, inchangées.
-    pub fn restaurer(base: &mut Option<Self>, dossier: &Path, provisoire: &Path, p: &Preparee) -> Resultat<()> {
+    pub fn restaurer(
+        base: &mut Option<Self>,
+        dossier: &Path,
+        provisoire: &Path,
+        p: &Preparee,
+    ) -> Resultat<()> {
         // Contrôle fait à neuf : elles ont pu être abîmées ou rétablies depuis le dernier essai.
         if base.is_none() {
             match Self::ouvrir(dossier) {
                 Ok(b) => *base = Some(b),
-                Err(e) if matches!(e.code, Code::FichierAbime | Code::DonneesDisparues | Code::Autre) => {}
+                Err(e)
+                    if matches!(
+                        e.code,
+                        Code::FichierAbime | Code::DonneesDisparues | Code::Autre
+                    ) => {}
                 Err(e) => return Err(inchange(e)),
             }
         }
@@ -123,7 +155,8 @@ impl Base {
             copier_lignes(&source, &lieu.join(FICHIER))?;
             drop(source);
             let mut b = Self::ouvrir(lieu)?;
-            if b.lire_dossier()? != p.dossier || photos::verifier_toutes(&b.cx)? != p.resume.photos {
+            if b.lire_dossier()? != p.dossier || photos::verifier_toutes(&b.cx)? != p.resume.photos
+            {
                 return Err(Erreur::autre("base restaurée différente de la copie"));
             }
             if let Avant::Sain { nom, .. } = &avant {
@@ -156,28 +189,55 @@ impl Base {
     /// L'état actuel est peut-être déjà gardé : essayer trois copies de suite n'en crée pas trois fois le même.
     fn nommer(&self, dossier: &Path) -> Resultat<Avant> {
         let empreinte = empreinte_contenu(&self.cx, &self.lire_dossier()?)?;
-        let deja = numerotes(dossier, AVANT)?.into_iter().rev().find(|(_, n)| empreinte_gardee(&dossier.join(n)).as_ref() == Some(&empreinte));
+        let deja = numerotes(dossier, AVANT)?
+            .into_iter()
+            .rev()
+            .find(|(_, n)| empreinte_gardee(&dossier.join(n)).as_ref() == Some(&empreinte));
         Ok(match deja {
-            Some((_, nom)) => Avant::Sain { nom, deja: true, empreinte },
-            None => Avant::Sain { nom: nom_suivant(dossier, AVANT)?, deja: false, empreinte },
+            Some((_, nom)) => Avant::Sain {
+                nom,
+                deja: true,
+                empreinte,
+            },
+            None => Avant::Sain {
+                nom: nom_suivant(dossier, AVANT)?,
+                deja: false,
+                empreinte,
+            },
         })
     }
 
     /// Remet l'état d'avant la dernière restauration. L'état actuel est gardé à son tour : rien n'est perdu.
-    pub fn annuler_restauration(base: &mut Option<Self>, dossier: &Path, provisoire: &Path) -> Resultat<bool> {
+    pub fn annuler_restauration(
+        base: &mut Option<Self>,
+        dossier: &Path,
+        provisoire: &Path,
+    ) -> Resultat<bool> {
         match local(&Self::ouverte(base, dossier)?.cx, "avant")? {
-            Some(nom) if dossier.join(&nom).try_exists()? => Self::remettre(base, dossier, provisoire, &nom).map(|()| true),
+            Some(nom) if dossier.join(&nom).try_exists()? => {
+                Self::remettre(base, dossier, provisoire, &nom).map(|()| true)
+            }
             _ => Ok(false),
         }
     }
 
     /// Remet un état gardé, n'importe lequel.
-    pub fn remettre_etat(base: &mut Option<Self>, dossier: &Path, provisoire: &Path, reference: &str) -> Resultat<()> {
+    pub fn remettre_etat(
+        base: &mut Option<Self>,
+        dossier: &Path,
+        provisoire: &Path,
+        reference: &str,
+    ) -> Resultat<()> {
         let nom = etat_nomme(dossier, reference)?;
         Self::remettre(base, dossier, provisoire, &nom)
     }
 
-    fn remettre(base: &mut Option<Self>, dossier: &Path, provisoire: &Path, nom: &str) -> Resultat<()> {
+    fn remettre(
+        base: &mut Option<Self>,
+        dossier: &Path,
+        provisoire: &Path,
+        nom: &str,
+    ) -> Resultat<()> {
         let essai = Partiel(provisoire.join("etat-avant.sqlite"));
         let p = (|| {
             for suffixe in ["", "-journal", "-wal", "-shm"] {
@@ -232,7 +292,9 @@ impl Base {
     fn menage(&self, dossier: &Path, ici: &str) -> Resultat<()> {
         let cite = local(&self.cx, "avant")?;
         for (_, nom) in numerotes(dossier, AVANT)? {
-            if cite.as_ref() != Some(&nom) && empreinte_gardee(&dossier.join(&nom)).as_deref() == Some(ici) {
+            if cite.as_ref() != Some(&nom)
+                && empreinte_gardee(&dossier.join(&nom)).as_deref() == Some(ici)
+            {
                 effacer(&dossier.join(nom))?;
             }
         }
@@ -245,7 +307,11 @@ impl Base {
     /// Limite : les fichiers supprimés ne sont pas réécrits. Un logiciel de récupération peut encore en trouver des
     /// morceaux sur le disque, tant que leur place n'a pas resservi ; sur un disque SSD, réécrire par-dessus n'y
     /// changerait rien, car il écrit ailleurs. Seul le chiffrement du disque par le système protège contre cela.
-    pub fn tout_effacer(base: &mut Option<Self>, dossier: &Path, provisoire: &Path) -> Resultat<()> {
+    pub fn tout_effacer(
+        base: &mut Option<Self>,
+        dossier: &Path,
+        provisoire: &Path,
+    ) -> Resultat<()> {
         let reglages: Reglages = Self::ouverte(base, dossier)?.lire_dossier()?.reglages;
         let neuve = neuve(provisoire, |lieu| {
             let mut b = Self::ouvrir(lieu)?;
@@ -282,7 +348,10 @@ impl Base {
         match effacer_les_restes(dossier) {
             Ok(()) => self.retenir("effacement", None),
             Err(e) => {
-                noter(dossier, &format!("effacement à finir : {:?}, {}", e.code, e.cause));
+                noter(
+                    dossier,
+                    &format!("effacement à finir : {:?}, {}", e.code, e.cause),
+                );
                 Ok(())
             }
         }
@@ -292,7 +361,11 @@ impl Base {
 /// Un fichier qui résiste n'empêche pas d'effacer les autres.
 fn effacer_les_restes(dossier: &Path) -> Resultat<()> {
     let provisoire = dossier.join("provisoire");
-    let mut r = if provisoire.try_exists()? { insister(|| fs::remove_dir_all(&provisoire)).map_err(Erreur::from) } else { Ok(()) };
+    let mut r = if provisoire.try_exists()? {
+        insister(|| fs::remove_dir_all(&provisoire)).map_err(Erreur::from)
+    } else {
+        Ok(())
+    };
     for f in fs::read_dir(dossier)? {
         let nom = f?.file_name();
         let Some(n) = nom.to_str() else { continue };
@@ -308,7 +381,13 @@ fn effacer_les_restes(dossier: &Path) -> Resultat<()> {
 fn etat_nomme(dossier: &Path, reference: &str) -> Resultat<String> {
     let l = numerotes(dossier, AVANT)?;
     let trouve = l.into_iter().find(|(n, _)| n.to_string() == reference);
-    trouve.map(|(_, nom)| nom).ok_or_else(|| Erreur::nouvelle(Code::Introuvable, "Ces données gardées n'existent plus.", ""))
+    trouve.map(|(_, nom)| nom).ok_or_else(|| {
+        Erreur::nouvelle(
+            Code::Introuvable,
+            "Ces données gardées n'existent plus.",
+            "",
+        )
+    })
 }
 
 /// Base neuve, aux réglages de sûreté du logiciel, dans un dossier de travail ; rend son fichier, fermé et sur le disque.
@@ -361,7 +440,11 @@ fn mettre_de_cote(dossier: &Path, fichier: &Path, avant: &Avant) -> Resultat<Opt
         Avant::Abime => {
             let gardees = numerotes(dossier, ABIMEES)?;
             // La même base abîmée, remplacée puis revenue : une fois suffit.
-            let deja = empreinte_fichier(fichier).ok().filter(|e| gardees.iter().any(|(_, n)| empreinte_fichier(&dossier.join(n)).is_ok_and(|x| x == *e)));
+            let deja = empreinte_fichier(fichier).ok().filter(|e| {
+                gardees
+                    .iter()
+                    .any(|(_, n)| empreinte_fichier(&dossier.join(n)).is_ok_and(|x| x == *e))
+            });
             if deja.is_none() || longueur(&a_cote(fichier, "-wal"))? > 0 {
                 let vers = dossier.join(nom_suivant(dossier, ABIMEES)?);
                 for suffixe in ["-wal", "-journal", ""] {

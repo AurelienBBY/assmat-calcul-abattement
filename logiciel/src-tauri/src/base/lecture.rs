@@ -6,7 +6,11 @@ use rusqlite::{Connection, OptionalExtension, Row};
 use super::modele::*;
 use super::{Base, Erreur, Resultat};
 
-fn liste<T>(cx: &Connection, sql: &str, ligne: impl FnMut(&Row) -> rusqlite::Result<T>) -> Resultat<Vec<T>> {
+fn liste<T>(
+    cx: &Connection,
+    sql: &str,
+    ligne: impl FnMut(&Row) -> rusqlite::Result<T>,
+) -> Resultat<Vec<T>> {
     let mut requete = cx.prepare_cached(sql)?;
     let lignes = requete.query_map([], ligne)?.collect::<Result<_, _>>()?;
     Ok(lignes)
@@ -15,7 +19,11 @@ fn liste<T>(cx: &Connection, sql: &str, ligne: impl FnMut(&Row) -> rusqlite::Res
 /// Lignes rangées par propriétaire, dans l'ordre de la requête.
 struct Groupes<C, T>(HashMap<C, Vec<T>>);
 impl<C: Hash + Eq, T> Groupes<C, T> {
-    fn lire(cx: &Connection, sql: &str, ligne: impl FnMut(&Row) -> rusqlite::Result<(C, T)>) -> Resultat<Self> {
+    fn lire(
+        cx: &Connection,
+        sql: &str,
+        ligne: impl FnMut(&Row) -> rusqlite::Result<(C, T)>,
+    ) -> Resultat<Self> {
         let mut g: HashMap<C, Vec<T>> = HashMap::new();
         for (cle, valeur) in liste(cx, sql, ligne)? {
             g.entry(cle).or_default().push(valeur);
@@ -28,7 +36,10 @@ impl<C: Hash + Eq, T> Groupes<C, T> {
 }
 
 fn creneau(l: &Row, colonne: usize) -> rusqlite::Result<Creneau> {
-    Ok(Creneau { arrivee: l.get(colonne)?, depart: l.get(colonne + 1)? })
+    Ok(Creneau {
+        arrivee: l.get(colonne)?,
+        depart: l.get(colonne + 1)?,
+    })
 }
 
 impl Base {
@@ -47,25 +58,44 @@ impl Base {
 }
 
 pub(super) fn photos_reprises(cx: &Connection) -> Resultat<Vec<PhotoReprise>> {
-    liste(cx, "SELECT annee, mois, face, modifie_le, etat FROM reprise_photo ORDER BY annee, mois, face", |l| {
-        Ok(PhotoReprise { annee: l.get(0)?, mois: l.get(1)?, face: l.get(2)?, modifie_le: l.get(3)?, etat: l.get(4)? })
-    })
+    liste(
+        cx,
+        "SELECT annee, mois, face, modifie_le, etat FROM reprise_photo ORDER BY annee, mois, face",
+        |l| {
+            Ok(PhotoReprise {
+                annee: l.get(0)?,
+                mois: l.get(1)?,
+                face: l.get(2)?,
+                modifie_le: l.get(3)?,
+                etat: l.get(4)?,
+            })
+        },
+    )
 }
 
 pub(super) fn base_reprise(cx: &Connection) -> Resultat<Option<Dossier>> {
-    let Some(texte) = cx.query_row("SELECT base FROM reprise", [], |l| l.get::<_, String>(0)).optional()? else { return Ok(None) };
+    let Some(texte) = cx
+        .query_row("SELECT base FROM reprise", [], |l| l.get::<_, String>(0))
+        .optional()?
+    else {
+        return Ok(None);
+    };
     let illisible = |_| Erreur::abime("base de reprise illisible");
     let v: serde_json::Value = serde_json::from_str(&texte).map_err(illisible)?;
-    if v["version"].as_u64().is_some_and(|n| n < u64::from(VERSION_DONNEES)) {
+    if v["version"]
+        .as_u64()
+        .is_some_and(|n| n < u64::from(VERSION_DONNEES))
+    {
         return Ok(None);
     }
     serde_json::from_value(v).map(Some).map_err(illisible)
 }
 
 pub(super) fn dossier(cx: &Connection) -> Resultat<Dossier> {
-    let (prenom, nom, employeur) = cx.query_row("SELECT prenom, nom, employeur FROM assistante", [], |l| {
-        Ok((l.get(0)?, l.get(1)?, l.get(2)?))
-    })?;
+    let (prenom, nom, employeur) =
+        cx.query_row("SELECT prenom, nom, employeur FROM assistante", [], |l| {
+            Ok((l.get(0)?, l.get(1)?, l.get(2)?))
+        })?;
     let reglages = cx.query_row(
         "SELECT taille_texte, animations, vue_saisie, chercher_mises_a_jour FROM reglages",
         [],
@@ -98,9 +128,16 @@ pub(super) fn dossier(cx: &Connection) -> Resultat<Dossier> {
                 })
             },
         )?,
-        smic_ajoutes: liste(cx, "SELECT du, montant_centimes FROM smic_ajoute ORDER BY rang", |l| {
-            Ok(SmicAjoute { du: l.get(0)?, montant: l.get(1)? })
-        })?,
+        smic_ajoutes: liste(
+            cx,
+            "SELECT du, montant_centimes FROM smic_ajoute ORDER BY rang",
+            |l| {
+                Ok(SmicAjoute {
+                    du: l.get(0)?,
+                    montant: l.get(1)?,
+                })
+            },
+        )?,
         reglages,
         annees: annees(cx)?,
         mois: mois(cx)?,
@@ -113,8 +150,10 @@ fn enfants(cx: &Connection) -> Resultat<Vec<Enfant>> {
         "SELECT enfant, rang, jour_semaine - 1, arrivee_minutes, depart_minutes FROM horaire_jour",
         |l| Ok(((l.get(0)?, l.get(1)?), (l.get(2)?, creneau(l, 3)?))),
     )?;
-    let mut horaires: Groupes<Id, Horaire> =
-        Groupes::lire(cx, "SELECT enfant, rang, du FROM horaire ORDER BY enfant, rang", |l| {
+    let mut horaires: Groupes<Id, Horaire> = Groupes::lire(
+        cx,
+        "SELECT enfant, rang, du FROM horaire ORDER BY enfant, rang",
+        |l| {
             let cle: (Id, i64) = (l.get(0)?, l.get(1)?);
             let mut semaine = Semaine::default();
             for (jour, c) in jours.prendre(&cle) {
@@ -122,11 +161,26 @@ fn enfants(cx: &Connection) -> Resultat<Vec<Enfant>> {
                     *case = Some(c);
                 }
             }
-            Ok((cle.0, Horaire { du: l.get(2)?, semaine }))
-        })?;
+            Ok((
+                cle.0,
+                Horaire {
+                    du: l.get(2)?,
+                    semaine,
+                },
+            ))
+        },
+    )?;
     let periodes = |genre: &str| -> Resultat<Groupes<Id, Periode>> {
         let sql = format!("SELECT enfant, du, au FROM periode_enfant WHERE genre = '{genre}' ORDER BY enfant, rang");
-        Groupes::lire(cx, &sql, |l| Ok((l.get(0)?, Periode { du: l.get(1)?, au: l.get(2)? })))
+        Groupes::lire(cx, &sql, |l| {
+            Ok((
+                l.get(0)?,
+                Periode {
+                    du: l.get(1)?,
+                    au: l.get(2)?,
+                },
+            ))
+        })
     };
     let (mut majore, mut repas) = (periodes("salaire-majore")?, periodes("repas-fournis")?);
     liste(
@@ -204,20 +258,34 @@ fn mois(cx: &Connection) -> Resultat<Vec<Mois>> {
             Ok((l.get(0)?, Presence { qui, venue }))
         },
     )?;
-    let mut reunions: Groupes<DateIso, Creneau> =
-        Groupes::lire(cx, "SELECT jour, debut_minutes, fin_minutes FROM reunion ORDER BY jour, rang", |l| {
-            Ok((l.get(0)?, creneau(l, 1)?))
-        })?;
-    let mut jours: Groupes<(NumeroAnnee, NumeroMois), Jour> =
-        Groupes::lire(cx, "SELECT annee, mois, date, sans_accueil, confirme FROM jour ORDER BY annee, mois, rang", |l| {
+    let mut reunions: Groupes<DateIso, Creneau> = Groupes::lire(
+        cx,
+        "SELECT jour, debut_minutes, fin_minutes FROM reunion ORDER BY jour, rang",
+        |l| Ok((l.get(0)?, creneau(l, 1)?)),
+    )?;
+    let mut jours: Groupes<(NumeroAnnee, NumeroMois), Jour> = Groupes::lire(
+        cx,
+        "SELECT annee, mois, date, sans_accueil, confirme FROM jour ORDER BY annee, mois, rang",
+        |l| {
             let date: DateIso = l.get(2)?;
             let (presences, reunions) = (presences.prendre(&date), reunions.prendre(&date));
-            Ok(((l.get(0)?, l.get(1)?), Jour { date, sans_accueil: l.get(3)?, confirme: l.get(4)?, presences, reunions }))
-        })?;
-    let mut relues: Groupes<(NumeroAnnee, NumeroMois), DateIso> =
-        Groupes::lire(cx, "SELECT annee, mois, lundi FROM semaine_relue ORDER BY annee, mois, rang", |l| {
-            Ok(((l.get(0)?, l.get(1)?), l.get(2)?))
-        })?;
+            Ok((
+                (l.get(0)?, l.get(1)?),
+                Jour {
+                    date,
+                    sans_accueil: l.get(3)?,
+                    confirme: l.get(4)?,
+                    presences,
+                    reunions,
+                },
+            ))
+        },
+    )?;
+    let mut relues: Groupes<(NumeroAnnee, NumeroMois), DateIso> = Groupes::lire(
+        cx,
+        "SELECT annee, mois, lundi FROM semaine_relue ORDER BY annee, mois, rang",
+        |l| Ok(((l.get(0)?, l.get(1)?), l.get(2)?)),
+    )?;
     liste(
         cx,
         "SELECT annee, mois, net_imposable_centimes, indemnites_centimes, presences_validees, cloture, modifie_le, supprime_le

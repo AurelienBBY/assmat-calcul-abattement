@@ -303,7 +303,7 @@ test("plusieurs réglages dans la bulle : « Annuler » rend l'heure d'avant la 
 
 test("semaine à venir : pas de relecture proposée ; « Arrêter ici » ramène à l'accueil", async () => {
   const p = await saisie(null); await p.evaluate(() => { window.etat.saisie.ouvrir(2027, 1); }); await repos(p);
-  await bouton(p, /^11–15/).click(); await p.getByText("Relecture possible à la fin de la semaine.").waitFor(); assert.equal(await bouton(p, /^Conforme/).count(), 0);
+  await bouton(p, /^11–15/).click(); await p.getByText("Relecture possible après le dernier accueil de la semaine.").waitFor(); assert.equal(await bouton(p, /^Conforme/).count(), 0);
   await bouton(p, "Arrêter ici").click(); await p.getByText("Reprise prévue : semaine du 11 au 15 janvier.").waitFor(); assert.equal(await p.evaluate(() => window.etat.page), "accueil");
 });
 

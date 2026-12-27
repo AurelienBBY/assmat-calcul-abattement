@@ -7,6 +7,7 @@ import { copiesMemoire } from "../stockage/copies-memoire.ts";
 import { lireDate } from "../core/types.ts";
 import { dossierExemple } from "../exemple/exemple.ts";
 import App from "./App.svelte";
+import { cadreDe, poserCadre } from "./cadre.ts";
 import { peutQuitter } from "./composants/index.ts";
 import { suivreDemandes } from "./copies/demande.svelte.ts";
 import { Etat } from "./etat.svelte.ts";
@@ -21,6 +22,9 @@ const date = import.meta.env.DEV ? new URLSearchParams(location.search).get("dat
 const horloge = jour ? () => new Date(`${jour}T10:12:00`) : () => new Date(), essai = jour || !("__TAURI_INTERNALS__" in window) ? stockageMemoire(...(jour ? [dossierExemple(jour)] : [])) : null;
 const etat = essai ? new Etat(essai, horloge, copiesMemoire(essai, horloge)) : new Etat(stockageTauri(), horloge, copiesTauri());
 suivreDemandes(etat);
+// Essais dans un navigateur : &cadre=mac ou &cadre=boutons.
+const cadre = import.meta.env.DEV ? new URLSearchParams(location.search).get("cadre") : null;
+poserCadre(cadre === "mac" || cadre === "boutons" ? cadre : cadreDe(navigator.userAgent, "__TAURI_INTERNALS__" in window));
 if (import.meta.env.DEV) Object.assign(window, { etat });
 // La fenêtre ne se ferme qu'une fois la dernière saisie enregistrée ; au bout de 5 s, elle se ferme quand même.
 // Un texte non compris la retient une seule fois : on revient au champ, la demande suivante ferme.

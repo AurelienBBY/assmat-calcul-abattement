@@ -8,7 +8,9 @@ use serde::{Deserialize, Serialize};
 pub const VERSION_DONNEES: u32 = 1;
 
 /// Pour qu'un champ absent soit refusé au lieu d'être pris pour « vide ».
-fn requis<'de, D: serde::Deserializer<'de>, T: Deserialize<'de>>(d: D) -> Result<Option<T>, D::Error> {
+fn requis<'de, D: serde::Deserializer<'de>, T: Deserialize<'de>>(
+    d: D,
+) -> Result<Option<T>, D::Error> {
     Option::deserialize(d)
 }
 
@@ -23,7 +25,11 @@ pub struct Entier<const MIN: i64, const MAX: i64>(i64);
 impl<const MIN: i64, const MAX: i64> TryFrom<i64> for Entier<MIN, MAX> {
     type Error = String;
     fn try_from(n: i64) -> Result<Self, String> {
-        if (MIN..=MAX).contains(&n) { Ok(Self(n)) } else { Err(format!("{n} n'est pas entre {MIN} et {MAX}")) }
+        if (MIN..=MAX).contains(&n) {
+            Ok(Self(n))
+        } else {
+            Err(format!("{n} n'est pas entre {MIN} et {MAX}"))
+        }
     }
 }
 impl<const MIN: i64, const MAX: i64> Entier<MIN, MAX> {
@@ -58,7 +64,11 @@ impl<const MIN: usize, const MAX: usize> TryFrom<String> for Texte<MIN, MAX> {
     type Error = String;
     fn try_from(t: String) -> Result<Self, String> {
         let n = t.chars().count();
-        if (MIN..=MAX).contains(&n) { Ok(Self(t)) } else { Err(format!("texte de {n} caractères")) }
+        if (MIN..=MAX).contains(&n) {
+            Ok(Self(t))
+        } else {
+            Err(format!("texte de {n} caractères"))
+        }
     }
 }
 impl<const MIN: usize, const MAX: usize> Texte<MIN, MAX> {
@@ -88,17 +98,24 @@ pub struct DateIso(String);
 impl TryFrom<String> for DateIso {
     type Error = String;
     fn try_from(t: String) -> Result<Self, String> {
-        if date_valable(t.as_bytes()) { Ok(Self(t)) } else { Err(format!("date « {t} »")) }
+        if date_valable(t.as_bytes()) {
+            Ok(Self(t))
+        } else {
+            Err(format!("date « {t} »"))
+        }
     }
 }
 fn date_valable(t: &[u8]) -> bool {
-    let [a, b, c, d, b'-', e, f, b'-', g, h] = t else { return false };
+    let [a, b, c, d, b'-', e, f, b'-', g, h] = t else {
+        return false;
+    };
     if ![a, b, c, d, e, f, g, h].iter().all(|x| x.is_ascii_digit()) {
         return false;
     }
     let n = |l: &[&u8]| l.iter().fold(0u32, |s, x| s * 10 + u32::from(**x - b'0'));
     let (annee, mois, jour) = (n(&[a, b, c, d]), n(&[e, f]), n(&[g, h]));
-    let bissextile = annee.is_multiple_of(4) && !annee.is_multiple_of(100) || annee.is_multiple_of(400);
+    let bissextile =
+        annee.is_multiple_of(4) && !annee.is_multiple_of(100) || annee.is_multiple_of(400);
     let jours = match mois {
         1 | 3 | 5 | 7 | 8 | 10 | 12 => 31,
         4 | 6 | 9 | 11 => 30,
@@ -126,7 +143,11 @@ pub struct NombreJours(f64);
 impl TryFrom<f64> for NombreJours {
     type Error = String;
     fn try_from(n: f64) -> Result<Self, String> {
-        if (0.0..=366.0).contains(&n) { Ok(Self(n)) } else { Err(format!("{n} jours")) }
+        if (0.0..=366.0).contains(&n) {
+            Ok(Self(n))
+        } else {
+            Err(format!("{n} jours"))
+        }
     }
 }
 impl ToSql for NombreJours {
@@ -214,7 +235,12 @@ pub struct Enfant {
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
-#[serde(tag = "type", rename_all = "camelCase", rename_all_fields = "camelCase", deny_unknown_fields)]
+#[serde(
+    tag = "type",
+    rename_all = "camelCase",
+    rename_all_fields = "camelCase",
+    deny_unknown_fields
+)]
 pub enum QuiEstLa {
     Enfant {
         enfant: Id,
@@ -267,7 +293,12 @@ impl From<Presence> for PresenceEchangee {
             Venue::Absent(m) => (true, Some(m), None),
             Venue::Present(c) => (false, None, Some(c)),
         };
-        Self { qui: p.qui, absent, motif, creneaux }
+        Self {
+            qui: p.qui,
+            absent,
+            motif,
+            creneaux,
+        }
     }
 }
 

@@ -27,17 +27,6 @@ export interface EtatGarde {
   readonly resume: ResumeCopie | null;
 }
 
-export interface DossierAncien {
-  readonly nom: string;
-  readonly crees: number;
-  /** Années dont l'ancien outil a déjà écrit les présences dans ce dossier. */
-  readonly dejaLa: readonly number[];
-  /** Fichiers à retirer d'abord : ils gêneraient l'ancien outil. S'il y en a, rien n'a été posé. */
-  readonly aRetirer: readonly string[];
-  /** Fichiers restés en ligne (iCloud, OneDrive), à télécharger d'abord. S'il y en a, rien n'a été posé. */
-  readonly aTelecharger: readonly string[];
-}
-
 export interface Copies {
   /** Demande où l'enregistrer, écrit, puis relit le fichier pour le vérifier. null : choix annulé. */
   faire(): Promise<CopieFaite | null>;
@@ -59,9 +48,4 @@ export interface Copies {
   remettreEtat(ref: string): Promise<void>;
   /** Efface des données gardées, sur demande explicite seulement. */
   oublierEtat(ref: string): Promise<void>;
-  /**
-   * Demande le dossier de copie de l'ancien outil et y pose, pour ces années, les fichiers qui manquent : vides, ils demandent à l'ancien
-   * outil d'y écrire les années et les photos (voir `src/bascule/fichiers.ts`). Un fichier déjà là n'est jamais touché. null : choix annulé.
-   */
-  preparerDossierAncien(annees: readonly number[]): Promise<DossierAncien | null>;
 }

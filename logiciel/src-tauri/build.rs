@@ -24,7 +24,6 @@ const COMMANDES: &[&str] = &[
     "copie_etats",
     "copie_remettre_etat",
     "copie_oublier_etat",
-    "copie_preparer_dossier",
 ];
 
 fn main() {

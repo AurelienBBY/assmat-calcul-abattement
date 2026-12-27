@@ -7,6 +7,11 @@
     "core:event:default",
     "core:window:allow-set-title",
     "core:window:allow-close",
+    "core:window:allow-minimize",
+    "core:window:allow-toggle-maximize",
+    "core:window:allow-internal-toggle-maximize",
+    "core:window:allow-is-maximized",
+    "core:window:allow-start-dragging",
     "core:window:allow-destroy",
     "allow-lire-dossier",
     "allow-repartir-de-zero",
@@ -31,7 +36,6 @@
     "allow-lire-photos-reprises",
     "allow-copie-etats",
     "allow-copie-remettre-etat",
-    "allow-copie-oublier-etat",
-    "allow-copie-preparer-dossier"
+    "allow-copie-oublier-etat"
   ]
 }

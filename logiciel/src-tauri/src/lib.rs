@@ -46,7 +46,6 @@ pub fn brancher<R: Runtime>(logiciel: Builder<R>, dossier: Option<PathBuf>) -> B
             copies::copie_etats,
             copies::copie_remettre_etat,
             copies::copie_oublier_etat,
-            copies::copie_preparer_dossier,
         ])
         .setup(move |app| {
             // Une erreur ici ne doit pas empêcher la fenêtre de s'ouvrir : c'est elle qui l'affichera.
@@ -65,8 +64,9 @@ pub fn contexte<R: Runtime>() -> Context<R> {
 /// Démarre le logiciel.
 pub fn run() {
     // L'instance unique passe en premier : un second logiciel s'arrête avant d'avoir touché à quoi que ce soit.
-    let logiciel = tauri::Builder::default()
-        .plugin(tauri_plugin_single_instance::init(|app, arguments, lieu| copies::autre_ouverture(app, &arguments, lieu.as_ref())));
+    let logiciel = tauri::Builder::default().plugin(tauri_plugin_single_instance::init(
+        |app, arguments, lieu| copies::autre_ouverture(app, &arguments, lieu.as_ref()),
+    ));
     brancher(logiciel, None)
         .build(contexte())
         .expect("impossible d'ouvrir la fenêtre")

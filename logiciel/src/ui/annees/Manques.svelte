@@ -7,7 +7,7 @@
   import { majuscule, nomMois } from "../formats.ts";
   import { bouleverser } from "../saisie/jour/clics.ts";
   import { cloturerSansActivite } from "./ecrire.ts";
-  import { etapeUtile, etiquette, lignes, listeMois, moisSansActivite } from "./lecture.ts";
+  import { moisDe, etapeUtile, etiquette, lignes, listeMois, moisSansActivite } from "./lecture.ts";
 
   /** `onfini` : la ligne pressée a disparu, le clavier doit reprendre ailleurs. */
   const { etat, annee, manque, onfini }: { etat: Etat; annee: number; manque: readonly ManqueAnnee[]; onfini: (reussi: boolean) => void } = $props();
@@ -24,7 +24,7 @@
   const points = $derived.by((): Ligne[] => {
     const out: Ligne[] = [];
     const ouverts = new Set(manque.flatMap((m) => (m.type === "mois-a-cloturer" ? m.mois : [])));
-    const attendre = l.filter((x) => ouverts.has(x.n) && x.temps !== "passe" && (x.temps === "futur" || moisEnCours({ annee, mois: x.n }, etat.contexte.aujourdhui))).map((x) => x.n);
+    const attendre = l.filter((x) => ouverts.has(x.n) && x.temps !== "passe" && (x.temps === "futur" || moisEnCours(moisDe(etat, annee, x.n), etat.contexte))).map((x) => x.n);
     const restants = l.filter((x) => ouverts.has(x.n) && !attendre.includes(x.n) && !sansActivite.includes(x.n));
     const commences = restants.filter((x) => !x.vide), vides = restants.filter((x) => x.vide).map((x) => x.n);
     if (commences.length > LIGNES_MAX) { const p = commences[0]; if (p) out.push({ cle: "mois", titre: sujet(commences.map((x) => x.n)), detail: "Ces mois sont commencés et pas clôturés.", bouton: `Terminer ${nomMois(p.n)}`, aller: vers(p.n, etapeUtile(p.etape)) }); }
@@ -44,7 +44,7 @@
       } else if (m.type === "smic-manquant" || m.type === "smic-a-verifier")
         out.push({ cle: "smic", titre: `SMIC ${annee}`, detail: m.type === "smic-manquant" ? "Non connu pour certains jours : l'abattement ne peut pas être calculé." : "À vérifier : le dernier montant connu a servi, il a pu changer en janvier.", bouton: "Ouvrir les Paramètres", nom: "Ouvrir les Paramètres, SMIC", aller: () => etat.versParametres("smic") });
     }
-    if (attendre.length) out.push({ cle: "attendre", titre: sujet(attendre), detail: attendre.length > 1 ? "À clôturer à la fin de chaque mois. Rien à faire pour l'instant." : "À clôturer à la fin du mois. Rien à faire pour l'instant." });
+    if (attendre.length) out.push({ cle: "attendre", titre: sujet(attendre), detail: attendre.length > 1 ? "À clôturer après le dernier accueil de chaque mois. Rien à faire pour l'instant." : "À clôturer après le dernier accueil du mois. Rien à faire pour l'instant." });
     return out;
   });
 
