@@ -1,3 +1,4 @@
+-- GELÉ : cette version a été donnée. Ne plus rien changer ici ; toute évolution s'ajoute dans 003.sql (contrôlé par tests/versions.rs).
 -- Version 2 des données : forfait repas saisi, dernière reprise de l'ancien outil, et repères propres à cet ordinateur.
 
 -- Forfait d'un repas fourni par les parents, saisi à la main. NULL : celui du logiciel.
