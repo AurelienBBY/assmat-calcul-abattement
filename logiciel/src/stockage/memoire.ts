@@ -86,6 +86,7 @@ export function stockageMemoire(depart: Dossier = dossierVide()): Stockage {
     enregistrerReprise: async (n, b) => { verifierDossier(n); verifierDossier(b); [d, base] = [copie(n), copie(b)]; },
     // Remplacer tout sans reprise : la base d'avant ne décrit plus ces données.
     remplacerDossier: async (n) => { verifierDossier(n); [d, base] = [copie(n), null]; },
+    toutEffacer: async () => { [d, base] = [{ ...dossierVide(), reglages: d.reglages }, null]; photos.clear(); },
     ecrirePhoto: async (annee, mois, face, contenu, modifieLe) => {
       mois1a12(annee, mois); horodatage(modifieLe);
       const type = typePhoto(contenu);

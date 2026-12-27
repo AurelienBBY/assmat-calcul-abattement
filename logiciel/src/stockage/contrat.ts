@@ -54,8 +54,14 @@ export interface Stockage {
   ecrireMois(m: Mois): Promise<void>;
   /** Plusieurs écritures en une seule fois : tout ou rien (exemple : une absence et les mois qu'elle change). */
   ecrireEnsemble(l: { readonly enfants?: readonly Enfant[]; readonly absences?: readonly AbsencePrevue[]; readonly annees?: readonly Annee[]; readonly mois?: readonly Mois[] }): Promise<void>;
-  /** Remplace toutes les données (reprise, restauration). Les photos ne changent pas. */
+  /** Remplace toutes les données. Les photos ne changent pas ; la base de la dernière reprise est oubliée. */
   remplacerDossier(d: Dossier): Promise<void>;
+
+  /**
+   * Efface vraiment tout, en une seule fois : données, photos, base de reprise, états d'avant restauration, fichiers mis de côté.
+   * Rien ne doit rester lisible dans les fichiers du logiciel. Seuls les réglages d'affichage sont gardés. Les copies faites ailleurs ne sont pas touchées.
+   */
+  toutEffacer(): Promise<void>;
 
   /** Dernière reprise de l'ancien outil, telle qu'elle a été lue (`base` de `fusionner`). null s'il n'y en a pas eu. */
   lireBaseReprise(): Promise<Dossier | null>;

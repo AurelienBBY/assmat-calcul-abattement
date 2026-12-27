@@ -61,6 +61,7 @@ export function stockageTauri(): Stockage {
     lireBaseReprise: () => demander<Dossier | null>("lire_base_reprise"),
     enregistrerReprise: (dossier, base) => demander("enregistrer_reprise", { dossier, base }),
     remplacerDossier: (dossier) => demander("remplacer_dossier", { dossier }),
+    toutEffacer: () => demander("tout_effacer"),
     // Les octets partent tels quels ; ce qui désigne la photo voyage à côté, dans un en-tête.
     ecrirePhoto: (annee, mois, face, contenu, modifieLe) => demander<InfoPhoto>("ecrire_photo", contenu, { headers: { "x-photo": JSON.stringify({ annee, mois, face, modifieLe }) } }),
     lirePhoto: async (annee, mois, face) => new Uint8Array(await demander<ArrayBuffer>("lire_photo", { annee, mois, face })),
