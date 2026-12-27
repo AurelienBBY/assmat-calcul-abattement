@@ -6,6 +6,7 @@
    * remplacerait une photo plus récente de l'ordinateur.
    */
   import { Bouton, Repliable, Segment } from "../../composants/index.ts";
+  import AnneeOubliee from "./AnneeOubliee.svelte";
   import type { RepriseEnCours } from "./reprise.svelte.ts";
   const { annee, r }: { annee: number; r: RepriseEnCours } = $props();
   const id = $props.id();
@@ -23,7 +24,7 @@
   </ol>
 {/snippet}
 
-<div class="aide">
+<div class="aide" data-aide>
   <Repliable titre="Où trouver ces fichiers ?" resume="La marche à suivre, étape par étape" bind:ouvert={r.aide}>
     <Segment legende="L'ancien outil est utilisé sur" legendeVisible valeur={appareil} onchange={(v) => { appareil = v; }}
       options={[{ valeur: "ordinateur", texte: "Un ordinateur" }, { valeur: "deux", texte: "Les deux" }, { valeur: "iphone", texte: "Un iPhone" }]} />
@@ -36,11 +37,15 @@
         <li>Cliquer sur la pastille <b>Copie de secours</b>, en haut.</li>
         <li>Cliquer sur <b>Choisir le dossier</b> ou <b>Réactiver la copie</b>, si l'un des deux est proposé.</li>
         <li>Revenir ici. Indiquer la première année saisie dans l'ancien outil :
-          <span class="champ"><label for={id}>Première année</label><select {id} bind:value={r.premiereAnnee}>{#each premieres as a (a)}<option value={a}>{a}</option>{/each}</select></span></li>
+          <span class="champ"><label for={id}>Première année</label><select {id} bind:value={r.premiereAnnee} onchange={() => { r.prepare = null; }}>{#each premieres as a (a)}<option value={a}>{a}</option>{/each}</select></span></li>
         <li>Cliquer sur <b>Préparer le dossier</b> et choisir le même dossier. Il contient des fichiers « abattement-assmat-… ».
           <div class="faire"><Bouton disabled={r.travail !== ""} onclick={() => { void r.preparer(); }}>Préparer le dossier</Bouton></div>
           <div role="status">
-            {#if r.prepare?.aRetirer.length}
+            <AnneeOubliee {r} premiere={r.premiereAnnee} />
+            {#if r.prepare?.aTelecharger.length}
+              <p class="alerte">Ces fichiers ne sont pas encore sur cet ordinateur. Dans le dossier « {r.prepare.nom} », faire un clic droit sur chacun, puis <b>Télécharger maintenant</b> (Mac) ou <b>Toujours conserver sur cet appareil</b> (Windows). Attendre la fin, puis cliquer de nouveau sur « Préparer le dossier » :</p>
+              <ul>{#each r.prepare.aTelecharger as n (n)}<li>{n}</li>{/each}</ul>
+            {:else if r.prepare?.aRetirer.length}
               <p class="alerte">D'autres fichiers bloqueraient l'ancien outil. Les déplacer hors du dossier « {r.prepare.nom} », puis cliquer de nouveau sur « Préparer le dossier » :</p>
               <ul>{#each r.prepare.aRetirer as n (n)}<li>{n}</li>{/each}</ul>
             {:else if r.prepare}
@@ -62,13 +67,13 @@
         <li>Ouvrir ce dossier d'iCloud Drive.</li>
         <li>Cliquer ici sur <b>Choisir les fichiers</b> et prendre tous les fichiers « abattement-assmat-… ».</li>
       </ol>
-      <p>Les photos sont dans les fichiers qui finissent par « -fiches ». S'il en manque un, ajouter ces photos à la main dans ce logiciel, page Saisie, bouton « Fiche de présence ». Ne rien supprimer sur l'iPhone.</p>
+      <p>Les photos sont dans les fichiers qui finissent par « -fiches ». S'il en manque un, ajouter ces photos à la main dans ce logiciel, page Saisie, bouton « Fiche de présence » : à la question des photos, répondre <b>Continuer sans ces photos</b>. Ne rien supprimer sur l'iPhone.</p>
     {/if}
   </Repliable>
 </div>
 
 <style>
-  .aide { border: 1px solid var(--trait); border-radius: var(--r-carte); }
+  .aide { border: 1px solid var(--trait); border-radius: var(--r-carte); /* Sous le titre fixe de la fenêtre. */ scroll-margin-top: 6rem; }
   h4 { font-family: var(--police-titre); }
   ol { margin: 0; padding-left: 1.6rem; display: grid; gap: .6rem; }
   ul { margin: .2rem 0 0; padding-left: 1.2rem; overflow-wrap: anywhere; }

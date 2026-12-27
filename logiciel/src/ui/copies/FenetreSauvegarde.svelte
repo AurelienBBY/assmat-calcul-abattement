@@ -1,6 +1,7 @@
 <script lang="ts">
   /** Copie de sauvegarde : la faire, l'ouvrir, revenir en arrière. S'affiche aussi depuis l'écran d'arrêt, sans données lues. */
   import { tick, untrack } from "svelte";
+  import { ErreurStockage } from "../../stockage/contrat.ts";
   import type { CopieFaite, CopieOuverte, EtatGarde, ResumeCopie } from "../../stockage/copies.ts";
   import { vivants } from "../../core/contexte.ts";
   import { Bouton, Fenetre, Icone } from "../composants/index.ts";
@@ -17,11 +18,14 @@
   let faite = $state.raw<CopieFaite | null>(null);
   let restauree = $state<"copie" | "avant" | null>(null);
   let erreur = $state("");
+  let plein = $state(false);
+  const rater = (e: unknown): void => { erreur = phraseErreur(e); plein = e instanceof ErreurStockage && e.code === "disque-plein"; };
   /** Un autre fichier a pris la place de celui qui venait d'être ouvert. */
   let plusieurs = $state(false);
   /** Données gardées d'avant les restaurations ; `liste` : elles sont affichées. */
   let etats = $state.raw<readonly EtatGarde[]>([]);
   let liste = $state(false);
+  let total: HTMLElement | undefined = $state();
   let aEffacer = $state<string | null>(null);
 
   const arret = $derived(etat.phase === "bloque"), copies = $derived(etat.copies);
@@ -30,11 +34,11 @@
   /** Tant que les données changent de place, la fenêtre reste : son résultat doit être vu. */
   const retenue = $derived(travail === "restauration" || travail === "retour");
 
-  const effacer = (): void => { choisie = null; faite = null; restauree = null; erreur = ""; plusieurs = false; liste = false; aEffacer = null; demande.oublier(); };
-  const relireEtats = (): void => { copies?.etats().then((l) => { etats = l; }, () => { etats = []; }); };
+  const effacer = (): void => { choisie = null; faite = null; restauree = null; erreur = ""; plein = false; plusieurs = false; liste = false; aEffacer = null; demande.oublier(); };
+  const relireEtats = async (): Promise<void> => { try { etats = (await copies?.etats()) ?? []; } catch { etats = []; } };
   $effect(() => {
     if (!ouverte) return;
-    untrack(() => { copies?.derniere().then((d) => { derniere = d; }, () => { derniere = null; }); relireEtats(); });
+    untrack(() => { copies?.derniere().then((d) => { derniere = d; }, () => { derniere = null; }); void relireEtats(); });
     return () => {
       untrack(effacer);
       // Après un remplacement, la page a été refaite : le bouton d'où l'on venait n'existe plus.
@@ -56,37 +60,39 @@
       await toutEcrire(etat);
       const f = await copies.faire();
       if (f) { derniere = f; if (ouverte) faite = f; else etat.message = { texte: `Copie faite et vérifiée : ${f.nomFichier}` }; }
-    } catch (e) { if (ouverte) erreur = phraseErreur(e); else etat.message = { texte: phraseErreur(e), genre: "erreur" }; }
+    } catch (e) { if (ouverte) rater(e); else etat.message = { texte: phraseErreur(e), genre: "erreur" }; }
     finally { travail = null; }
   }
   async function choisir(): Promise<void> {
     if (!copies || occupee) return;
     effacer(); travail = "choix";
-    try { const c = await copies.choisir(); if (ouverte) choisie = c; } catch (e) { if (ouverte) erreur = phraseErreur(e); }
+    try { const c = await copies.choisir(); if (ouverte) choisie = c; } catch (e) { if (ouverte) rater(e); }
     finally { travail = null; }
   }
   /** Quoi qu'il arrive, l'écran est relu : il montre ce qui est vraiment sur l'ordinateur. */
   async function changer(t: Travail, action: () => Promise<boolean>, resultat: "copie" | "avant"): Promise<void> {
     if (occupee) return;
-    erreur = ""; travail = t;
+    erreur = ""; plein = false; travail = t;
     try {
       await toutEcrire(etat);
       if (await action()) { effacer(); restauree = resultat; } else erreur = "Les données d'avant ne sont plus disponibles.";
-    } catch (e) { erreur = phraseErreur(e); }
+    } catch (e) { rater(e); }
     etat.message = null; // un « Annuler » d'avant ne s'applique plus
     etat.saisie.oublier();
     await etat.ouvrir();
     if (etat.page === "saisie" && etat.phase === "pret") etat.saisie.ouvrirParDefaut();
-    relireEtats();
+    void relireEtats();
     travail = null;
   }
   const remettre = (e: EtatGarde): Promise<void> => changer("retour", async () => { await copies?.remettreEtat(e.ref); return true; }, "avant");
   async function oublier(e: EtatGarde): Promise<void> {
     if (occupee) return;
     if (aEffacer !== e.ref) { aEffacer = e.ref; return; }
-    aEffacer = null; erreur = "";
-    try { await copies?.oublierEtat(e.ref); } catch (x) { erreur = phraseErreur(x); }
-    relireEtats();
+    aEffacer = null; erreur = ""; plein = false;
+    try { await copies?.oublierEtat(e.ref); } catch (x) { rater(x); }
+    await relireEtats(); await tick();
+    // Pas sur le bouton suivant : un appui de trop effacerait autre chose.
+    total?.focus();
   }
   const place = (o: number): string => (o >= 1e6 ? `${Math.round(o / 1e6)} Mo` : "moins de 1 Mo");
   const restaurer = (c: CopieOuverte): Promise<void> => changer("restauration", async () => { await copies?.restaurer(c.ref); return true; }, "copie");
@@ -112,6 +118,10 @@
 
 <Fenetre {ouverte} pied={choisie ? pied : undefined} titre={choisie ? "Ouvrir cette copie ?" : liste ? "Données d'avant" : arret ? "Ouvrir une copie" : "Sauvegarde"} onfermer={fermer} onretour={(choisie || liste) && !occupee ? effacer : undefined}>
   <p class="alerte" role="alert" bind:this={alerte}>{erreur}</p>
+  {#if plein && etats.length && !liste}
+    <p>Si c'est le disque de cet ordinateur qui est plein : effacer des données d'avant libère de la place ({place(etats.reduce((n, e) => n + e.octets, 0))} en tout).</p>
+    <div class="choix"><Bouton disabled={occupee} onclick={() => { effacer(); liste = true; }}>Voir les données d'avant</Bouton></div>
+  {/if}
   {#if plusieurs}<p role="status">Plusieurs fichiers ont été ouverts : seul le dernier est montré.</p>{/if}
   {#if choisie}
     {const c = $derived(choisie)}
@@ -129,7 +139,7 @@
   {:else if liste}
     <p>Chaque remplacement garde ici les données d'avant. En remettre garde aussi celles d'aujourd'hui.</p>
     {#if retenue}<p role="status">Remplacement des données…</p>{/if}
-    {#if !etats.length}<p role="status">Aucune donnée gardée.</p>{/if}
+    <p tabindex="-1" bind:this={total}>{etats.length ? `Place prise en tout : ${place(etats.reduce((n, e) => n + e.octets, 0))}.` : "Aucune donnée gardée."}</p>
     <ul class="etats" aria-label="Données gardées">
       {#each etats as e (e.ref)}
         {const quand = $derived(moment(e.gardeLe))}

@@ -34,6 +34,8 @@ export interface DossierAncien {
   readonly dejaLa: readonly number[];
   /** Fichiers à retirer d'abord : ils gêneraient l'ancien outil. S'il y en a, rien n'a été posé. */
   readonly aRetirer: readonly string[];
+  /** Fichiers restés en ligne (iCloud, OneDrive), à télécharger d'abord. S'il y en a, rien n'a été posé. */
+  readonly aTelecharger: readonly string[];
 }
 
 export interface Copies {

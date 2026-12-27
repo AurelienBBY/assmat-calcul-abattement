@@ -24,7 +24,9 @@
   /** Les refus d'abord : ils demandent quelque chose. */
   const fichiers = $derived(r.tri.fichiers.map((f, rang) => ({ f, rang })).sort((x, y) => Number(y.f.genre === "refuse") - Number(x.f.genre === "refuse")));
   const refus = $derived(r.illisibles.length + r.tri.fichiers.filter((f) => f.genre === "refuse").length);
+  const oubliee = $derived(r.avant(r.premiereDemandee));
   const manques = $derived([
+    ...(oubliee === null ? [] : [`Première année demandée : ${r.premiereDemandee}, mais des données de ${oubliee} existent. Dans « Où trouver ces fichiers ? », indiquer ${oubliee} et refaire la marche à suivre.`]),
     ...r.tri.manquantes.map((a) => `Année ${a} : aucun fichier choisi (${nomAnnee(a)}).`),
     ...r.tri.annees.flatMap((a) => (a.mois === null ? [`Année ${a.annee} : les photos sont là, pas les présences (${nomAnnee(a.annee)}).`] : r.tri.sansPhotos.includes(a.annee) ? [`Photos ${a.annee} : aucun fichier choisi (${nomPhotos(a.annee)}).`] : [])),
     ...(reunies ? ["Plusieurs fichiers de la même année : ils seront réunis, la version la plus récente de chaque mois et de chaque photo est gardée."] : [])

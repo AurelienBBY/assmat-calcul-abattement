@@ -58,7 +58,7 @@ export function copiesMemoire(s: Stockage, horloge: () => Date = () => new Date(
     const ici = await lire().catch(() => null), neuve = empreinte(c); let ref: string | null = null;
     if (ici) { ref = [...gardes].find(([, x]) => empreinte(x) === empreinte(ici))?.[0] ?? null; if (ref === null) { ref = String(++numero); gardes.set(ref, ici); } }
     await poser(c); avant = ref;
-for (const [r, x] of gardes) if (r !== avant && empreinte(x) === neuve) gardes.delete(r);
+    for (const [r, x] of gardes) if (r !== avant && empreinte(x) === neuve) gardes.delete(r);
   };
   // Tout effacer emporte aussi ce que les copies ont laissé ici.
   const effacer = s.toutEffacer;
@@ -77,7 +77,7 @@ for (const [r, x] of gardes) if (r !== avant && empreinte(x) === neuve) gardes.d
     etats: async () => [...gardes].reverse().map(([ref, c]): EtatGarde => ({ ref, gardeLe: c.faiteLe, octets: 1, dernier: ref === avant, resume: resumer(c) })),
     remettreEtat: async (ref) => { const c = gardes.get(ref); if (!c) throw new ErreurStockage("introuvable", "Ces données gardées n'existent plus."); await remplacer(c); },
     oublierEtat: async (ref) => { if (!gardes.delete(ref)) throw new ErreurStockage("introuvable", "Ces données gardées n'existent plus."); if (avant === ref) avant = null; },
-    preparerDossierAncien: async (annees) => (choix === null ? null : { nom: choix, crees: annees.length * 2, dejaLa: [], aRetirer: [] }),
+    preparerDossierAncien: async (annees) => (choix === null ? null : { nom: choix, crees: annees.length * 2, dejaLa: [], aRetirer: [], aTelecharger: [] }),
     gestes: {
       choisir: async (nom) => { choix = nom; },
       doubleCliquer: async (nom) => { attendues.push(nom); for (const f of ecoutes) f(); },
