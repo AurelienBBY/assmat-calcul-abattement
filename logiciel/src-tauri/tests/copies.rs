@@ -98,8 +98,17 @@ impl Poste {
     fn cle(&self, nom: &str) -> PathBuf {
         self.lieu.path().join("clé").join(nom)
     }
+    /// Un autre essai qui lance un programme à cet instant lui prête le verrou un court moment : seul ce refus-là fait patienter.
     fn base(&self) -> Base {
-        Base::ouvrir(&self.donnees()).unwrap()
+        for _ in 0..200 {
+            match Base::ouvrir(&self.donnees()) {
+                Err(e) if matches!(e.code, Code::DejaOuvert) => {
+                    std::thread::sleep(Duration::from_millis(25))
+                }
+                r => return r.unwrap(),
+            }
+        }
+        panic!("verrou jamais rendu");
     }
     fn etat(&self) -> Etat {
         etat(&self.base())
