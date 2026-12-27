@@ -1,0 +1,125 @@
+/** Reprise complète, sans écran : tri des fichiers, photos, plan, décisions, comparaison. */
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import { nomAnnee, nomPhotos, trier } from "../src/bascule/fichiers.ts";
+import { classerPhotos, decoderPhotos } from "../src/bascule/photos.ts";
+import { anneesADemander, appliquer, comparer, planifier, sansDouteDeclaree } from "../src/bascule/plan.ts";
+import { changerHoraires } from "../src/core/horaires.ts";
+import { dossierVide, type Dossier } from "../src/core/modele.ts";
+import type { Centimes, DateIso, Id } from "../src/core/types.ts";
+import { dossierExemple } from "../src/exemple/exemple.ts";
+import type { CopieFaite } from "../src/stockage/copies.ts";
+import type { InfoPhoto } from "../src/stockage/contrat.ts";
+import { stockageMemoire } from "../src/stockage/memoire.ts";
+import { rappelCopie } from "../src/stockage/rappel.ts";
+import { ancien } from "./ancien.ts";
+
+const { ABMAT, store } = ancien(), S = ABMAT.storage, Compute = ABMAT.compute;
+const LE = "2027-01-05T10:00:00.000Z", ctx = { aujourdhui: "2027-01-05" as DateIso, maintenant: LE };
+const P = (n: number) => String(n).padStart(2, "0"), json = (o: unknown) => JSON.stringify(o);
+let compteur = 0; const nouvelId = () => `id-${++compteur}`;
+const semaine = (a: string, b: string) => Object.fromEntries([1, 2, 3, 4, 5].map((d) => [d, { in: a, out: b }]));
+const profil = (enfants: string[] = ["Léa", "Tom"], b = "17:00") => S.saveProfile({ version: 2, firstName: "Sylvie", lastName: "Martin", employer: "CCAS", children: enfants.map((name, i) => ({ id: `c${i + 1}`, name, from: null, to: null, periods: [{ from: null, week: semaine("08:00", b) }] })) });
+/** Mois d'un seul enfant, écrit par le vrai code de l'ancien outil. */
+function mois(annee: number, m: number, net: number, x: { fin?: string; clos?: boolean; enfants?: number } = {}): void {
+  const d = S.blankMonthData(annee, m - 1);
+  for (let j = 1; j <= 28; j++) { const w = new Date(annee, m - 1, j).getDay(); if (w && w < 6) d.days[`${annee}-${P(m)}-${P(j)}`] = { off: false, meetings: [], children: Object.fromEntries(Array.from({ length: x.enfants ?? 1 }, (_, i) => [`c${i + 1}`, { absent: false, motif: "", slots: [{ in: "08:00", out: x.fin ?? "17:00" }] }])) }; }
+  d.netImposable = net; d.irf = 100; d.verified = d.done = x.clos ?? true; S.saveMonth(S.monthKey(annee, m - 1), d);
+}
+const vider = () => { for (const k of Object.keys(store)) delete store[k]; };
+const fichier = (a: number) => ({ nom: nomAnnee(a), texte: json(S.buildYearExport(a)) });
+const plan = (ici: Dossier, base: Dossier | null, annees: number[], declarees: number[] = []) => planifier(trier(annees.map(fichier)).copies, ici, base, declarees, LE, nouvelId);
+const jpeg = (n: number, taille = 60) => Uint8Array.from({ length: taille }, (_, i) => [0xff, 0xd8, 0xff][i] ?? (i * n) % 256);
+const url = (o: Uint8Array, type = "image/jpeg") => `data:${type};base64,${Buffer.from(o).toString("base64")}`;
+
+test("noms des fichiers : ceux de l'ancien outil", async () => {
+  const { readFileSync } = await import("node:fs"), code = readFileSync(new URL("../reference/app/lib/autosave.js", import.meta.url), "utf8");
+  assert.ok(code.includes("`abattement-assmat-${Number(year)}.json`") && code.includes("`abattement-assmat-${Number(year)}-fiches.json`"));
+  assert.deepEqual([nomAnnee(2026), nomPhotos(2026)], ["abattement-assmat-2026.json", "abattement-assmat-2026-fiches.json"]);
+});
+test("tri : reconnus, doubles, refusés, ce qui manque", () => {
+  vider(); profil(); mois(2024, 1, 1500); mois(2026, 1, 1600); mois(2026, 2, 1600);
+  const a = fichier(2024), b = fichier(2026), vieux = { nom: "vieux.json", texte: json({ ...S.buildYearExport(2026), exportedAt: "2020-01-01T00:00:00.000Z" }) };
+  const photos = { nom: nomPhotos(2026), texte: json({ format: "abmat-fiches", version: 1, year: 2026, photos: { "2026-01:recto": { updatedAt: LE, type: "image/jpeg", data: url(jpeg(1)) }, "2026-02:recto": { updatedAt: LE, type: "", data: null } } }) };
+  const t = trier([vieux, { nom: "rien.txt", texte: "bonjour" }, { ...b, texte: `\uFEFF${b.texte}` }, photos, a, { nom: "coupe.json", texte: b.texte.slice(0, 900) }, { nom: "mois.json", texte: json({ year: 2026, monthIndex: 3 }) }, { nom: "futur.json", texte: json({ format: "abmat-year", version: 3, year: 2026 }) }, { nom: "l.json", texte: "[]" }]);
+  assert.deepEqual(t.fichiers.map((f) => f.genre), ["double", "refuse", "annee", "photos", "annee", "refuse", "refuse", "refuse", "refuse"]);
+  assert.deepEqual(t.fichiers.flatMap((f) => (f.genre === "refuse" ? [f.raison.slice(0, 22)] : [])), ["Ce n'est pas une copie", "Fichier incomplet : le", "Copie d'un seul mois :", "Copie d'une version pl", "Ce n'est pas une copie"]);
+  assert.deepEqual(t.annees, [{ annee: 2024, mois: 1, photos: null }, { annee: 2026, mois: 2, photos: 1 }]); assert.deepEqual(t.manquantes, [2025]); assert.equal(t.photos.length, 1); assert.equal(t.copies.length, 2);
+  assert.deepEqual(trier([]), { fichiers: [], copies: [], photos: [], annees: [], manquantes: [] });
+});
+test("photos : décodées à l'octet près, les mauvaises sont signalées une à une", () => {
+  const o = jpeg(7, 5_000_000), p = (annee: number, cle: string, data: unknown, updatedAt: unknown = "2026-02-01T00:00:00.000Z") => ({ annee, cle, contenu: { data, updatedAt } });
+  const r = decoderPhotos([p(2026, "2026-12:verso", url(o)), p(2026, "2026-01:recto", url(jpeg(3), "application/octet-stream"), 12), p(2026, "2026-01:dos", url(o)), p(2026, "2025-01:recto", url(o)), p(2026, "2026-13:recto", url(o)), p(2026, "2026-03:recto", "data:image/jpeg;base64,é"), p(2026, "2026-04:recto", "http://x"), p(2026, "2026-05:recto", 3), p(2026, "2026-06:recto", "data:image/jpeg;base64,")], LE);
+  assert.deepEqual(r.photos.map((x) => [x.mois, x.face, x.modifieLe]), [[1, "recto", LE], [12, "verso", "2026-02-01T00:00:00.000Z"]]); assert.ok(Buffer.from(r.photos[1]!.contenu).equals(o));
+  assert.deepEqual(r.avertissements.map((x) => x.ou), ["Photos 2026", "Photos 2026", "Photos 2026", "Photo 03/2026, recto", "Photo 04/2026, recto", "Photo 05/2026, recto", "Photo 06/2026, recto"]);
+});
+test("photos déjà ici : la même, une plus récente ici, une plus récente là-bas", async () => {
+  const p = (mois: number, modifieLe: string, n = 1) => ({ annee: 2026, mois, face: "recto" as const, contenu: jpeg(n), modifieLe }), info = (mois: number, modifieLe: string): InfoPhoto => ({ annee: 2026, mois, face: "recto", type: "image/jpeg", octets: 60, modifieLe });
+  const r = await classerPhotos([p(1, "2026-02"), p(2, "2026-03"), p(3, "2026-04", 5), p(4, "2026-05", 5), p(5, "2026-05")], [info(2, "2026-03"), info(3, "2026-09"), info(4, "2026-01"), info(5, "2026-01")], async () => jpeg(1));
+  assert.deepEqual([r.aAjouter.map((x) => x.mois), r.differentes.map((x) => x.mois), r.dejaIci, r.plusRecentesIci], [[1], [4], 2, 1]);
+});
+
+test("première reprise dans un logiciel vide : tout vient, les réglages d'ici restent", () => {
+  vider(); profil(); mois(2025, 1, 1500); mois(2026, 7, 1600);
+  const ici: Dossier = { ...dossierVide(), nom: "Durand", reglages: { ...dossierVide().reglages, tailleTexte: "grande" }, annees: [{ annee: 2025, declaree: false, regleSmic: "jour", smicImpose: null, rtt: { actif: true, jours: 9, du: "2025-01-01" as DateIso, au: "2025-12-31" as DateIso }, montantsDeclares: null, modifieLe: LE, supprimeLe: null }] };
+  const t = trier([fichier(2025), fichier(2026)]); assert.deepEqual(anneesADemander(t.annees, ici), [2025, 2026]);
+  const p = plan(ici, null, [2025, 2026], [2025]), d = appliquer(p, [], ctx);
+  assert.deepEqual(p.ecarts.map((e) => (e.type === "identite" ? [e.champ, e.ici, e.ancien] : e)), [["nom", "Durand", "Martin"]]); assert.equal(d.prenom, "Sylvie"); assert.equal(d.reglages.tailleTexte, "grande");
+  assert.equal(d.mois.length, 2); const a = d.annees[0]!; assert.deepEqual([a.declaree, a.regleSmic, a.rtt?.jours, a.montantsDeclares?.recu], [true, "janvier", 9, 160000]);
+  const c = comparer(p, d, LE); assert.deepEqual(c.map((x) => [x.annee, x.declaree, x.lignes.length, x.nouveau === x.ancien]), [[2025, true, 1, true], [2026, false, 1, false]]); assert.ok(c[1]!.nouveau > c[1]!.ancien);
+  assert.equal(c[1]!.ancien, Math.round(Compute.computeYearRecap(2026).totals.abatt * 100)); assert.equal(c[0]!.ancien, Math.round(Compute.computeYearRecap(2025).totals.abatt * 100));
+});
+test("l'exemple des versions d'essai laisse toute la place", () => {
+  vider(); profil(["Léa"]); mois(2026, 12, 1600); const p = plan(dossierExemple("2027-01-05" as DateIso), null, [2026]);
+  assert.ok(p.remplaceExemple); assert.deepEqual([p.dossier.mois.length, p.dossier.enfants.map((e) => e.prenom), p.dossier.absences.length, p.ecarts.length], [1, ["Léa"], 0, 0]);
+});
+test("enfant déjà saisi ici à la main : le même, pas un double", () => {
+  vider(); profil(["Léa", "Tom", "tom"]); mois(2026, 1, 1600, { enfants: 3 });
+  const e = (id: string, prenom: string) => ({ id: id as Id, prenom, premierJour: null, dernierJour: null, horaires: [], salaireMajore: [], repasFournis: [], ancienId: null, modifieLe: LE, supprimeLe: null });
+  const p = plan({ ...dossierVide(), enfants: [e("ici-1", " LÉA "), e("ici-2", "Tom")] }, null, [2026]);
+  assert.equal(p.dossier.enfants.length, 4, "deux Tom là-bas : on ne devine pas"); assert.equal(p.dossier.enfants[0]!.ancienId, "c1"); assert.match(p.avertissements[0]!.message, /LÉA.*même enfant/);
+  const q = p.dossier.mois[0]!.jours[0]!.presences[0]!.qui; assert.ok(q.type === "enfant"); assert.equal(q.enfant, "ici-1"); assert.deepEqual(p.ecarts.map((x) => (x.type === "enfant" ? x.champ : x.type)), ["prenom", "horaires"]);
+});
+
+test("deuxième reprise, des changements des deux côtés : rien n'est perdu, rien n'est redemandé", async () => {
+  vider(); profil(); mois(2025, 12, 1400); for (const m of [1, 2, 3, 4]) mois(2026, m, 1600, { clos: false });
+  const s = stockageMemoire(), un = plan(await s.lireDossier(), await s.lireBaseReprise(), [2025, 2026]); await s.enregistrerReprise(appliquer(un, [], ctx), un.base);
+  // Refaire la même reprise tout de suite ne change rien.
+  const deja = await s.lireDossier(), memes = plan(deja, await s.lireBaseReprise(), [2025, 2026]); assert.deepEqual([memes.repris, memes.ecarts, memes.dossier], [[], [], deja]);
+  // Ici : février et mars corrigés. Là-bas : janvier et mars corrigés, mai ajouté, avril effacé.
+  const changer = async (m: number, net: number) => { const d = await s.lireDossier(), x = d.mois.find((y) => y.annee === 2026 && y.mois === m)!; await s.ecrireMois({ ...x, netImposable: net as Centimes, modifieLe: LE }); };
+  await changer(2, 111100); await changer(3, 222200); mois(2026, 1, 1999, { clos: false }); mois(2026, 3, 1888, { clos: false }); mois(2026, 5, 1777); delete store[S.monthKey(2026, 3)];
+  const deux = plan(await s.lireDossier(), await s.lireBaseReprise(), [2026]); assert.deepEqual(deux.repris, ["2026-01", "2026-05"]);
+  assert.deepEqual(deux.ecarts.map((e) => (e.type === "mois" ? [e.mois, e.raison] : e.type)), [[3, "modifie-des-deux-cotes"], [4, "absent-de-l-ancien"]]);
+  const nets = (d: Dossier) => d.mois.filter((m) => !m.supprimeLe).map((m) => m.netImposable);
+  assert.deepEqual(nets(appliquer(deux, [], ctx)), [140000, 199900, 111100, 222200, 160000, 177700]); assert.deepEqual(nets(appliquer(deux, deux.ecarts, ctx)), [140000, 199900, 111100, 188800, 177700]);
+  assert.deepEqual(comparer(deux, appliquer(deux, deux.ecarts, ctx), LE)[0]!.lignes.map((l) => l.mois), [1, 2, 3, 5]);
+  // Garder ici est une réponse : elle n'est pas redemandée, et 2025, absent des fichiers, reste connu.
+  await s.enregistrerReprise(appliquer(deux, [], ctx), deux.base); const trois = plan(await s.lireDossier(), await s.lireBaseReprise(), [2025, 2026]); assert.deepEqual([trois.repris, trois.ecarts], [[], []]);
+  // Tout effacé ici depuis : tout revient.
+  await s.remplacerDossier(dossierVide()); assert.equal(plan(await s.lireDossier(), await s.lireBaseReprise(), [2025, 2026]).repris.length, 5);
+});
+test("année déclarée ici : montrée, jamais changée", () => {
+  vider(); profil(); mois(2026, 1, 1600); const un = plan(dossierVide(), null, [2026], [2026]), d = appliquer(un, [], ctx); mois(2026, 1, 1999); S.saveYearSettings({ year: 2026, smic: 13, relais: false });
+  assert.deepEqual(anneesADemander(trier([fichier(2026)]).annees, d), []); const p = plan(d, un.base, [2026]); assert.deepEqual(p.ecarts.map((e) => (e.type === "mois" ? e.raison : e.type)), ["annee-declaree"]); assert.deepEqual(appliquer(p, [], ctx), d);
+  const c = comparer(p, d, LE)[0]!; assert.ok(c.declaree); assert.deepEqual(anneesADemander([{ annee: 2027, mois: null, photos: 3 }], d), [], "photos seules : rien à demander");
+});
+test("horaires pris de l'ancien outil : les mois tenus ici suivent, pas ceux qui en viennent", () => {
+  vider(); profil(["Léa"], "17:00"); mois(2026, 1, 1600, { clos: false }); mois(2026, 2, 1600, { clos: false }); const un = plan(dossierVide(), null, [2026]);
+  let d = appliquer(un, [], ctx); const lea = d.enfants[0]!; d = { ...d, mois: d.mois.map((m) => (m.mois === 2 ? { ...m, netImposable: 5 as Centimes } : m)) };
+  profil(["Léa"], "16:00"); mois(2026, 1, 1700, { clos: false }); const p = plan(d, un.base, [2026]); assert.deepEqual(p.repris, ["2026-01"]); assert.deepEqual(p.ecarts.map((e) => (e.type === "enfant" ? e.champ : e.type)), ["horaires"]);
+  const f = appliquer(p, p.ecarts, ctx), fin = (n: number) => { const q = f.mois[n]!.jours[0]!.presences[0]!; return q.absent ? null : q.creneaux[0]!.depart; }; assert.deepEqual([fin(0), fin(1)], [1020, 960]);
+  assert.deepEqual(f.enfants[0]!.horaires, changerHoraires({ ...lea, horaires: [] }, null, p.reprise.dossier.enfants[0]!.horaires[0]!.semaine, LE).horaires);
+});
+test("année sans doute déjà déclarée : après l'été suivant", () => {
+  assert.deepEqual([[2024, "2027-01-05"], [2025, "2027-01-05"], [2026, "2027-01-05"], [2026, "2027-06-30"], [2026, "2027-07-01"]].map(([a, j]) => sansDouteDeclaree(Number(a), String(j))), [true, true, false, false, true]);
+});
+
+test("rappel de copie : discret, et seulement s'il y a quelque chose à perdre", () => {
+  const d = (modifieLe: string): Dossier => ({ ...dossierVide(), mois: [{ annee: 2026, mois: 1, netImposable: null, indemnites: null, presencesValidees: false, semainesRelues: [], cloture: false, jours: [], modifieLe, supprimeLe: null }] }), copie = (le: string): CopieFaite => ({ nomFichier: "x", octets: 1, le });
+  const photo: InfoPhoto = { annee: 2026, mois: 1, face: "recto", type: "image/jpeg", octets: 3, modifieLe: "2027-01-04T10:00:00.000Z" };
+  assert.equal(rappelCopie(dossierVide(), [], null, LE), null); assert.equal(rappelCopie(d("2027-01-01T10:00:00.000Z"), [], null, LE), null, "commencé depuis quatre jours"); assert.deepEqual(rappelCopie(d("2026-12-29T10:00:00.000Z"), [], null, LE), { genre: "jamais" });
+  assert.equal(rappelCopie(d("2027-01-04T10:00:00.000Z"), [], copie("2026-12-10T10:00:00.000Z"), LE), null, "26 jours"); assert.deepEqual(rappelCopie(d("2027-01-04T10:00:00.000Z"), [], copie("2026-11-30T09:00:00.000Z"), LE), { genre: "ancienne", jours: 36 });
+  assert.equal(rappelCopie(d("2026-11-01T10:00:00.000Z"), [], copie("2026-11-30T09:00:00.000Z"), LE), null, "rien n'a changé depuis"); assert.deepEqual(rappelCopie(d("2026-11-01T10:00:00.000Z"), [photo], copie("2026-11-30T09:00:00.000Z"), LE), { genre: "ancienne", jours: 36 });
+  assert.equal(rappelCopie({ ...d(LE), mois: d("2026-01-01T10:00:00.000Z").mois.map((m) => ({ ...m, supprimeLe: LE })) }, [], null, LE), null, "tout est supprimé");
+});
