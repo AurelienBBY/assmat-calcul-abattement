@@ -182,7 +182,7 @@ impl Base {
 }
 
 /// Date et heure en temps universel, comme `toISOString` : la bibliothèque standard ne sait pas les écrire.
-pub fn maintenant() -> Resultat<String> {
+fn maintenant() -> Resultat<String> {
     Ok(Connection::open_in_memory()?.query_row("SELECT strftime('%Y-%m-%dT%H:%M:%fZ', 'now')", [], |l| l.get(0))?)
 }
 

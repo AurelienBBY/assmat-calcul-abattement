@@ -437,7 +437,7 @@ fn essayer_des_copies_ne_perd_jamais_les_donnees_d_origine() {
             assert_eq!(a.etat().0.prenom.as_str(), n);
             let etats = a.etats();
             assert_eq!(etats.iter().filter(|e| e.dernier).count(), 1, "tour {tour}, {n}");
-            assert!(etats.len() <= 5, "place bornée : {}", etats.len());
+            assert!(etats.len() <= 6, "chaque contenu une seule fois : {}", etats.len());
         }
     }
     // Un essai suivi d'une saisie : cette saisie n'est dans aucune copie, son état reste aussi.
@@ -447,8 +447,8 @@ fn essayer_des_copies_ne_perd_jamais_les_donnees_d_origine() {
         a.restaurer(&format!("{n}.abbmat")).unwrap();
     }
     let etats = a.etats();
-    let inconnus: Vec<_> = etats.iter().filter(|e| !e.dans_une_copie && e.resume.is_some()).collect();
-    assert_eq!(inconnus.len(), 2, "l'origine et la saisie");
+    let garde = |prenom: &str| etats.iter().find(|e| e.resume.as_ref().is_some_and(|r| r.prenom == prenom)).unwrap();
+    let inconnus = [garde("saisie"), garde(origine.0.prenom.as_str())];
     assert!(inconnus.iter().all(|e| e.garde_le.starts_with("20") && e.octets > 0));
     assert!(etats.iter().any(|e| e.resume.is_none()), "un fichier illisible est montré, pas effacé");
     let remettre = |r: &str| Base::remettre_etat(&mut None, &a.donnees(), &a.travail(), r);
@@ -462,6 +462,24 @@ fn essayer_des_copies_ne_perd_jamais_les_donnees_d_origine() {
     let dernier = a.etats().into_iter().find(|e| e.dernier).unwrap();
     a.base().oublier_etat(&a.donnees(), &dernier.reference).unwrap();
     assert!(!a.annuler());
+}
+
+#[test]
+fn copie_remplacee_par_une_autre_du_meme_nom() {
+    let a = Poste::avec(&nomme(&dossier_b(), "matin"), None, &[]);
+    for n in ["b", "c", "d", "e"] {
+        let autre = Poste::avec(&nomme(&dossier_b(), n), None, &[]);
+        autre.copier("x.abbmat").unwrap();
+        fs::copy(autre.cle("x.abbmat"), a.cle(&format!("{n}.abbmat"))).unwrap();
+    }
+    a.copier("jour.abbmat").unwrap();
+    a.restaurer("b.abbmat").unwrap();
+    // Même nom, le même jour : la copie du matin n'existe plus.
+    a.copier("jour.abbmat").unwrap();
+    for n in ["c", "d", "e", "b"] {
+        a.restaurer(&format!("{n}.abbmat")).unwrap();
+    }
+    assert!(a.etats().iter().any(|e| e.resume.as_ref().is_some_and(|r| r.prenom == "matin")));
 }
 
 #[test]

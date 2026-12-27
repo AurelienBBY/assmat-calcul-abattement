@@ -59,11 +59,11 @@ export const EXIGENCES_COPIES: readonly { readonly nom: string; readonly verifie
     await g.deposer("m.abbmat", "autre", "a.abbmat"); await g.doubleCliquer("m.abbmat"); await g.doubleCliquer("a.abbmat"); await refuse(c.demandee(), "autre"); const o = rendu(await c.demandee()); assert.equal(o.nomFichier, "a.abbmat"); assert.equal(await c.demandee(), null); assert.deepEqual(await etat(s), b);
     await c.restaurer(o.ref); assert.notDeepEqual(await etat(s), b);
   } },
-  { nom: "données d'avant : gardées tant qu'aucune copie ne les contient, chacune une fois", verifier: async ({ s, c, g }) => {
+  { nom: "données d'avant : jamais effacées d'office, chaque contenu une seule fois", verifier: async ({ s, c, g }) => {
     const nommer = async (prenom: string) => { await s.ecrireIdentite({ prenom, nom: "", employeur: "" }); };
     const refs: string[] = []; for (const n of ["1", "2", "3", "4"]) { await nommer(n); await g.choisir(`${n}.abbmat`); await c.faire(); refs.push(rendu(await c.choisir()).ref); }
     await nommer("origine"); assert.deepEqual(await c.etats(), []); for (let i = 0; i < 3; i++) for (const r of refs) await c.restaurer(r);
-    let l = await c.etats(); assert.equal(l[0]?.dernier, true); assert.ok(l.length <= 4, String(l.length)); assert.deepEqual(l.map((e) => e.resume?.prenom).filter((n) => n === "origine"), ["origine"]); assert.equal(l.find((e) => e.resume?.prenom === "origine")?.dansUneCopie, false); assert.ok(l.every((e) => e.octets > 0 && e.gardeLe && (e.resume?.prenom === "origine" || e.dansUneCopie)));
+    let l = await c.etats(); assert.equal(l[0]?.dernier, true); assert.equal(l.length, 4, "1, 2, 3 et origine ; 4 est ici"); assert.deepEqual(l.map((e) => e.resume?.prenom).filter((n) => n === "origine"), ["origine"]); assert.ok(l.every((e) => e.octets > 0 && e.gardeLe));
     await c.remettreEtat(l.find((e) => e.resume?.prenom === "origine")?.ref ?? ""); assert.equal((await s.lireDossier()).prenom, "origine"); await refuse(c.remettreEtat("0"), "introuvable"); await refuse(c.oublierEtat("0"), "introuvable");
     l = await c.etats(); assert.ok(!l.some((e) => e.resume?.prenom === "origine"), "ce qui est ici n'est pas gardé en double"); assert.equal(l.find((e) => e.dernier)?.resume?.prenom, "4"); await c.oublierEtat(l.find((e) => e.dernier)?.ref ?? ""); assert.equal(await c.annulerRestauration(), false);
   } },

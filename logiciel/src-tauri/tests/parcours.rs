@@ -310,28 +310,101 @@ fn double_clic_avant_que_la_page_soit_prete() {
     assert_eq!(json(encore.demander("copie_derniere", InvokeBody::default(), None).unwrap()), faite);
 }
 
-#[test]
-fn dossier_de_l_ancien_outil_prepare_sans_rien_remplacer() {
+/// Un dossier de copie, comme l'ancien outil le laisse juste après qu'on l'a choisi.
+fn dossier_ancien() -> (tempfile::TempDir, PathBuf, PathBuf) {
     let lieu = tempfile::tempdir().unwrap();
     let (donnees, copies) = (lieu.path().join("données"), lieu.path().join("Copie de secours"));
     for d in [&donnees, &copies] {
         std::fs::create_dir(d).unwrap();
     }
-    let logiciel = Logiciel::demarrer(donnees.clone());
-    let preparer = |annees: Value| logiciel.demander("copie_preparer_dossier", InvokeBody::Json(json!({ "annees": annees })), None);
-    std::fs::write(donnees.join("essai-choix.txt"), "").unwrap();
-    assert_eq!(json(preparer(json!([2025])).unwrap()), Value::Null);
     std::fs::write(donnees.join("essai-choix.txt"), copies.to_str().unwrap()).unwrap();
-    std::fs::write(copies.join("abattement-assmat-2025.json"), "vraie copie").unwrap();
-    assert_eq!(json(preparer(json!([2025, 2026])).unwrap()), json!({ "nom": "Copie de secours", "crees": 3 }));
-    assert_eq!(json(preparer(json!([2025, 2026])).unwrap())["crees"], 0);
-    assert_eq!(std::fs::read(copies.join("abattement-assmat-2025.json")).unwrap(), b"vraie copie");
+    std::fs::write(copies.join("abattement-assmat-2025.json"), VRAIE).unwrap();
+    (lieu, donnees, copies)
+}
+const VRAIE: &str = r#"{"format":"abmat-year","version":2,"year":2025,"months":{"0":{}}}"#;
+fn preparer(logiciel: &Logiciel, annees: Value) -> Result<Value, Value> {
+    logiciel.demander("copie_preparer_dossier", InvokeBody::Json(json!({ "annees": annees })), None).map(json)
+}
+fn noms(d: &Path) -> Vec<String> {
+    let mut l: Vec<_> = std::fs::read_dir(d).unwrap().map(|f| f.unwrap().file_name().into_string().unwrap()).collect();
+    l.sort();
+    l
+}
+
+#[test]
+fn dossier_de_l_ancien_outil_prepare_sans_rien_remplacer() {
+    let (lieu, donnees, copies) = dossier_ancien();
+    let logiciel = Logiciel::demarrer(donnees.clone());
+    std::fs::write(copies.join("photo.jpg"), "autre chose").unwrap();
+    assert_eq!(preparer(&logiciel, json!([2026, 2025])).unwrap(), json!({ "nom": "Copie de secours", "crees": 3, "dejaLa": [2025], "aRetirer": [] }));
+    assert_eq!(preparer(&logiciel, json!([2026, 2025])).unwrap()["crees"], 0);
+    assert_eq!(noms(&copies), ["abattement-assmat-2025-fiches.json", "abattement-assmat-2025.json", "abattement-assmat-2026-fiches.json", "abattement-assmat-2026.json", "photo.jpg"]);
+    assert_eq!(std::fs::read_to_string(copies.join("abattement-assmat-2025.json")).unwrap(), VRAIE);
     let lire = |nom: &str| serde_json::from_slice::<Value>(&std::fs::read(copies.join(nom)).unwrap()).unwrap();
-    let (mut a, mut f) = (lire("abattement-assmat-2026.json"), lire("abattement-assmat-2026-fiches.json"));
-    assert!(a["demandeLe"].take().as_str().unwrap().ends_with('Z') && f["demandeLe"].take().is_string());
-    assert_eq!(a, json!({ "format": "abmat-year", "version": 2, "year": 2026, "months": {}, "demande": true, "demandeLe": null }));
-    assert_eq!(f, json!({ "format": "abmat-fiches", "version": 1, "year": 2026, "photos": {}, "demande": true, "demandeLe": null }));
-    assert!(preparer(json!([1999])).is_err());
+    assert_eq!(lire("abattement-assmat-2026.json"), json!({ "format": "abmat-year", "version": 2, "year": 2026, "months": {}, "demande": true }));
+    assert_eq!(lire("abattement-assmat-2026-fiches.json"), json!({ "format": "abmat-fiches", "version": 1, "year": 2026, "photos": {}, "demande": true }));
+    assert!(preparer(&logiciel, json!([1999])).is_err());
+    std::fs::write(donnees.join("essai-choix.txt"), "").unwrap();
+    assert_eq!(preparer(&logiciel, json!([2026])).unwrap(), Value::Null);
+    // Mauvais dossier, ou dossier parti : rien n'est écrit.
+    let vide = lieu.path().join("Images");
+    std::fs::create_dir(&vide).unwrap();
+    std::fs::write(donnees.join("essai-choix.txt"), vide.to_str().unwrap()).unwrap();
+    assert_eq!(preparer(&logiciel, json!([2026])).unwrap_err()["code"], "introuvable");
+    assert!(noms(&vide).is_empty());
     std::fs::write(donnees.join("essai-choix.txt"), lieu.path().join("absent").to_str().unwrap()).unwrap();
-    assert_eq!(preparer(json!([2026])).unwrap_err()["code"], "lecture-seule");
+    assert_eq!(preparer(&logiciel, json!([2026])).unwrap_err()["code"], "lecture-seule");
+}
+
+#[test]
+fn fichiers_qui_generaient_l_ancien_outil_nommes_avant() {
+    let (_lieu, donnees, copies) = dossier_ancien();
+    let logiciel = Logiciel::demarrer(donnees);
+    // Un mois seul : l'ancien outil le reprendrait même s'il est plus ancien que le sien.
+    for (nom, texte) in [("abc.json", "{}"), ("mois.json", r#"{"year":2025,"monthIndex":3,"days":{}}"#), ("abattement-assmat-2021.json", ""), ("coupé.json", &VRAIE[..30])] {
+        std::fs::write(copies.join(nom), texte).unwrap();
+    }
+    let avant = noms(&copies);
+    let r = preparer(&logiciel, json!([2026, 2025])).unwrap();
+    assert_eq!((r["crees"].clone(), r["aRetirer"].clone()), (json!(0), json!(["abattement-assmat-2021.json", "abc.json", "coupé.json", "mois.json"])));
+    assert_eq!(noms(&copies), avant, "rien n'est posé tant qu'ils sont là");
+}
+
+#[cfg(target_os = "linux")]
+#[test]
+fn dossier_plein_sans_reste() {
+    const ROLE: &str = "ABASSMAT_ESSAI_DOSSIER";
+    if let Some(lieu) = std::env::var_os(ROLE).map(PathBuf::from) {
+        let copies = lieu.join("Copie de secours");
+        std::fs::write(copies.join("abattement-assmat-2025.json"), VRAIE).unwrap();
+        std::fs::File::create(copies.join("bourre")).unwrap().set_len(0).unwrap();
+        while std::fs::File::options().append(true).open(copies.join("bourre")).and_then(|mut f| std::io::Write::write_all(&mut f, &[0; 4096])).is_ok() {}
+        let e = preparer(&Logiciel::demarrer(lieu.join("données")), json!([2026])).unwrap_err();
+        assert_eq!(e["code"], "disque-plein");
+        assert_eq!(noms(&copies), ["abattement-assmat-2025.json", "bourre"]);
+        println!("PLEIN VU");
+        return;
+    }
+    let (lieu, _, copies) = dossier_ancien();
+    let mut c = std::process::Command::new("unshare");
+    c.args(["-rm", "sh", "-c", r#"mount -t tmpfs -o size=64k tmpfs "$1" || exit 77; shift; exec "$@""#, "sh"]).arg(copies);
+    let r = c.arg(std::env::current_exe().unwrap()).args(["--exact", "dossier_plein_sans_reste", "--nocapture"]).env(ROLE, lieu.path()).output().unwrap();
+    if r.status.code() == Some(77) {
+        println!("petit disque impossible ici");
+        return;
+    }
+    let dit = String::from_utf8_lossy(&r.stdout);
+    assert!(r.status.success() && (dit.contains("PLEIN VU") || !dit.contains("running")), "{dit}{}", String::from_utf8_lossy(&r.stderr));
+}
+
+#[test]
+fn navigation_a_effacer_reprise_apres_une_coupure() {
+    let dossier = tempfile::tempdir().unwrap();
+    let repere = dossier.path().join("navigation.a-effacer");
+    let logiciel = Logiciel::demarrer(dossier.path().into());
+    logiciel.demander("tout_effacer", InvokeBody::default(), None).unwrap();
+    assert!(!repere.exists());
+    std::fs::write(&repere, "").unwrap();
+    abassmat_lib::reprendre_navigation(logiciel.app.handle());
+    assert!(!repere.exists());
 }

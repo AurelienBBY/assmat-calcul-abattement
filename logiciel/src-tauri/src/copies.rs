@@ -12,13 +12,14 @@ use tauri::{AppHandle, Emitter, Manager, Runtime, State, WebviewWindow};
 use tauri_plugin_dialog::{DialogExt, FileDialogBuilder, FilePath};
 
 use crate::base::modele::NumeroAnnee;
-use crate::base::{controler, livrer, maintenant, nom_propose, noter, Base, Code, CopieFaite, Erreur, EtatGarde, Preparee, ResumeCopie, Resultat, Suivi};
+use crate::base::{controler, livrer, derniere_copie, nom_propose, noter, noter_copie, Base, Code, CopieFaite, Erreur, EtatGarde, Preparee, ResumeCopie, Resultat};
 use crate::commandes::{signaler, Etat};
 
 const EXTENSION: &str = "abbmat";
 /// Écouté par src/stockage/copies-tauri.ts.
 const DEMANDE: &str = "copie-demandee";
 const PROVISOIRE: &str = "provisoire";
+const NAVIGATION: &str = "navigation.a-effacer";
 
 #[derive(Default)]
 pub struct Copies {
@@ -129,7 +130,7 @@ pub fn copie_faire<R: Runtime>(fenetre: WebviewWindow<R>, etat: State<'_, Etat>,
     let _ = fs::remove_file(&p.fichier);
     let faite = r?;
     // La copie est bonne même si sa date ne peut pas être notée.
-    if Suivi::noter(dossier, &p.contenu, Some(&faite)).is_err() {
+    if noter_copie(dossier, &faite).is_err() {
         noter(dossier, "date de la dernière copie non notée");
     }
     Ok(Some(faite))
@@ -137,7 +138,7 @@ pub fn copie_faire<R: Runtime>(fenetre: WebviewWindow<R>, etat: State<'_, Etat>,
 
 #[tauri::command(async)]
 pub fn copie_derniere(etat: State<'_, Etat>) -> Resultat<Option<CopieFaite>> {
-    Ok(Suivi::lire(etat.dossier()?).derniere)
+    Ok(derniere_copie(etat.dossier()?))
 }
 
 fn ouvrir(etat: &Etat, copies: &Copies, fichier: &Path) -> Resultat<CopieOuverte> {
@@ -217,51 +218,156 @@ pub fn copie_oublier_etat(etat: State<'_, Etat>, copies: State<'_, Copies>, refe
 
 /// Les copies ouvertes partent aussi : elles contiennent les mêmes données.
 #[tauri::command(async)]
-pub fn tout_effacer(etat: State<'_, Etat>, copies: State<'_, Copies>) -> Resultat<()> {
+pub fn tout_effacer<R: Runtime>(fenetre: WebviewWindow<R>, etat: State<'_, Etat>, copies: State<'_, Copies>) -> Resultat<()> {
     let mut ouvertes = prendre(&copies.ouvertes);
     ouvertes.clear();
     prendre(&copies.demandees).clear();
-    etat.agir("tout_effacer", |base, dossier| {
+    // Écrit avant d'effacer : après une coupure, l'ouverture suivante finira aussi ce côté-là.
+    let repere = etat.dossier()?.join(NAVIGATION);
+    fs::write(&repere, "")?;
+    let r = etat.agir("tout_effacer", |base, dossier| {
         let base = Mutex::new(base);
         avec_place(dossier, &mut ouvertes, "", |_, lieu| Base::tout_effacer(&mut prendre(&base), dossier, lieu))
-    })
+    });
+    // Un échec peut laisser les données entières : la navigation reste alors aussi.
+    let intactes = r.is_err()
+        && etat.avec("tout_effacer", |b| b.lire_dossier()).map_or(true, |d| !(d.mois.is_empty() && d.enfants.is_empty() && d.prenom.as_str().is_empty()));
+    if intactes {
+        let _ = fs::remove_file(&repere);
+    } else {
+        finir_navigation(&fenetre, &repere);
+    }
+    r
+}
+
+/// La page garde un brouillon de première ouverture, prénoms compris, dans les fichiers du navigateur intégré.
+/// Ils sont vidés par lui-même : la fenêtre continue de servir.
+fn finir_navigation<R: Runtime>(fenetre: &WebviewWindow<R>, repere: &Path) {
+    match fenetre.clear_all_browsing_data() {
+        Ok(()) => {
+            let _ = fs::remove_file(repere);
+        }
+        Err(_) => {
+            if let Some(dossier) = repere.parent() {
+                noter(dossier, "données de navigation à effacer à la prochaine ouverture");
+            }
+        }
+    }
+}
+/// À l'ouverture, si le premier passage n'est pas allé au bout.
+pub fn reprendre_navigation<R: Runtime>(app: &AppHandle<R>) {
+    let Ok(repere) = app.state::<Etat>().dossier().map(|d| d.join(NAVIGATION)) else { return };
+    if let (true, Some(fenetre)) = (repere.exists(), app.get_webview_window("main")) {
+        finir_navigation(&fenetre, &repere);
+    }
 }
 
 // --- Dossier de copie de l'ancien outil
 
 #[derive(Serialize)]
+#[serde(rename_all = "camelCase")]
 pub struct DossierPrepare {
     nom: String,
     crees: u32,
+    /// Années dont l'ancien outil a déjà écrit les présences ici.
+    deja_la: Vec<i64>,
+    /// Fichiers qui feraient échouer l'ancien outil, ou lui feraient reprendre un mois plus ancien : rien n'est posé.
+    a_retirer: Vec<String>,
+}
+
+fn dossier_refuse(e: &std::io::Error) -> Erreur {
+    use std::io::ErrorKind::{QuotaExceeded, StorageFull};
+    let cause = format!("dossier : {:?}, système {:?}", e.kind(), e.raw_os_error());
+    if matches!(e.kind(), StorageFull | QuotaExceeded) {
+        return Erreur::nouvelle(Code::DisquePlein, "Il n'y a plus de place dans ce dossier. Libérez de la place, puis recommencez. Vos fichiers n'ont pas changé.", cause);
+    }
+    Erreur::nouvelle(Code::LectureSeule, "Impossible d'écrire dans ce dossier. Vérifiez que c'est bien celui de la copie de secours, puis recommencez.", cause)
+}
+
+/// Une copie d'année ou de photos de l'ancien outil. Un mois seul (très ancien format) y serait repris sans regarder
+/// sa date, et tout autre fichier arrêterait la reprise : `None`.
+fn copie_ancienne(texte: &[u8]) -> Option<(i64, bool)> {
+    let v: serde_json::Value = serde_json::from_slice(texte.strip_prefix(b"\xef\xbb\xbf").unwrap_or(texte)).ok()?;
+    let annee = v["year"].as_i64()?;
+    match v["format"].as_str()? {
+        "abmat-year" => Some((annee, v["demande"] != true)),
+        "abmat-fiches" if v["photos"].is_object() => Some((annee, false)),
+        _ => None,
+    }
+}
+
+/// Le fichier n'apparaît sous son nom que complet, et jamais à la place d'un autre.
+fn poser_demande(lieu: &Path, nom: &str, texte: &str) -> std::io::Result<u32> {
+    let vers = lieu.join(nom);
+    if vers.try_exists()? {
+        return Ok(0);
+    }
+    let partiel = lieu.join("abassmat-demande.partiel");
+    let r = fs::File::create(&partiel).and_then(|mut f| f.write_all(texte.as_bytes()).and_then(|()| f.sync_all())).and_then(|()| {
+        // Un lien échoue si le nom est pris, même depuis un instant ; un changement de nom, lui, remplacerait.
+        match fs::hard_link(&partiel, &vers) {
+            Err(e) if e.kind() == std::io::ErrorKind::AlreadyExists => Ok(0),
+            Ok(()) => Ok(1),
+            Err(_) if vers.try_exists()? => Ok(0),
+            Err(_) => fs::rename(&partiel, &vers).map(|()| 1),
+        }
+    });
+    let _ = fs::remove_file(&partiel);
+    r
 }
 
 /// L'ancien outil n'écrit les photos d'une année dans son dossier que lorsqu'une photo change, ou lorsqu'il relit un
 /// fichier de photos de cette année. On y pose donc les fichiers qui manquent, vides et marqués `demande` : relus par
-/// « Reprendre une copie (fichier) », il les remplace par les vrais. Un fichier déjà là n'est jamais touché.
+/// « Reprendre une copie (fichier) », ils n'ajoutent, ne changent et ne suppriment rien chez lui, et il les remplace
+/// par les vrais.
 #[tauri::command(async)]
 pub fn copie_preparer_dossier<R: Runtime>(fenetre: WebviewWindow<R>, etat: State<'_, Etat>, annees: Vec<NumeroAnnee>) -> Resultat<Option<DossierPrepare>> {
     let dossier = etat.dossier()?;
     let choix = choix_d_essai(dossier, None).unwrap_or_else(|| {
         chemin(fenetre.dialog().file().set_parent(&fenetre).set_title("Dossier de la copie de secours").blocking_pick_folder())
     });
-    let Some(lieu) = choix else { return Ok(None) };
-    let poser = |nom: String, texte: String| -> std::io::Result<u32> {
-        match fs::File::options().write(true).create_new(true).open(lieu.join(nom)) {
-            Ok(mut f) => f.write_all(texte.as_bytes()).map(|()| 1),
-            Err(e) if e.kind() == std::io::ErrorKind::AlreadyExists => Ok(0),
-            Err(e) => Err(e),
+    choix.map(|lieu| signaler(dossier, "copie_preparer_dossier", preparer_dossier(&lieu, &annees))).transpose()
+}
+
+fn preparer_dossier(lieu: &Path, annees: &[NumeroAnnee]) -> Resultat<DossierPrepare> {
+    let (mut deja_la, mut a_retirer, mut reconnus) = (Vec::new(), Vec::new(), 0);
+    for f in fs::read_dir(lieu).map_err(|e| dossier_refuse(&e))? {
+        let f = f.map_err(|e| dossier_refuse(&e))?;
+        let (chemin, nom) = (f.path(), f.file_name().to_string_lossy().into_owned());
+        if !chemin.extension().is_some_and(|e| e.eq_ignore_ascii_case("json")) || nom.starts_with('.') || chemin.is_dir() {
+            continue;
         }
-    };
-    let le = maintenant()?;
-    let mut crees = 0;
-    for a in annees.iter().map(|a| a.valeur()) {
-        let r = poser(format!("abattement-assmat-{a}.json"), format!(r#"{{"format":"abmat-year","version":2,"year":{a},"months":{{}},"demande":true,"demandeLe":"{le}"}}"#))
-            .and_then(|n| Ok(n + poser(format!("abattement-assmat-{a}-fiches.json"), format!(r#"{{"format":"abmat-fiches","version":1,"year":{a},"photos":{{}},"demande":true,"demandeLe":"{le}"}}"#))?));
-        crees += signaler(dossier, "copie_preparer_dossier", r.map_err(|e| {
-            Erreur::nouvelle(Code::LectureSeule, "Impossible d'écrire dans ce dossier. Choisissez le dossier de la copie de secours de l'ancien outil.", format!("dossier : {:?}", e.kind()))
-        }))?;
+        match fs::read(&chemin).ok().as_deref().and_then(copie_ancienne) {
+            Some((annee, vraie)) => {
+                reconnus += 1;
+                deja_la.extend(vraie.then_some(annee));
+            }
+            None => a_retirer.push(nom),
+        }
     }
-    Ok(Some(DossierPrepare { nom: lieu.file_name().map(|n| n.to_string_lossy().into_owned()).unwrap_or_default(), crees }))
+    deja_la.sort_unstable();
+    deja_la.dedup();
+    a_retirer.sort();
+    if reconnus == 0 {
+        return Err(Erreur::nouvelle(
+            Code::Introuvable,
+            "Ce dossier ne contient aucun fichier de l'ancien outil. Choisissez celui où se trouvent les fichiers « abattement-assmat-… ».",
+            "",
+        ));
+    }
+    let mut crees = 0;
+    if a_retirer.is_empty() {
+        for a in annees.iter().map(|a| a.valeur()) {
+            for (nom, texte) in [
+                (format!("abattement-assmat-{a}.json"), format!(r#"{{"format":"abmat-year","version":2,"year":{a},"months":{{}},"demande":true}}"#)),
+                (format!("abattement-assmat-{a}-fiches.json"), format!(r#"{{"format":"abmat-fiches","version":1,"year":{a},"photos":{{}},"demande":true}}"#)),
+            ] {
+                crees += poser_demande(lieu, &nom, &texte).map_err(|e| dossier_refuse(&e))?;
+            }
+        }
+    }
+    let nom = lieu.file_name().map(|n| n.to_string_lossy().into_owned()).unwrap_or_default();
+    Ok(DossierPrepare { nom, crees, deja_la, a_retirer })
 }
 
 // --- Double-clic sur une copie. Rien n'est restauré ici : la fenêtre demande toujours confirmation.

@@ -2,10 +2,11 @@
 import { FichierNonReconnu, type Avertissement } from "../../../bascule/ancien-outil.ts";
 import { trier, type FichierChoisi, type Tri } from "../../../bascule/fichiers.ts";
 import type { Ecart } from "../../../bascule/fusion.ts";
-import { classerPhotos, decoderPhotos, lieuPhoto, photosManquantes, photosVues, SANS_PHOTO, type EcartPhoto, type PhotoAncienne, type TriPhotos } from "../../../bascule/photos.ts";
+import { classerPhotos, clePhoto, decoderPhotos, lieuPhoto, photosManquantes, photosVues, SANS_PHOTO, type EcartPhoto, type LieuPhoto, type PhotoAncienne, type TriPhotos } from "../../../bascule/photos.ts";
 import { anneesADemander, appliquer, comparer, planifier, sansDouteDeclaree, type AnneeComparee, type Plan } from "../../../bascule/plan.ts";
-import { estDeclaree } from "../../../core/contexte.ts";
+import { estDeclaree, vivants } from "../../../core/contexte.ts";
 import type { Dossier } from "../../../core/modele.ts";
+import type { DossierAncien } from "../../../stockage/copies.ts";
 import { ErreurStockage, type PhotoReprise } from "../../../stockage/contrat.ts";
 import type { Etat } from "../../etat.svelte.ts";
 import { PhotoRefusee, preparer } from "../../saisie/fiche/photo.ts";
@@ -15,9 +16,9 @@ export type EtapeReprise = "fichiers" | "photos" | "declarees" | "ecarts" | "com
 /** Un fichier de photos d'une année pleine pèse une dizaine de mégaoctets. */
 const FICHIER_MAX = 300 * 1024 * 1024;
 const VIDE: Tri = trier([]);
-/** Années préparées dans le dossier de l'ancien outil : bien plus qu'il n'en a connu. */
-const ANNEES_PREPAREES = 8;
-export interface Resultat { readonly mois: number; readonly photos: number; readonly echecs: readonly string[] }
+/** Première année proposée : l'ancien outil ne connaît pas de SMIC avant. */
+const PREMIERE_ANNEE = 2023;
+export interface Resultat { readonly mois: number; readonly photos: number; readonly echecs: readonly string[]; /** Ce que le logiciel contient pour chaque année des fichiers. */ readonly annees: readonly { readonly annee: number; readonly mois: number; readonly photos: number }[] }
 
 export class RepriseEnCours {
   readonly #etat: Etat;
@@ -25,8 +26,9 @@ export class RepriseEnCours {
   tri = $state.raw<Tri>(VIDE);
   /** Aide « Où trouver ces fichiers ? » dépliée. */
   aide = $state(false);
-  /** Nom du dossier préparé pour l'ancien outil. */
-  prepare = $state("");
+  /** Dossier préparé pour l'ancien outil. */
+  prepare = $state.raw<DossierAncien | null>(null);
+  premiereAnnee = $state(PREMIERE_ANNEE);
   /** « Il n'y a pas de photos dans l'ancien outil » : réponse donnée, redite à la vérification. */
   sansPhotosDit = $state(false);
   /** Photos annoncées par une reprise interrompue. */
@@ -54,7 +56,12 @@ export class RepriseEnCours {
   constructor(etat: Etat) { this.#etat = etat; }
 
   get aDemander(): number[] { return anneesADemander(this.tri.annees, this.#etat.dossier); }
-  get aDesDonnees(): boolean { return this.tri.copies.length > 0 || this.tri.photos.length > 0; }
+  /** Pourquoi « Continuer » ne sert encore à rien ; vide si l'on peut continuer. */
+  get empechement(): string {
+    const l = this.tri.enAttente;
+    if (l.length) return `L'ancien outil n'a pas encore écrit ${l.length > 1 ? "les années" : "l'année"} ${l.join(", ")}. Sans cela, des mois et des photos manqueraient. Dans l'ancien outil, faire « Reprendre une copie (fichier) » en prenant tous les fichiers du dossier. Ensuite, choisir de nouveau tous les fichiers ici.`;
+    return this.tri.copies.length || this.tri.photos.length ? "" : "Le bouton « Continuer » sera disponible une fois les fichiers choisis.";
+  }
   /** Une année déclarée ici ne bouge plus, ses photos non plus. */
   figee(annee: number): boolean { return estDeclaree(this.#etat.dossier.annees, annee); }
   get photosAChoisir(): readonly EcartPhoto[] { return this.photos.aDecider; }
@@ -70,7 +77,7 @@ export class RepriseEnCours {
 
   recommencer(): void {
     this.#tour++; this.#fichiers = []; this.#pretes = null; this.#vu = null;
-    this.etape = "fichiers"; this.tri = VIDE; this.illisibles = []; this.declarees = new Set(); this.plan = null; this.photos = SANS_PHOTO; this.avertissementsPhotos = []; this.anciens = new Set(); this.travail = ""; this.erreur = ""; this.resultat = null; this.aide = false; this.prepare = ""; this.sansPhotosDit = false; this.manquantes = 0;
+    this.etape = "fichiers"; this.tri = VIDE; this.illisibles = []; this.declarees = new Set(); this.plan = null; this.photos = SANS_PHOTO; this.avertissementsPhotos = []; this.anciens = new Set(); this.travail = ""; this.erreur = ""; this.resultat = null; this.aide = false; this.prepare = null; this.premiereAnnee = PREMIERE_ANNEE; this.sansPhotosDit = false; this.manquantes = 0;
   }
 
   /** À l'ouverture : une reprise précédente a pu s'arrêter au milieu des photos. */
@@ -83,8 +90,8 @@ export class RepriseEnCours {
   /** Pose dans le dossier de copie les fichiers qui demandent à l'ancien outil d'y écrire toutes ses années et ses photos. */
   async preparer(): Promise<void> {
     const c = this.#etat.copies, an = this.#etat.instant.getFullYear(); if (!c || this.travail) return;
-    this.erreur = ""; this.travail = "Préparation du dossier…";
-    try { const r = await c.preparerDossierAncien(Array.from({ length: ANNEES_PREPAREES }, (_, i) => an - i)); if (r) this.prepare = r.nom; } catch (e) { this.erreur = phraseErreur(e); }
+    this.erreur = ""; this.prepare = null; this.travail = "Préparation du dossier…";
+    try { const r = await c.preparerDossierAncien(Array.from({ length: Math.max(1, an + 2 - this.premiereAnnee) }, (_, i) => an + 1 - i)); if (r) this.prepare = r; } catch (e) { this.erreur = phraseErreur(e); }
     this.travail = "";
   }
   async ajouter(liste: readonly File[]): Promise<void> {
@@ -96,8 +103,10 @@ export class RepriseEnCours {
       try { neufs.push({ nom: f.name, texte: await f.text() }); } catch { rates.push({ nom: f.name, raison: "Fichier illisible : le copier sur l'ordinateur, puis recommencer." }); }
     }
     if (tour !== this.#tour) return;
+    // Un fichier vide de demande, choisi trop tôt, laisse la place au vrai du même nom.
+    const remplies = new Set(this.tri.fichiers.flatMap((f) => (f.genre === "attente" ? [f.nom] : [])));
     // Choisi une seconde fois : le même fichier ne compte qu'une fois.
-    this.#garder([...this.#fichiers, ...neufs.filter((n) => !this.#fichiers.some((f) => f.nom === n.nom && f.texte === n.texte))]);
+    this.#garder([...this.#fichiers, ...neufs.filter((n) => !this.#fichiers.some((f) => f.nom === n.nom && f.texte === n.texte))].filter((f, i, l) => !(remplies.has(f.nom) && l.some((x, j) => j > i && x.nom === f.nom))));
     this.illisibles = rates; this.travail = "";
   }
   retirer(rang: number): void { this.#garder(this.#fichiers.filter((_, i) => i !== rang)); }
@@ -112,7 +121,7 @@ export class RepriseEnCours {
 
   // --- Étapes
   async suivante(): Promise<void> {
-    if (this.travail) return;
+    if (this.travail || (this.etape === "fichiers" && this.empechement)) return;
     if (this.etape === "fichiers" && this.tri.sansPhotos.length && !this.sansPhotosDit) this.etape = "photos";
     else if (this.etape === "fichiers" || this.etape === "photos") { if (this.aDemander.length) this.etape = "declarees"; else await this.#controler(); }
     else if (this.etape === "declarees") await this.#controler();
@@ -164,12 +173,15 @@ export class RepriseEnCours {
     return { bonnes, refus };
   }
 
+  /** Le fichier de photos de cette année est là, sans cette photo. */
+  #disparue(p: LieuPhoto): boolean { return this.tri.annees.some((a) => a.annee === p.annee && a.photos !== null) && !this.tri.photos.some((x) => x.annee === p.annee && x.cle === clePhoto(p)); }
+
   /** Les données d'abord, en une fois ; puis chaque photo. Une photo ratée est dite, et revient à la prochaine reprise. */
   async enregistrer(): Promise<void> {
     if (this.travail || this.etape !== "comparaison") return;
     const etat = this.#etat, tour = this.#tour;
     if (this.#vu !== etat.dossier) { await this.#controler(); if (!this.erreur) this.erreur = "Les données d'ici ont changé entre-temps. Vérifier de nouveau, puis confirmer."; return; }
-    const { plan, final, photosAPrendre: photos, photosASupprimer: supprimees, moisRepris: mois } = this, vues = photosVues(plan?.remplaceExemple ? [] : this.#vues, this.photos, this.anciens), echecs: string[] = [];
+    const { plan, final, photosAPrendre: photos, photosASupprimer: supprimees, moisRepris: mois } = this, vues = photosVues(plan?.remplaceExemple ? [] : this.#vues, this.photos, this.anciens, (p) => this.#disparue(p)), echecs: string[] = [];
     this.erreur = ""; this.travail = "Enregistrement…";
     const ok = await etat.enregistrer(final, async (s) => {
       await s.enregistrerReprise(final, plan?.base ?? null, vues);
@@ -192,6 +204,7 @@ export class RepriseEnCours {
     if (tour !== this.#tour) { if (ok) etat.message = { texte: `Reprise terminée : ${mois} mois, ${n} photos.` }; return; } // fenêtre remplacée par une copie ouverte entre-temps
     this.travail = "";
     if (!ok) { this.erreur = "Rien n'a été repris. Les données d'ici n'ont pas changé."; this.#vu = null; return; }
-    this.resultat = { mois, photos: n, echecs }; this.etape = "resultat";
+    const d = etat.dossier, annees = this.tri.annees.map(({ annee }) => ({ annee, mois: vivants(d.mois).filter((m) => m.annee === annee).length, photos: etat.photos.filter((p) => p.annee === annee).length }));
+    this.resultat = { mois, photos: n, echecs, annees }; this.etape = "resultat";
   }
 }

@@ -16,13 +16,11 @@ use super::modele::Reglages;
 use super::ouverture::{
     a_cote, effacer, graver, insister, longueur, mettre_les_restes_de_cote, prendre_verrou, COPIE_EN_COURS, FICHIER, MONTEES, TEMOIN, VERROU,
 };
-use super::{lecture, noter, photos, Base, Code, Erreur, ResumeCopie, Resultat, Suivi};
+use super::{lecture, noter, photos, Base, Code, Erreur, ResumeCopie, Resultat};
 
 /// Suivi d'un numéro, et non d'une date : l'horloge de l'ordinateur peut reculer.
 const AVANT: &str = "donnees-avant-restauration-";
 const ABIMEES: &str = "donnees-abimees-";
-/// États gardés dont le contenu est aussi dans une copie connue. Les autres ne sont jamais effacés d'office.
-const RETROUVABLES_GARDES: usize = 2;
 /// La première, et les deux dernières.
 const ABIMEES_GARDEES: usize = 3;
 
@@ -45,8 +43,6 @@ pub struct EtatGarde {
     pub octets: u64,
     /// Celui d'avant la toute dernière restauration.
     pub dernier: bool,
-    /// Le même contenu est dans une copie faite ou ouverte sur cet ordinateur.
-    pub dans_une_copie: bool,
     /// `None` : ce fichier ne se lit plus.
     pub resume: Option<ResumeCopie>,
 }
@@ -150,10 +146,6 @@ impl Base {
         }
         graver(dossier)?;
         let b = base.insert(Self::demarrer_avec(verrou, dossier, MONTEES, false)?);
-        // Un fichier de copie, et non un état gardé : son contenu se retrouvera.
-        if !p.empreinte.is_empty() {
-            let _ = Suivi::noter(dossier, &p.contenu, None);
-        }
         // Seulement du ménage : un échec ici ne change rien au résultat.
         if let Err(e) = b.menage(dossier, &p.contenu) {
             noter(dossier, &format!("ménage : {:?}, {}", e.code, e.cause));
@@ -200,7 +192,7 @@ impl Base {
 
     /// Du plus récent au plus ancien.
     pub fn etats_gardes(base: Option<&Self>, dossier: &Path) -> Resultat<Vec<EtatGarde>> {
-        let (cite, connues) = (base.map(|b| local(&b.cx, "avant")).transpose()?.flatten(), Suivi::lire(dossier).connues);
+        let cite = base.map(|b| local(&b.cx, "avant")).transpose()?.flatten();
         let mut l = Vec::new();
         for (numero, nom) in numerotes(dossier, AVANT)?.into_iter().rev() {
             let fichier = dossier.join(&nom);
@@ -209,16 +201,15 @@ impl Base {
                 let photos = cx.query_row("SELECT count(*) FROM photo", [], |l| l.get(0))?;
                 let le = local(&cx, "garde_le")?.unwrap_or_default();
                 let resume = resumer(&lecture::dossier(&cx)?, photos, le.clone());
-                Resultat::Ok((le, local(&cx, "garde_empreinte")?.unwrap_or_default(), resume))
+                Resultat::Ok((le, resume))
             })()
             .ok();
-            let (garde_le, empreinte, resume) = lu.map_or_else(Default::default, |(le, e, r)| (le, e, Some(r)));
+            let (garde_le, resume) = lu.map_or_else(Default::default, |(le, r)| (le, Some(r)));
             l.push(EtatGarde {
                 reference: numero.to_string(),
                 garde_le,
                 octets: longueur(&fichier)?,
                 dernier: cite.as_ref() == Some(&nom),
-                dans_une_copie: connues.contains(&empreinte),
                 resume,
             });
         }
@@ -235,16 +226,13 @@ impl Base {
         graver(dossier)
     }
 
-    /// `ici` : ce que la base contient maintenant ; le garder aussi à côté ne servirait à rien.
+    /// Seul effacement d'office : un état identique à ce que la base contient maintenant. Une copie faite un jour n'est
+    /// pas une raison suffisante, son fichier a pu être remplacé ou perdu depuis. Chaque contenu n'est gardé qu'une
+    /// fois (voir `nommer`), et l'utilisatrice efface le reste elle-même.
     fn menage(&self, dossier: &Path, ici: &str) -> Resultat<()> {
-        let (cite, connues) = (local(&self.cx, "avant")?, Suivi::lire(dossier).connues);
-        let mut retrouvables = 0;
-        for (_, nom) in numerotes(dossier, AVANT)?.into_iter().rev() {
-            // Illisible ou sans empreinte : on ne sait pas ce qu'il contient, il reste.
-            let Some(empreinte) = empreinte_gardee(&dossier.join(&nom)) else { continue };
-            let connue = connues.contains(&empreinte);
-            retrouvables += usize::from(connue);
-            if cite.as_ref() != Some(&nom) && (empreinte == ici || connue && retrouvables > RETROUVABLES_GARDES) {
+        let cite = local(&self.cx, "avant")?;
+        for (_, nom) in numerotes(dossier, AVANT)? {
+            if cite.as_ref() != Some(&nom) && empreinte_gardee(&dossier.join(&nom)).as_deref() == Some(ici) {
                 effacer(&dossier.join(nom))?;
             }
         }

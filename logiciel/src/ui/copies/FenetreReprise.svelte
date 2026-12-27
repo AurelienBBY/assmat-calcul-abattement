@@ -38,7 +38,7 @@
     {:else if r.etape === "photos"}
       <Bouton disabled={occupee} onclick={() => { void r.repondrePhotos(false); }}>Non, aucune photo</Bouton>
       <Bouton genre="principal" disabled={occupee} onclick={() => { void r.repondrePhotos(true); }}>Oui, ou je ne sais pas</Bouton>
-    {:else}<Bouton genre="principal" disabled={occupee || !r.aDesDonnees} onclick={() => { void r.suivante(); }}>Continuer</Bouton>{/if}
+    {:else}<Bouton genre="principal" disabled={occupee || (r.etape === "fichiers" && r.empechement !== "")} onclick={() => { void r.suivante(); }}>Continuer</Bouton>{/if}
   {/if}
 {/snippet}
 
@@ -52,7 +52,7 @@
   {#if r.etape === "fichiers"}<Fichiers {r} annee={etat.instant.getFullYear()} />
   {:else if r.etape === "photos"}
     <p><b>Y a-t-il des photos de fiches dans l'ancien outil pour {r.tri.sansPhotos.join(", ")} ?</b></p>
-    <p>Aucun fichier de photos n'a été donné pour {r.tri.sansPhotos.length > 1 ? "ces années" : "cette année"}. L'ancien outil ne l'écrit pas tout seul : sans ce fichier, les photos ne seront pas reprises.</p>
+    <p>Les fichiers choisis n'en contiennent aucune pour {r.tri.sansPhotos.length > 1 ? "ces années" : "cette année"}. Pour vérifier : dans l'ancien outil, ouvrir un mois et regarder « Fiche de présence ».</p>
   {:else if r.etape === "declarees"}
     <p>L'ancien outil ne dit pas dans sa copie quelles années sont déjà déclarées aux impôts. Cocher celles qui le sont : leurs montants ne changeront pas.</p>
     <div>{#each r.aDemander as a (a)}<Case texte={`${a} : déjà déclarée`} cochee={r.declarees.has(a)} desactive={occupee} onchange={(v) => { r.declarer(a, v); }} />{/each}</div>
@@ -64,6 +64,12 @@
       <p class="alerte">{pluriel(r.resultat.echecs.length, "photo n'a pas été enregistrée", "photos n'ont pas été enregistrées")}. Refaire la reprise plus tard les ajoutera.</p>
       <ul>{#each r.resultat.echecs as e (e)}<li>{e}</li>{/each}</ul>
     {/if}
+    <p>Comparer avec l'ancien outil :</p>
+    <table>
+      <thead><tr><th scope="col">Année</th><th scope="col">Mois</th><th scope="col">Photos</th></tr></thead>
+      <tbody>{#each r.resultat.annees as a (a.annee)}<tr><th scope="row">{a.annee}</th><td>{a.mois}</td><td>{a.photos}</td></tr>{/each}</tbody>
+    </table>
+    <p>S'il en manque, refaire la reprise, ou ajouter les photos à la main dans la page Saisie.</p>
     <p>L'ancien outil n'a pas changé. Une nouvelle reprise reste possible : ce qui est saisi ici ne sera pas perdu.</p>
   {/if}
 </Fenetre>
@@ -73,5 +79,7 @@
   .travail { font-weight: 700; }
   .alerte { color: var(--alerte); font-weight: 700; }
   ul { margin: 0; padding-left: 1.2rem; }
+  table { border-collapse: collapse; justify-self: start; }
+  th, td { padding: .3rem 1rem .3rem 0; border-bottom: 1px solid var(--trait); text-align: left; }
   .lecteur:focus { outline: none; }
 </style>

@@ -25,7 +25,12 @@ export interface Tri {
   readonly annees: readonly AnneeTrouvee[];
   /** Années sans fichier entre la première et la dernière. */
   readonly manquantes: readonly number[];
-  /** Années de présences dont les photos n'ont pas été données : il faut demander s'il y en a. */
+  /** Années préparées que l'ancien outil n'a pas encore écrites : continuer perdrait ces années, ou celles qu'il n'a pas relues. */
+  readonly enAttente: readonly number[];
+  /**
+   * Années de présences dont les photos n'ont pas été données : il faut toujours demander s'il y en a. Un fichier de photos resté vide
+   * ne prouve rien : l'ancien outil réécrit une année dès qu'un montant change, et met plusieurs secondes à écrire ses photos.
+   */
   readonly sansPhotos: readonly number[];
   /** Versions laissées de côté, à redire avant de confirmer. */
   readonly ecartes: readonly Avertissement[];
@@ -101,15 +106,13 @@ export function trier(fichiers: readonly FichierChoisi[]): Tri {
     if (nombre !== null || images !== null) annees.set(annee, { annee, mois: nombre, photos: images });
   }
   const liste = [...annees.values()], premiere = liste[0]?.annee ?? 0, derniere = liste.at(-1)?.annee ?? 0;
-  // L'ancien outil a relu le dossier préparé : une année dont il n'a pas rempli le fichier de photos n'en a pas.
-  const attentes = lus.filter((l) => l.trie.genre === "attente" && l.trie.quoi === "photos"), relu = (depuis: string): boolean => lus.some((l) => l.trie.genre === "photos" && texte(l.o["exportedAt"]) > depuis);
-  const sures = new Set(attentes.flatMap((l) => (l.trie.genre === "attente" && relu(texte(l.o["demandeLe"])) ? [l.trie.annee] : [])));
   const plusieurs = (t: FichierTrie): boolean => (t.genre === "annee" || t.genre === "photos") && lus.filter((l) => l.trie.genre === t.genre && l.trie.annee === t.annee).length > 1;
   return {
     fichiers: lus.map(({ trie: t }) => (t.genre === "annee" || t.genre === "photos" ? { ...t, reuni: plusieurs(t) } : t)),
     copies, photos, supprimees, annees: liste,
     manquantes: Array.from({ length: Math.max(0, derniere - premiere) }, (_, n) => premiere + n).filter((a) => !annees.has(a) && !nombres.includes(a)),
-    sansPhotos: liste.filter((a) => a.mois && a.photos === null && !sures.has(a.annee)).map((a) => a.annee),
+    sansPhotos: liste.filter((a) => a.mois && a.photos === null).map((a) => a.annee),
+    enAttente: lus.flatMap(({ trie: t }) => (t.genre === "attente" && t.quoi === "annee" ? [t.annee] : [])).sort((a, b) => a - b),
     ecartes: [...ecartes, ...lus.flatMap(({ trie: t }) => (t.genre === "refuse" ? [{ ou: t.nom, message: `Fichier non repris. ${t.raison}` }] : []))]
   };
 }

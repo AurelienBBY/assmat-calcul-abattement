@@ -57,6 +57,7 @@
 {#if manques.length}
   <div class="manques" role="status"><b>À vérifier</b><ul class="simple">{#each manques as m (m)}<li>{m}</li>{/each}</ul></div>
 {/if}
+{#if r.empechement}<p class={{ refus: r.tri.enAttente.length > 0 }} role="status">{r.empechement}</p>{/if}
 <AideCopie {annee} {r} />
 
 <style>

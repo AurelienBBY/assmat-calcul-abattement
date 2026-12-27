@@ -47,7 +47,7 @@ test("tri : reconnus, doubles, refusés, ce qui manque", () => {
   assert.deepEqual(t.fichiers.flatMap((f) => (f.genre === "refuse" ? [f.raison.slice(0, 22)] : [])), ["Ce n'est pas une copie", "Fichier incomplet : le", "Copie d'un seul mois :", "Copie d'une version pl", "Ce n'est pas une copie"]);
   assert.deepEqual(t.annees, [{ annee: 2024, mois: 1, photos: null }, { annee: 2026, mois: 2, photos: 1 }]); assert.deepEqual(t.manquantes, [2025]); assert.equal(t.photos.length, 1); assert.equal(t.copies.length, 2);
   assert.equal(t.ecartes.filter((e) => /^Fichier non repris/.test(e.message)).length, 5, "les refus sont redits à la vérification"); assert.deepEqual(t.sansPhotos, [2024]);
-  assert.deepEqual(trier([]), { fichiers: [], copies: [], photos: [], supprimees: [], annees: [], manquantes: [], sansPhotos: [], ecartes: [] });
+  assert.deepEqual(trier([]), { fichiers: [], copies: [], photos: [], supprimees: [], annees: [], manquantes: [], enAttente: [], sansPhotos: [], ecartes: [] });
 });
 test("photos : décodées à l'octet près, les mauvaises sont signalées une à une", () => {
   const o = jpeg(7, 5_000_000), p = (annee: number, cle: string, data: unknown, updatedAt: unknown = "2026-02-01T00:00:00.000Z") => ({ annee, cle, contenu: { data, updatedAt } });
@@ -77,12 +77,19 @@ test("deux fichiers de la même année : réunis mois par mois et photo par phot
     assert.deepEqual(t.ecartes.map((e) => e.ou).sort(), ["01/2026", "Photo 01/2026, recto", "Photo 03/2026, recto"]); assert.match(t.ecartes.find((e) => e.ou === "01/2026")!.message, /celle du 01\/06\/2026 est reprise, celle du 01\/05\/2026 ne l'est pas/); assert.deepEqual(p.avertissements, []);
   }
 });
-test("dossier préparé : pas encore rempli, puis rempli ; une année sans photos est alors connue", () => {
-  vider(); profil(["Léa"]); mois(2025, 1, 1000); mois(2026, 1, 1000); const d = (a: number, f: string, x: object) => ({ nom: `${a}-${f}`, texte: json({ format: f, version: 1, year: a, demande: true, demandeLe: "2026-01-01T00:00:00.000Z", ...x }) }), ph25 = d(2025, "abmat-fiches", { photos: {} }), ph26 = d(2026, "abmat-fiches", { photos: {} });
-  const attente = trier([d(2025, "abmat-year", { months: {} }), ph25]); assert.deepEqual([attente.fichiers.map((f) => f.genre), attente.copies.length, attente.annees], [["attente", "attente"], 0, []]);
-  assert.deepEqual(trier([fichier(2025), fichier(2026), ph25, ph26]).sansPhotos, [2025, 2026], "rien ne prouve que l'ancien outil a relu le dossier");
-  const plein = { nom: "p", texte: json({ format: "abmat-fiches", version: 1, year: 2026, exportedAt: "2026-12-30T00:00:00.000Z", photos: { "2026-01:recto": { updatedAt: "2026-02", type: "", data: url(jpeg(1)) } } }) }; assert.deepEqual(trier([fichier(2025), fichier(2026), ph25, plein]).sansPhotos, []); assert.deepEqual(trier([fichier(2025), fichier(2026), plein]).sansPhotos, [2025]);
-  const rust = readFileSync(new URL("../src-tauri/src/copies.rs", import.meta.url), "utf8"); for (const m of ['"months":{{}},"demande":true,"demandeLe":', '"photos":{{}},"demande":true,"demandeLe":']) assert.ok(rust.includes(m));
+test("dossier préparé : une année pas encore écrite bloque ; des photos absentes sont toujours demandées", () => {
+  vider(); profil(["Léa"]); mois(2025, 1, 1000); mois(2026, 1, 1000); const d = (a: number, f: string, x: object) => ({ nom: `${a}-${f}`, texte: json({ format: f, version: 1, year: a, demande: true, ...x }) }), ph25 = d(2025, "abmat-fiches", { photos: {} }), an24 = d(2024, "abmat-year", { months: {} });
+  const attente = trier([an24, ph25]); assert.deepEqual([attente.fichiers.map((f) => f.genre), attente.copies.length, attente.annees, attente.enAttente], [["attente", "attente"], 0, [], [2024]]);
+  // Étape sautée, puis usage normal : 2025 et 2026 ont été réécrites, avec les photos de 2026. Rien ne dit que 2025 n'a pas de photos.
+  const plein = { nom: "p", texte: json({ format: "abmat-fiches", version: 1, year: 2026, exportedAt: "2026-12-30T00:00:00.000Z", photos: { "2026-01:recto": { updatedAt: "2026-02", type: "", data: url(jpeg(1)) } } }) };
+  const t = trier([an24, fichier(2025), fichier(2026), ph25, plein]); assert.deepEqual([t.enAttente, t.sansPhotos], [[2024], [2025]]);
+  const rust = readFileSync(new URL("../src-tauri/src/copies.rs", import.meta.url), "utf8"); for (const m of ['"format":"abmat-year","version":2,"year":{a},"months":{{}},"demande":true}}', '"format":"abmat-fiches","version":1,"year":{a},"photos":{{}},"demande":true}}']) assert.ok(rust.includes(m));
+});
+test("photos : une suppression interrompue est redemandée ; une photo que l'ancien outil n'a plus n'est plus attendue", async () => {
+  const info: InfoPhoto = { annee: 2026, mois: 1, face: "recto", type: "image/jpeg", octets: 60, modifieLe: "2026-01" }, vues: PhotoReprise[] = [{ annee: 2026, mois: 1, face: "recto", modifieLe: "2026-01", etat: "reprise" }, { annee: 2026, mois: 2, face: "recto", modifieLe: "2026-01", etat: "attendue" }], sup = [{ annee: 2026, cle: "2026-01:recto", modifieLe: "2026-05" }, { annee: 2026, cle: "2026-02:recto", modifieLe: "2026-05" }];
+  const classer = (v: readonly PhotoReprise[], ici: InfoPhoto[]) => classerPhotos([], sup, ici, v, () => false, async () => null), t = await classer(vues, [info]), choisies = new Set(t.aDecider); assert.equal(choisies.size, 1);
+  const notees = photosVues(vues, t, choisies, (p) => p.mois === 2); assert.equal(photosManquantes(notees).length, 0);
+  assert.equal((await classer(notees, [info])).aDecider.length, 1, "coupure avant l'effacement : redemandée"); assert.equal((await classer(notees, [])).aDecider.length, 0, "effacée : plus rien à dire");
 });
 
 test("première reprise dans un logiciel vide : tout vient, les réglages d'ici restent", () => {

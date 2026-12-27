@@ -6,9 +6,9 @@ mod copies;
 
 use std::path::PathBuf;
 
-/// Double-clic sur une copie, joué par les essais.
+/// Joués par les essais.
 #[doc(hidden)]
-pub use copies::demander;
+pub use copies::{demander, reprendre_navigation};
 
 use commandes::Etat;
 use copies::Copies;
@@ -71,7 +71,10 @@ pub fn run() {
         .build(contexte())
         .expect("impossible d'ouvrir la fenêtre")
         .run(|app, evenement| match evenement {
-            RunEvent::Ready => copies::ouverture_au_demarrage(app),
+            RunEvent::Ready => {
+                copies::reprendre_navigation(app);
+                copies::ouverture_au_demarrage(app);
+            }
             // Sur Mac, un double-clic arrive ici, que le logiciel soit déjà ouvert ou non.
             #[cfg(target_os = "macos")]
             RunEvent::Opened { urls } => {

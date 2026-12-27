@@ -23,10 +23,17 @@ export interface EtatGarde {
   readonly octets: number;
   /** Celles d'avant la toute dernière restauration. */
   readonly dernier: boolean;
-  /** Le même contenu est dans une copie faite ou ouverte ici : elles peuvent être effacées d'office pour limiter la place. Les autres, jamais. */
-  readonly dansUneCopie: boolean;
   /** null : ce fichier ne se lit plus. */
   readonly resume: ResumeCopie | null;
+}
+
+export interface DossierAncien {
+  readonly nom: string;
+  readonly crees: number;
+  /** Années dont l'ancien outil a déjà écrit les présences dans ce dossier. */
+  readonly dejaLa: readonly number[];
+  /** Fichiers à retirer d'abord : ils gêneraient l'ancien outil. S'il y en a, rien n'a été posé. */
+  readonly aRetirer: readonly string[];
 }
 
 export interface Copies {
@@ -44,7 +51,7 @@ export interface Copies {
   restaurer(ref: string): Promise<void>;
   /** Remet les données d'avant la dernière restauration. Faux s'il n'y en a pas. */
   annulerRestauration(): Promise<boolean>;
-  /** Données gardées d'avant chaque restauration, de la plus récente à la plus ancienne. */
+  /** Données gardées d'avant chaque restauration, de la plus récente à la plus ancienne. Chaque contenu une fois ; aucune n'est effacée d'office. */
   etats(): Promise<readonly EtatGarde[]>;
   /** Remet des données gardées. Celles d'ici sont gardées à leur tour. */
   remettreEtat(ref: string): Promise<void>;
@@ -54,5 +61,5 @@ export interface Copies {
    * Demande le dossier de copie de l'ancien outil et y pose, pour ces années, les fichiers qui manquent : vides, ils demandent à l'ancien
    * outil d'y écrire les années et les photos (voir `src/bascule/fichiers.ts`). Un fichier déjà là n'est jamais touché. null : choix annulé.
    */
-  preparerDossierAncien(annees: readonly number[]): Promise<{ readonly nom: string; readonly crees: number } | null>;
+  preparerDossierAncien(annees: readonly number[]): Promise<DossierAncien | null>;
 }

@@ -6,6 +6,8 @@ import type { Face, InfoPhoto, PhotoReprise } from "../stockage/contrat.ts";
 import type { Avertissement, Photo } from "./ancien-outil.ts";
 import type { PhotoSupprimee } from "./fichiers.ts";
 
+/** Clé d'une photo dans l'ancien outil. */
+export const clePhoto = (p: LieuPhoto): string => `${p.annee}-${String(p.mois).padStart(2, "0")}:${p.face}`;
 export interface LieuPhoto { readonly annee: number; readonly mois: number; readonly face: Face }
 export interface PhotoAncienne extends LieuPhoto { readonly contenu: Uint8Array; readonly modifieLe: string }
 export const lieuPhoto = (p: LieuPhoto): string => `Photo ${String(p.mois).padStart(2, "0")}/${p.annee}, ${p.face}`;
@@ -69,13 +71,17 @@ export async function classerPhotos(anciennes: readonly PhotoAncienne[], supprim
   return { aAjouter, dejaIci, plusRecentesIci, dejaDecidees, aDecider: ecarts.filter((e) => !declaree(e.annee)), figees: ecarts.filter((e) => declaree(e.annee)) };
 }
 
-/** Liste à garder avec la reprise. Une photo « attendue » qui n'arrive jamais trahit une reprise interrompue. */
-export function photosVues(avant: readonly PhotoReprise[], t: TriPhotos, choisies: ReadonlySet<unknown>): PhotoReprise[] {
-  const l = new Map(avant.map((v) => [lieuPhoto(v), v]));
+/**
+ * Liste à garder avec la reprise. Une photo « attendue » qui n'arrive jamais trahit une reprise interrompue. `disparue` : l'ancien outil ne
+ * l'a plus, il n'y a plus rien à attendre.
+ */
+export function photosVues(avant: readonly PhotoReprise[], t: TriPhotos, choisies: ReadonlySet<unknown>, disparue: (p: LieuPhoto) => boolean = () => false): PhotoReprise[] {
+  const l = new Map(avant.filter((v) => !(v.etat === "attendue" && disparue(v))).map((v) => [lieuPhoto(v), v]));
   const poser = (p: LieuPhoto & { readonly modifieLe: string }, etat: PhotoReprise["etat"]): void => { l.set(lieuPhoto(p), { annee: p.annee, mois: p.mois, face: p.face, modifieLe: p.modifieLe, etat }); };
   for (const p of t.aAjouter) poser(p, "attendue");
   for (const p of t.dejaIci) poser(p, "reprise");
-  for (const e of t.aDecider) poser(e, choisies.has(e) && e.photo ? "attendue" : "ecartee");
+  // Suppression choisie : elle n'est pas encore faite. Rien n'est noté, pour qu'elle soit redemandée si le logiciel s'arrête avant.
+  for (const e of t.aDecider) if (!choisies.has(e)) poser(e, "ecartee"); else if (e.photo) poser(e, "attendue");
   return [...l.values()];
 }
 /** Photos annoncées par la dernière reprise et jamais arrivées. */
