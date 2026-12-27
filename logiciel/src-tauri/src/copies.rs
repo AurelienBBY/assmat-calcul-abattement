@@ -3,7 +3,6 @@
 
 use std::collections::{HashMap, VecDeque};
 use std::fs;
-use std::io::Write;
 use std::path::{Path, PathBuf};
 use std::sync::{Mutex, MutexGuard, PoisonError};
 
@@ -11,7 +10,6 @@ use serde::Serialize;
 use tauri::{AppHandle, Emitter, Manager, Runtime, State, WebviewWindow};
 use tauri_plugin_dialog::{DialogExt, FileDialogBuilder, FilePath};
 
-use crate::base::modele::NumeroAnnee;
 use crate::base::{controler, livrer, derniere_copie, nom_propose, noter, noter_copie, Base, Code, CopieFaite, Erreur, EtatGarde, Preparee, ResumeCopie, Resultat};
 use crate::commandes::{signaler, Etat};
 
@@ -260,148 +258,6 @@ pub fn reprendre_navigation<R: Runtime>(app: &AppHandle<R>) {
     if let (true, Some(fenetre)) = (repere.exists(), app.get_webview_window("main")) {
         finir_navigation(&fenetre, &repere);
     }
-}
-
-// --- Dossier de copie de l'ancien outil
-
-#[derive(Serialize)]
-#[serde(rename_all = "camelCase")]
-pub struct DossierPrepare {
-    nom: String,
-    crees: u32,
-    /// Années dont l'ancien outil a déjà écrit les présences ici.
-    deja_la: Vec<i64>,
-    /// Fichiers qui feraient échouer l'ancien outil, ou lui feraient reprendre un mois plus ancien : rien n'est posé.
-    a_retirer: Vec<String>,
-    /// Fichiers restés en ligne (iCloud, OneDrive) : les lire les ferait venir, sans fin si la connexion manque. Rien n'est posé.
-    a_telecharger: Vec<String>,
-}
-
-fn dossier_refuse(e: &std::io::Error) -> Erreur {
-    use std::io::ErrorKind::{QuotaExceeded, StorageFull};
-    let cause = format!("dossier : {:?}, système {:?}", e.kind(), e.raw_os_error());
-    if matches!(e.kind(), StorageFull | QuotaExceeded) {
-        return Erreur::nouvelle(Code::DisquePlein, "Il n'y a plus de place dans ce dossier. Libérez de la place, puis recommencez. Vos fichiers n'ont pas changé.", cause);
-    }
-    Erreur::nouvelle(Code::LectureSeule, "Impossible d'écrire dans ce dossier. Vérifiez que c'est bien celui de la copie de secours, puis recommencez.", cause)
-}
-
-/// Une copie d'année ou de photos de l'ancien outil. Un mois seul (très ancien format) y serait repris sans regarder
-/// sa date, et tout autre fichier arrêterait la reprise : `None`.
-fn copie_ancienne(texte: &[u8]) -> Option<(i64, bool)> {
-    let v: serde_json::Value = serde_json::from_slice(texte.strip_prefix(b"\xef\xbb\xbf").unwrap_or(texte)).ok()?;
-    let annee = v["year"].as_i64()?;
-    match v["format"].as_str()? {
-        "abmat-year" => Some((annee, v["demande"] != true)),
-        "abmat-fiches" if v["photos"].is_object() => Some((annee, false)),
-        _ => None,
-    }
-}
-
-/// Nom du fichier s'il n'est pas encore sur l'ordinateur. Regardé sans l'ouvrir.
-fn reste_en_ligne(nom: &str, infos: &fs::Metadata) -> Option<String> {
-    if let Some(vrai) = nom.strip_prefix('.').and_then(|n| n.strip_suffix(".icloud")) {
-        return Some(vrai.to_owned());
-    }
-    en_ligne(infos).then(|| nom.to_owned())
-}
-#[cfg(windows)]
-fn en_ligne(infos: &fs::Metadata) -> bool {
-    use std::os::windows::fs::MetadataExt;
-    // OFFLINE, RECALL_ON_OPEN, RECALL_ON_DATA_ACCESS.
-    infos.file_attributes() & (0x1000 | 0x4_0000 | 0x40_0000) != 0
-}
-/// Les Mac récents gardent le vrai nom, avec la marque SF_DATALESS.
-#[cfg(target_os = "macos")]
-fn en_ligne(infos: &fs::Metadata) -> bool {
-    use std::os::macos::fs::MetadataExt;
-    infos.st_flags() & 0x4000_0000 != 0
-}
-#[cfg(not(any(windows, target_os = "macos")))]
-fn en_ligne(_: &fs::Metadata) -> bool {
-    false
-}
-fn est_json(nom: &str) -> bool {
-    Path::new(nom).extension().is_some_and(|e| e.eq_ignore_ascii_case("json"))
-}
-
-/// Le fichier n'apparaît sous son nom que complet, et jamais à la place d'un autre.
-fn poser_demande(lieu: &Path, nom: &str, texte: &str) -> std::io::Result<u32> {
-    let vers = lieu.join(nom);
-    if vers.try_exists()? {
-        return Ok(0);
-    }
-    let partiel = lieu.join("abassmat-demande.partiel");
-    let r = fs::File::create(&partiel).and_then(|mut f| f.write_all(texte.as_bytes()).and_then(|()| f.sync_all())).and_then(|()| {
-        // Un lien échoue si le nom est pris, même depuis un instant ; un changement de nom, lui, remplacerait.
-        match fs::hard_link(&partiel, &vers) {
-            Err(e) if e.kind() == std::io::ErrorKind::AlreadyExists => Ok(0),
-            Ok(()) => Ok(1),
-            Err(_) if vers.try_exists()? => Ok(0),
-            Err(_) => fs::rename(&partiel, &vers).map(|()| 1),
-        }
-    });
-    let _ = fs::remove_file(&partiel);
-    r
-}
-
-/// L'ancien outil n'écrit les photos d'une année dans son dossier que lorsqu'une photo change, ou lorsqu'il relit un
-/// fichier de photos de cette année. On y pose donc les fichiers qui manquent, vides et marqués `demande` : relus par
-/// « Reprendre une copie (fichier) », ils n'ajoutent, ne changent et ne suppriment rien chez lui, et il les remplace
-/// par les vrais.
-#[tauri::command(async)]
-pub fn copie_preparer_dossier<R: Runtime>(fenetre: WebviewWindow<R>, etat: State<'_, Etat>, annees: Vec<NumeroAnnee>) -> Resultat<Option<DossierPrepare>> {
-    let dossier = etat.dossier()?;
-    let choix = choix_d_essai(dossier, None).unwrap_or_else(|| {
-        chemin(fenetre.dialog().file().set_parent(&fenetre).set_title("Dossier de la copie de secours").blocking_pick_folder())
-    });
-    choix.map(|lieu| signaler(dossier, "copie_preparer_dossier", preparer_dossier(&lieu, &annees))).transpose()
-}
-
-fn preparer_dossier(lieu: &Path, annees: &[NumeroAnnee]) -> Resultat<DossierPrepare> {
-    let (mut deja_la, mut a_retirer, mut a_telecharger, mut reconnus) = (Vec::new(), Vec::new(), Vec::new(), 0);
-    for f in fs::read_dir(lieu).map_err(|e| dossier_refuse(&e))? {
-        let f = f.map_err(|e| dossier_refuse(&e))?;
-        let (chemin, nom) = (f.path(), f.file_name().to_string_lossy().into_owned());
-        if let Some(vrai) = f.metadata().ok().and_then(|i| reste_en_ligne(&nom, &i)) {
-            a_telecharger.extend(est_json(&vrai).then_some(vrai));
-            continue;
-        }
-        if !est_json(&nom) || nom.starts_with('.') || chemin.is_dir() {
-            continue;
-        }
-        match fs::read(&chemin).ok().as_deref().and_then(copie_ancienne) {
-            Some((annee, vraie)) => {
-                reconnus += 1;
-                deja_la.extend(vraie.then_some(annee));
-            }
-            None => a_retirer.push(nom),
-        }
-    }
-    deja_la.sort_unstable();
-    deja_la.dedup();
-    a_retirer.sort();
-    a_telecharger.sort();
-    if reconnus == 0 && a_telecharger.is_empty() {
-        return Err(Erreur::nouvelle(
-            Code::Introuvable,
-            "Ce dossier ne contient aucun fichier de l'ancien outil. Choisissez celui où se trouvent les fichiers « abattement-assmat-… ».",
-            "",
-        ));
-    }
-    let mut crees = 0;
-    if a_retirer.is_empty() && a_telecharger.is_empty() {
-        for a in annees.iter().map(|a| a.valeur()) {
-            for (nom, texte) in [
-                (format!("abattement-assmat-{a}.json"), format!(r#"{{"format":"abmat-year","version":2,"year":{a},"months":{{}},"demande":true}}"#)),
-                (format!("abattement-assmat-{a}-fiches.json"), format!(r#"{{"format":"abmat-fiches","version":1,"year":{a},"photos":{{}},"demande":true}}"#)),
-            ] {
-                crees += poser_demande(lieu, &nom, &texte).map_err(|e| dossier_refuse(&e))?;
-            }
-        }
-    }
-    let nom = lieu.file_name().map(|n| n.to_string_lossy().into_owned()).unwrap_or_default();
-    Ok(DossierPrepare { nom, crees, deja_la, a_retirer, a_telecharger })
 }
 
 // --- Double-clic sur une copie. Rien n'est restauré ici : la fenêtre demande toujours confirmation.

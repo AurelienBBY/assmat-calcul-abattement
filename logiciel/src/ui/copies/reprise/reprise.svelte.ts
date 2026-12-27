@@ -6,40 +6,22 @@ import { classerPhotos, clePhoto, decoderPhotos, lieuPhoto, photosManquantes, ph
 import { anneesADemander, appliquer, comparer, planifier, sansDouteDeclaree, type AnneeComparee, type Plan } from "../../../bascule/plan.ts";
 import { estDeclaree, vivants } from "../../../core/contexte.ts";
 import type { Dossier } from "../../../core/modele.ts";
-import type { DossierAncien } from "../../../stockage/copies.ts";
 import { ErreurStockage, type PhotoReprise } from "../../../stockage/contrat.ts";
 import type { Etat } from "../../etat.svelte.ts";
 import { PhotoRefusee, preparer } from "../../saisie/fiche/photo.ts";
+import { pluriel } from "../../formats.ts";
 import { lirePhoto, lireStockage, phraseErreur, toutEcrire } from "../outils.ts";
 
-export type EtapeReprise = "fichiers" | "photos" | "declarees" | "ecarts" | "comparaison" | "resultat";
+export type EtapeReprise = "fichiers" | "declarees" | "ecarts" | "comparaison" | "resultat";
 /** Un fichier de photos d'une année pleine pèse une dizaine de mégaoctets. */
 const FICHIER_MAX = 300 * 1024 * 1024;
 const VIDE: Tri = trier([]);
-/** Première année proposée : l'ancien outil ne connaît pas de SMIC avant. */
-const PREMIERE_ANNEE = 2023;
-/** « sans » : il y en a dans l'ancien outil, mais elles ne sont pas dans les fichiers et la reprise se fait sans elles. */
-export type ReponsePhotos = "aucune" | "sans" | "chercher";
 export interface Resultat { readonly mois: number; readonly photos: number; readonly echecs: readonly string[]; /** Ce que le logiciel contient pour chaque année des fichiers. */ readonly annees: readonly { readonly annee: number; readonly mois: number; readonly photos: number }[] }
 
 export class RepriseEnCours {
   readonly #etat: Etat;
   etape = $state<EtapeReprise>("fichiers");
   tri = $state.raw<Tri>(VIDE);
-  /** Aide « Où trouver ces fichiers ? » dépliée. */
-  aide = $state(false);
-  /** Dossier préparé pour l'ancien outil. */
-  prepare = $state.raw<DossierAncien | null>(null);
-  // Gardés quand la fenêtre se ferme : la marche à suivre passe par l'ancien outil, et une reprise en suit souvent une autre.
-  premiereAnnee = $state(PREMIERE_ANNEE);
-  /** Première année du dernier dossier préparé. */
-  premiereDemandee = $state<number | null>(null);
-  /** Réponses à « Et les photos ? », par année : redites à la vérification et à la fin. */
-  reponsesPhotos = $state.raw<ReadonlyMap<number, ReponsePhotos>>(new Map());
-  /** Fois où des fichiers encore vides ont été choisis. */
-  #refus = $state(0);
-  /** L'aide vient d'être demandée : à amener à l'écran. */
-  versAide = false;
   /** Photos annoncées par une reprise interrompue. */
   manquantes = $state(0);
   /** Trop lourds ou illisibles : montrés avec les autres. */
@@ -65,21 +47,8 @@ export class RepriseEnCours {
   constructor(etat: Etat) { this.#etat = etat; }
 
   get aDemander(): number[] { return anneesADemander(this.tri.annees, this.#etat.dossier); }
-  /** Pourquoi « Continuer » ne sert encore à rien ; vide si l'on peut continuer. */
-  get empechement(): string {
-    const l = this.tri.enAttente;
-    if (l.length) return `L'ancien outil n'a pas encore écrit ${l.length > 1 ? "les années" : "l'année"} ${l.join(", ")}. Sans cela, des mois et des photos manqueraient. Dans l'ancien outil, faire « Reprendre une copie (fichier) » en prenant tous les fichiers du dossier. Ensuite, choisir de nouveau tous les fichiers ici.${this.#refus > 1 ? " Si cela recommence : ce n'est pas le dossier utilisé par l'ancien outil, ou la pastille affiche « Réactiver la copie »." : ""}`;
-    return this.tri.copies.length || this.tri.photos.length ? "" : "Le bouton « Continuer » sera disponible une fois les fichiers choisis.";
-  }
-  /** Années sans fichier de photos qui ont reçu cette réponse. */
-  sansPhotos(reponse: ReponsePhotos): number[] { return this.tri.sansPhotos.filter((a) => this.reponsesPhotos.get(a) === reponse); }
-  get photosARepondre(): boolean { return this.tri.sansPhotos.some((a) => !this.reponsesPhotos.has(a)); }
-  repondrePhotos(annee: number, reponse: ReponsePhotos): void { this.reponsesPhotos = new Map(this.reponsesPhotos).set(annee, reponse); }
-  /** La plus ancienne année connue (fichiers, dossier préparé, saisies d'ici), si elle précède `premiere`. */
-  avant(premiere: number | null): number | null {
-    const a = Math.min(...this.tri.annees.map((x) => x.annee), ...(this.prepare?.dejaLa ?? []), ...vivants(this.#etat.dossier.mois).map((m) => m.annee));
-    return premiere !== null && a < premiere ? a : null;
-  }
+  /** Rien à contrôler : « Continuer » attend les fichiers. */
+  get sansFichier(): boolean { return !this.tri.copies.length && !this.tri.photos.length; }
   /** Une année déclarée ici ne bouge plus, ses photos non plus. */
   figee(annee: number): boolean { return estDeclaree(this.#etat.dossier.annees, annee); }
   get photosAChoisir(): readonly EcartPhoto[] { return this.photos.aDecider; }
@@ -95,7 +64,7 @@ export class RepriseEnCours {
 
   recommencer(): void {
     this.#tour++; this.#fichiers = []; this.#pretes = null; this.#vu = null;
-    this.etape = "fichiers"; this.tri = VIDE; this.illisibles = []; this.declarees = new Set(); this.plan = null; this.photos = SANS_PHOTO; this.avertissementsPhotos = []; this.anciens = new Set(); this.travail = ""; this.erreur = ""; this.resultat = null; this.aide = false; this.prepare = null; this.manquantes = 0;
+    this.etape = "fichiers"; this.tri = VIDE; this.illisibles = []; this.declarees = new Set(); this.plan = null; this.photos = SANS_PHOTO; this.avertissementsPhotos = []; this.anciens = new Set(); this.travail = ""; this.erreur = ""; this.resultat = null; this.manquantes = 0;
   }
 
   /** À l'ouverture : une reprise précédente a pu s'arrêter au milieu des photos. */
@@ -105,14 +74,6 @@ export class RepriseEnCours {
   }
 
   // --- Fichiers
-  /** Pose dans le dossier de copie les fichiers qui demandent à l'ancien outil d'y écrire toutes ses années et ses photos. */
-  async preparer(): Promise<void> {
-    const c = this.#etat.copies, an = this.#etat.instant.getFullYear(); if (!c || this.travail) return;
-    this.erreur = ""; this.prepare = null; this.travail = "Préparation du dossier…";
-    const premiere = this.premiereAnnee;
-    try { const r = await c.preparerDossierAncien(Array.from({ length: Math.max(1, an + 2 - this.premiereAnnee) }, (_, i) => an + 1 - i)); if (r) { this.prepare = r; if (!r.aRetirer.length && !r.aTelecharger.length) this.premiereDemandee = premiere; } } catch (e) { this.erreur = phraseErreur(e); }
-    this.travail = "";
-  }
   async ajouter(liste: readonly File[]): Promise<void> {
     if (this.travail || !liste.length) return;
     const tour = this.#tour, neufs: FichierChoisi[] = [], rates: { nom: string; raison: string }[] = [];
@@ -122,12 +83,9 @@ export class RepriseEnCours {
       try { neufs.push({ nom: f.name, texte: await f.text() }); } catch { rates.push({ nom: f.name, raison: "Fichier illisible : le copier sur l'ordinateur, puis recommencer." }); }
     }
     if (tour !== this.#tour) return;
-    // Un fichier vide de demande, choisi trop tôt, laisse la place au vrai du même nom.
-    const remplies = new Set(this.tri.fichiers.flatMap((f) => (f.genre === "attente" ? [f.nom] : [])));
     // Choisi une seconde fois : le même fichier ne compte qu'une fois.
-    this.#garder([...this.#fichiers, ...neufs.filter((n) => !this.#fichiers.some((f) => f.nom === n.nom && f.texte === n.texte))].filter((f, i, l) => !(remplies.has(f.nom) && l.some((x, j) => j > i && x.nom === f.nom))));
+    this.#garder([...this.#fichiers, ...neufs.filter((n) => !this.#fichiers.some((f) => f.nom === n.nom && f.texte === n.texte))]);
     this.illisibles = rates; this.travail = "";
-    if (!this.tri.enAttente.length) this.#refus = 0; else if (trier(neufs).enAttente.length) this.#refus++;
   }
   retirer(rang: number): void { this.#garder(this.#fichiers.filter((_, i) => i !== rang)); }
   #garder(fichiers: readonly FichierChoisi[]): void {
@@ -141,15 +99,8 @@ export class RepriseEnCours {
 
   // --- Étapes
   async suivante(): Promise<void> {
-    if (this.travail || (this.etape === "fichiers" && this.empechement)) return;
-    if (this.etape === "fichiers" && this.photosARepondre) this.etape = "photos";
-    else if (this.etape === "photos" && this.photosARepondre) return;
-    else if (this.etape === "photos" && this.sansPhotos("chercher").length) {
-      // Au retour, la question se pose de nouveau.
-      this.reponsesPhotos = new Map([...this.reponsesPhotos].filter(([, x]) => x !== "chercher"));
-      this.versAide = true; this.aide = true; this.etape = "fichiers";
-    }
-    else if (this.etape === "fichiers" || this.etape === "photos") { if (this.aDemander.length) this.etape = "declarees"; else await this.#controler(); }
+    if (this.travail || (this.etape === "fichiers" && this.sansFichier)) return;
+    if (this.etape === "fichiers") { if (this.aDemander.length) this.etape = "declarees"; else await this.#controler(); }
     else if (this.etape === "declarees") await this.#controler();
     else if (this.etape === "ecarts") this.etape = "comparaison";
   }
@@ -159,8 +110,7 @@ export class RepriseEnCours {
     const avecEcarts = this.ecarts.length > 0 || this.photosAChoisir.length > 0;
     if (this.etape === "comparaison" && avecEcarts) this.etape = "ecarts";
     else if ((this.etape === "comparaison" || this.etape === "ecarts") && this.aDemander.length) this.etape = "declarees";
-    // Une réponse retenue d'une reprise précédente doit pouvoir être changée.
-    else this.etape = this.etape !== "photos" && this.tri.sansPhotos.length ? "photos" : "fichiers";
+    else this.etape = "fichiers";
   }
   async #controler(): Promise<void> {
     const etat = this.#etat, tour = this.#tour, depasse = (): boolean => tour !== this.#tour;
@@ -225,7 +175,7 @@ export class RepriseEnCours {
       etat.saisie.oublier();
       if (etat.page === "saisie") etat.saisie.ouvrirParDefaut();
     }
-    if (tour !== this.#tour) { if (ok) etat.message = { texte: `Reprise terminée : ${mois} mois, ${n} photos.` }; return; } // fenêtre remplacée par une copie ouverte entre-temps
+    if (tour !== this.#tour) { if (ok) etat.message = { texte: `Reprise terminée : ${mois} mois${n ? `, ${pluriel(n, "photo")}` : ""}.` }; return; } // fenêtre remplacée par une copie ouverte entre-temps
     this.travail = "";
     if (!ok) { this.erreur = "Rien n'a été repris. Les données d'ici n'ont pas changé."; this.#vu = null; return; }
     const d = etat.dossier, annees = this.tri.annees.map(({ annee }) => ({ annee, mois: vivants(d.mois).filter((m) => m.annee === annee).length, photos: etat.photos.filter((p) => p.annee === annee).length }));

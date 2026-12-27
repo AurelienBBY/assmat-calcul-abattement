@@ -46,7 +46,6 @@ pub fn brancher<R: Runtime>(logiciel: Builder<R>, dossier: Option<PathBuf>) -> B
             copies::copie_etats,
             copies::copie_remettre_etat,
             copies::copie_oublier_etat,
-            copies::copie_preparer_dossier,
         ])
         .setup(move |app| {
             // Une erreur ici ne doit pas empêcher la fenêtre de s'ouvrir : c'est elle qui l'affichera.
