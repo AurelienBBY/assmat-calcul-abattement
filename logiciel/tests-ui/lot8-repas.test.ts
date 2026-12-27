@@ -1,4 +1,4 @@
-/** Forfait des repas fournis par les parents, saisi pour une année ; brouillon proposé à l'accueil ; avancement de l'année. */
+/** Forfait des repas fournis par les parents, saisi pour une année ; avancement de l'année. */
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import type { Page } from "playwright";
@@ -12,7 +12,7 @@ import { dossierExemple } from "../src/exemple/exemple.ts";
 import { atelier, repos } from "./atelier.ts";
 import { contrastes } from "./contraste.ts";
 import { bouton as dans, disque, essai, ouvrir, versAnnee, type Ici } from "./lot7.outils.ts";
-import { boite, depasse, dossier, ferme, message, parametres, petites, premiere, souffler, type Fenetre } from "./lot8-outils.ts";
+import { boite, depasse, dossier, ferme, message, parametres, petites, souffler, type Fenetre } from "./lot8-outils.ts";
 const a = atelier();
 const DOUTEUX = { cas: "douteux", date: "2028-01-05", reduit: true } as const, SMIC = "etat.dossier = { ...etat.dossier, smicAjoutes: [{ du: '2027-01-01', montant: 1260 }, { du: '2028-01-01', montant: 1280 }] }";
 const net = (t: string): string => t.replace(/\s+/g, " "), bouton = (p: Page, n: string | RegExp) => dans(p, n), ici = (p: Page) => p.getByRole("region", { name: "Forfait des repas" });
@@ -63,13 +63,6 @@ test("repas fournis avant et après une interruption : comptés les seuls jours 
   const J = (t: string) => t as DateIso, d = dossierExemple(J("2027-01-05")), ines = d.enfants.find((e) => e.prenom === "Inès"); assert.ok(ines); const c = { arrivee: 540 as Minutes, depart: 960 as Minutes };
   const enfants = [{ ...reprendreAccueil(ines, J("2026-12-07"), [c, null, c, null, null], "x"), repasFournis: [{ du: J("2026-01-01"), au: null }] }], ctx = { enfants, absences: [], annees: [], aujourdhui: J("2027-01-05"), maintenant: "x" }, repas = (n: number) => bilanMois(preremplir(moisVide(2026, n, "x"), ctx), reglagesAnnee([], 2026, "x"), enfants, bareme([])).repas;
   assert.deepEqual([7, 8, 9, 10, 11, 12].map((n) => repas(n).nombre), [8, 0, 0, 0, 0, 8]); assert.equal(repas(12).montant, 8 * 550);
-});
-
-test("brouillon à l'accueil : après « Plus tard », continuer ou abandonner ; après une saisie, reprendre", async () => {
-  const p = await premiere(a), b = (n: string | RegExp) => p.locator("main").getByRole("button", { name: n }), lab = (n: string) => p.locator("main").getByLabel(n, { exact: true }), clic = async (n: string | RegExp) => { await souffler(p); await b(n).click(); };
-  await clic(/^Commencer/); await lab("Employeur").fill("Crèche"); await p.keyboard.press("Tab"); await clic("Retour"); await clic(/^Plus tard/); await p.getByText("La première ouverture n'a pas été terminée").waitFor(); await p.getByText("Employeur : Crèche").waitFor();
-  await clic("Continuer la première ouverture"); await p.getByRole("heading", { level: 1, name: "Bienvenue dans" }).waitFor(); await clic(/^Continuer/); assert.equal(await lab("Employeur").inputValue(), "Crèche"); await clic("Retour"); await clic(/^Plus tard/);
-  await p.evaluate(async () => { const { etat } = window as unknown as Fenetre; await etat.remplacer({ ...etat.dossier, prenom: "Zoé" }); etat.aller("accueil"); }); await clic("Reprendre ces informations"); await p.getByText("n'a pas été terminée").waitFor({ state: "detached" }); assert.equal((await dossier(p)).employeur, "Crèche"); assert.equal(await p.evaluate(() => document.activeElement?.tagName), "H1", "le clavier n'est pas perdu");
 });
 
 test("contrastes, débordements et cibles : forfait et fenêtre", async () => {

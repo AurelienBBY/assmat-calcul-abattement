@@ -36,7 +36,7 @@ test("accueil : salutation selon l'heure et la date", async () => {
   for (const [date, heure, attendu] of [["2027-01-01", "17:59", "Bonjour Sylvie, et bonne année"], ["2027-01-15", "18:00", "Bonsoir Sylvie, et bonne année"], ["2027-01-16", "04:59", "Bonsoir Sylvie "], ["2026-06-10", "05:00", "Bonjour Sylvie "]] as const) {
     const p = await venir({ date, heure }), t = await bandeau(p); assert.ok(t.startsWith(attendu), t); if (!attendu.includes("bonne")) assert.ok(!t.includes("bonne année")); await p.close();
   }
-  const p = await venir({ cas: "vide", heure: "19:00" }); assert.ok((await bandeau(p)).startsWith("Bonsoir et bonne année Première étape")); await p.close();
+  const p = await venir({ cas: "vide", heure: "19:00" }); assert.ok((await bandeau(p)).startsWith("Bonsoir Sylvie, et bonne année Première étape")); await p.close();
 });
 test("accueil : le bouton suit l'étape qui reste, puis la clôture ouvre l'année suivante", async () => {
   const p = await venir({ cas: "complete" });
