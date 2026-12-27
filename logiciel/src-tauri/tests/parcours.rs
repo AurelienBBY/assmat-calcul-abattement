@@ -309,3 +309,29 @@ fn double_clic_avant_que_la_page_soit_prete() {
     assert!(!donnees.join("provisoire").exists());
     assert_eq!(json(encore.demander("copie_derniere", InvokeBody::default(), None).unwrap()), faite);
 }
+
+#[test]
+fn dossier_de_l_ancien_outil_prepare_sans_rien_remplacer() {
+    let lieu = tempfile::tempdir().unwrap();
+    let (donnees, copies) = (lieu.path().join("données"), lieu.path().join("Copie de secours"));
+    for d in [&donnees, &copies] {
+        std::fs::create_dir(d).unwrap();
+    }
+    let logiciel = Logiciel::demarrer(donnees.clone());
+    let preparer = |annees: Value| logiciel.demander("copie_preparer_dossier", InvokeBody::Json(json!({ "annees": annees })), None);
+    std::fs::write(donnees.join("essai-choix.txt"), "").unwrap();
+    assert_eq!(json(preparer(json!([2025])).unwrap()), Value::Null);
+    std::fs::write(donnees.join("essai-choix.txt"), copies.to_str().unwrap()).unwrap();
+    std::fs::write(copies.join("abattement-assmat-2025.json"), "vraie copie").unwrap();
+    assert_eq!(json(preparer(json!([2025, 2026])).unwrap()), json!({ "nom": "Copie de secours", "crees": 3 }));
+    assert_eq!(json(preparer(json!([2025, 2026])).unwrap())["crees"], 0);
+    assert_eq!(std::fs::read(copies.join("abattement-assmat-2025.json")).unwrap(), b"vraie copie");
+    let lire = |nom: &str| serde_json::from_slice::<Value>(&std::fs::read(copies.join(nom)).unwrap()).unwrap();
+    let (mut a, mut f) = (lire("abattement-assmat-2026.json"), lire("abattement-assmat-2026-fiches.json"));
+    assert!(a["demandeLe"].take().as_str().unwrap().ends_with('Z') && f["demandeLe"].take().is_string());
+    assert_eq!(a, json!({ "format": "abmat-year", "version": 2, "year": 2026, "months": {}, "demande": true, "demandeLe": null }));
+    assert_eq!(f, json!({ "format": "abmat-fiches", "version": 1, "year": 2026, "photos": {}, "demande": true, "demandeLe": null }));
+    assert!(preparer(json!([1999])).is_err());
+    std::fs::write(donnees.join("essai-choix.txt"), lieu.path().join("absent").to_str().unwrap()).unwrap();
+    assert_eq!(preparer(json!([2026])).unwrap_err()["code"], "lecture-seule");
+}

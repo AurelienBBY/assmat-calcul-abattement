@@ -12,7 +12,7 @@ use tauri::{AppHandle, Emitter, Manager, Runtime, State, WebviewWindow};
 use tauri_plugin_dialog::{DialogExt, FileDialogBuilder, FilePath};
 
 use crate::base::modele::NumeroAnnee;
-use crate::base::{controler, livrer, nom_propose, noter, Base, Code, CopieFaite, Erreur, EtatGarde, Preparee, ResumeCopie, Resultat, Suivi};
+use crate::base::{controler, livrer, maintenant, nom_propose, noter, Base, Code, CopieFaite, Erreur, EtatGarde, Preparee, ResumeCopie, Resultat, Suivi};
 use crate::commandes::{signaler, Etat};
 
 const EXTENSION: &str = "abbmat";
@@ -190,7 +190,13 @@ pub fn copie_annuler_restauration(etat: State<'_, Etat>, copies: State<'_, Copie
 pub fn copie_etats(etat: State<'_, Etat>, copies: State<'_, Copies>) -> Resultat<Vec<EtatGarde>> {
     let _une_a_la_fois = prendre(&copies.ouvertes);
     let dossier = etat.dossier()?;
-    etat.avec("copie_etats", |b| b.etats_gardes(dossier))
+    // Aussi quand la base ne s'ouvre plus : c'est là qu'ils servent le plus.
+    etat.agir("copie_etats", |base, _| {
+        if base.is_none() {
+            *base = Base::ouvrir(dossier).ok();
+        }
+        Base::etats_gardes(base.as_ref(), dossier)
+    })
 }
 
 #[tauri::command(async)]
@@ -246,10 +252,11 @@ pub fn copie_preparer_dossier<R: Runtime>(fenetre: WebviewWindow<R>, etat: State
             Err(e) => Err(e),
         }
     };
+    let le = maintenant()?;
     let mut crees = 0;
     for a in annees.iter().map(|a| a.valeur()) {
-        let r = poser(format!("abattement-assmat-{a}.json"), format!(r#"{{"format":"abmat-year","version":2,"year":{a},"months":{{}},"demande":true}}"#))
-            .and_then(|n| Ok(n + poser(format!("abattement-assmat-{a}-fiches.json"), format!(r#"{{"format":"abmat-fiches","version":1,"year":{a},"photos":{{}},"demande":true}}"#))?));
+        let r = poser(format!("abattement-assmat-{a}.json"), format!(r#"{{"format":"abmat-year","version":2,"year":{a},"months":{{}},"demande":true,"demandeLe":"{le}"}}"#))
+            .and_then(|n| Ok(n + poser(format!("abattement-assmat-{a}-fiches.json"), format!(r#"{{"format":"abmat-fiches","version":1,"year":{a},"photos":{{}},"demande":true,"demandeLe":"{le}"}}"#))?));
         crees += signaler(dossier, "copie_preparer_dossier", r.map_err(|e| {
             Erreur::nouvelle(Code::LectureSeule, "Impossible d'écrire dans ce dossier. Choisissez le dossier de la copie de secours de l'ancien outil.", format!("dossier : {:?}", e.kind()))
         }))?;

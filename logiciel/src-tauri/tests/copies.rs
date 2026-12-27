@@ -8,7 +8,7 @@ use std::process::{Child, Command, Stdio};
 use std::time::Duration;
 
 use abassmat_lib::base::modele::*;
-use abassmat_lib::base::{controler, livrer, nom_propose, Base, Code, CopieFaite, Resultat, FICHIER, MONTEES};
+use abassmat_lib::base::{controler, livrer, nom_propose, Base, Code, CopieFaite, EtatGarde, Resultat, FICHIER, MONTEES};
 use rusqlite::Connection;
 use sha2::{Digest, Sha256};
 
@@ -89,6 +89,9 @@ impl Poste {
     fn restaurer(&self, nom: &str) -> Resultat<()> {
         let p = controler(&self.cle(nom), &self.travail())?;
         Base::restaurer(&mut None, &self.donnees(), &self.travail(), &p)
+    }
+    fn etats(&self) -> Vec<EtatGarde> {
+        Base::etats_gardes(Some(&self.base()), &self.donnees()).unwrap()
     }
     fn annuler(&self) -> bool {
         Base::annuler_restauration(&mut None, &self.donnees(), &self.travail()).unwrap()
@@ -427,7 +430,7 @@ fn essayer_des_copies_ne_perd_jamais_les_donnees_d_origine() {
         for n in ["b", "c", "d", "e"] {
             a.restaurer(&format!("{n}.abbmat")).unwrap();
             assert_eq!(a.etat().0.prenom.as_str(), n);
-            let etats = a.base().etats_gardes(&a.donnees()).unwrap();
+            let etats = a.etats();
             assert_eq!(etats.iter().filter(|e| e.dernier).count(), 1, "tour {tour}, {n}");
             assert!(etats.len() <= 5, "place bornée : {}", etats.len());
         }
@@ -438,7 +441,7 @@ fn essayer_des_copies_ne_perd_jamais_les_donnees_d_origine() {
     for n in ["b", "c", "d", "e"] {
         a.restaurer(&format!("{n}.abbmat")).unwrap();
     }
-    let etats = a.base().etats_gardes(&a.donnees()).unwrap();
+    let etats = a.etats();
     let inconnus: Vec<_> = etats.iter().filter(|e| !e.dans_une_copie && e.resume.is_some()).collect();
     assert_eq!(inconnus.len(), 2, "l'origine et la saisie");
     assert!(inconnus.iter().all(|e| e.garde_le.starts_with("20") && e.octets > 0));
@@ -451,7 +454,7 @@ fn essayer_des_copies_ne_perd_jamais_les_donnees_d_origine() {
     assert!(a.annuler());
     assert_eq!(a.etat().0.prenom.as_str(), "e");
     // Effacé à la demande : il ne revient plus.
-    let dernier = a.base().etats_gardes(&a.donnees()).unwrap().into_iter().find(|e| e.dernier).unwrap();
+    let dernier = a.etats().into_iter().find(|e| e.dernier).unwrap();
     a.base().oublier_etat(&a.donnees(), &dernier.reference).unwrap();
     assert!(!a.annuler());
 }

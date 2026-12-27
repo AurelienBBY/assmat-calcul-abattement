@@ -168,8 +168,7 @@ impl Base {
             Code::FichierAbime => e,
             _ => provisoire(e),
         })?;
-        let date: String = self.cx.query_row("SELECT strftime('%Y-%m-%dT%H:%M:%fZ', 'now')", [], |l| l.get(0))?;
-        let p = preparer(vers, date, String::new())?;
+        let p = preparer(vers, maintenant()?, String::new())?;
         if p.dossier != self.lire_dossier()? || p.resume.photos != photos {
             return Err(provisoire(Erreur::autre("copie différente des données")));
         }
@@ -180,6 +179,11 @@ impl Base {
     pub fn date_locale(&self) -> Resultat<String> {
         Ok(self.cx.query_row("SELECT date('now', 'localtime')", [], |l| l.get(0))?)
     }
+}
+
+/// Date et heure en temps universel, comme `toISOString` : la bibliothèque standard ne sait pas les écrire.
+pub fn maintenant() -> Resultat<String> {
+    Ok(Connection::open_in_memory()?.query_row("SELECT strftime('%Y-%m-%dT%H:%M:%fZ', 'now')", [], |l| l.get(0))?)
 }
 
 fn base_vierge(chemin: &Path) -> Resultat<()> {

@@ -1,7 +1,7 @@
 <script lang="ts">
   /** Copie de sauvegarde : la faire, l'ouvrir, revenir en arrière. S'affiche aussi depuis l'écran d'arrêt, sans données lues. */
   import { tick, untrack } from "svelte";
-  import type { CopieFaite, CopieOuverte, ResumeCopie } from "../../stockage/copies.ts";
+  import type { CopieFaite, CopieOuverte, EtatGarde, ResumeCopie } from "../../stockage/copies.ts";
   import { vivants } from "../../core/contexte.ts";
   import { Bouton, Fenetre, Icone } from "../composants/index.ts";
   import type { Etat } from "../etat.svelte.ts";
@@ -17,6 +17,12 @@
   let faite = $state.raw<CopieFaite | null>(null);
   let restauree = $state<"copie" | "avant" | null>(null);
   let erreur = $state("");
+  /** Un autre fichier a pris la place de celui qui venait d'être ouvert. */
+  let plusieurs = $state(false);
+  /** Données gardées d'avant les restaurations ; `liste` : elles sont affichées. */
+  let etats = $state.raw<readonly EtatGarde[]>([]);
+  let liste = $state(false);
+  let aEffacer = $state<string | null>(null);
 
   const arret = $derived(etat.phase === "bloque"), copies = $derived(etat.copies);
   const controle = $derived(travail === "choix" || demande.controle);
@@ -24,10 +30,11 @@
   /** Tant que les données changent de place, la fenêtre reste : son résultat doit être vu. */
   const retenue = $derived(travail === "restauration" || travail === "retour");
 
-  const effacer = (): void => { choisie = null; faite = null; restauree = null; erreur = ""; demande.oublier(); };
+  const effacer = (): void => { choisie = null; faite = null; restauree = null; erreur = ""; plusieurs = false; liste = false; aEffacer = null; demande.oublier(); };
+  const relireEtats = (): void => { copies?.etats().then((l) => { etats = l; }, () => { etats = []; }); };
   $effect(() => {
     if (!ouverte) return;
-    untrack(() => { copies?.derniere().then((d) => { derniere = d; }, () => { derniere = null; }); });
+    untrack(() => { copies?.derniere().then((d) => { derniere = d; }, () => { derniere = null; }); relireEtats(); });
     return () => {
       untrack(effacer);
       // Après un remplacement, la page a été refaite : le bouton d'où l'on venait n'existe plus.
@@ -35,7 +42,10 @@
     };
   });
   // Double-clic sur une copie : elle prend la place de ce qui était montré.
-  $effect(() => { const c = demande.copie, e = demande.erreur; if (c || e) untrack(() => { effacer(); choisie = c; erreur = e; }); });
+  $effect(() => { const c = demande.copie, e = demande.erreur; if (c || e) untrack(() => { const n = demande.plusieurs || choisie !== null; effacer(); choisie = c; erreur = e; plusieurs = n; }); });
+  // Un message d'erreur est en haut de la fenêtre : il ne doit pas rester hors de vue.
+  let alerte: HTMLElement | undefined = $state();
+  $effect(() => { if (erreur) alerte?.closest("dialog")?.scrollTo(0, 0); });
 
   const fermer = (): void => { if (!retenue) onfermer(); };
   /** Fenêtre fermée pendant une copie : le résultat est dit quand même, en bas de l'écran. */
@@ -67,8 +77,18 @@
     etat.saisie.oublier();
     await etat.ouvrir();
     if (etat.page === "saisie" && etat.phase === "pret") etat.saisie.ouvrirParDefaut();
+    relireEtats();
     travail = null;
   }
+  const remettre = (e: EtatGarde): Promise<void> => changer("retour", async () => { await copies?.remettreEtat(e.ref); return true; }, "avant");
+  async function oublier(e: EtatGarde): Promise<void> {
+    if (occupee) return;
+    if (aEffacer !== e.ref) { aEffacer = e.ref; return; }
+    aEffacer = null; erreur = "";
+    try { await copies?.oublierEtat(e.ref); } catch (x) { erreur = phraseErreur(x); }
+    relireEtats();
+  }
+  const place = (o: number): string => (o >= 1e6 ? `${Math.round(o / 1e6)} Mo` : "moins de 1 Mo");
   const restaurer = (c: CopieOuverte): Promise<void> => changer("restauration", async () => { await copies?.restaurer(c.ref); return true; }, "copie");
   const revenir = (): Promise<void> => changer("retour", async () => (await copies?.annulerRestauration()) ?? false, restauree === "copie" ? "avant" : "copie");
 
@@ -90,7 +110,9 @@
   {/if}
 {/snippet}
 
-<Fenetre {ouverte} pied={choisie ? pied : undefined} titre={choisie ? "Ouvrir cette copie ?" : arret ? "Ouvrir une copie" : "Sauvegarde"} onfermer={fermer} onretour={choisie && !occupee ? effacer : undefined}>
+<Fenetre {ouverte} pied={choisie ? pied : undefined} titre={choisie ? "Ouvrir cette copie ?" : liste ? "Données d'avant" : arret ? "Ouvrir une copie" : "Sauvegarde"} onfermer={fermer} onretour={(choisie || liste) && !occupee ? effacer : undefined}>
+  <p class="alerte" role="alert" bind:this={alerte}>{erreur}</p>
+  {#if plusieurs}<p role="status">Plusieurs fichiers ont été ouverts : seul le dernier est montré.</p>{/if}
   {#if choisie}
     {const c = $derived(choisie)}
     <p><b class="nom">{c.nomFichier}</b><br /><span class="doux">Copie du {moment(c.resume.faiteLe)}</span></p>
@@ -104,6 +126,23 @@
     </div>
     {#if plusRecent}<p class="alerte">Des saisies faites ici après cette copie seront remplacées.</p>{/if}
     {#if !arret && !etat.vide}<p>Un bouton permettra ensuite de revenir aux données d'avant.</p>{/if}
+  {:else if liste}
+    <p>Chaque remplacement garde ici les données d'avant. En remettre garde aussi celles d'aujourd'hui.</p>
+    {#if retenue}<p role="status">Remplacement des données…</p>{/if}
+    {#if !etats.length}<p role="status">Aucune donnée gardée.</p>{/if}
+    <ul class="etats" aria-label="Données gardées">
+      {#each etats as e (e.ref)}
+        {const quand = $derived(moment(e.gardeLe))}
+        <li>
+          <p><b>{e.resume ? `Gardées le ${quand}` : "Données qui ne se lisent plus"}</b><br />
+            {#if e.resume}{lignes(e.resume).join(", ")}. {/if}<span class="doux">{e.dansUneCopie ? "Aussi dans une copie" : "Dans aucune copie"}, {place(e.octets)}.</span></p>
+          <div class="rangee">
+            {#if e.resume}<Bouton disabled={occupee} aria-label={`Remettre les données du ${quand}`} onclick={() => { void remettre(e); }}>Remettre</Bouton>{/if}
+            <Bouton genre="discret" disabled={occupee} aria-label={`${aEffacer === e.ref ? "Effacer pour toujours" : "Effacer"} les données du ${quand}`} onclick={() => { void oublier(e); }}>{aEffacer === e.ref ? "Effacer pour toujours ?" : "Effacer"}</Bouton>
+          </div>
+        </li>
+      {/each}
+    </ul>
   {:else}
     <div class="disquette"><Icone nom="disquette" taille="5rem" /></div>
     <div class="etat" role="status">
@@ -119,9 +158,8 @@
       {:else}<p>Choisir la dernière copie faite.</p>{/if}
     </div>
   {/if}
-  <p class="alerte" role="alert">{erreur}</p>
   {#if choisie && retenue}<p role="status">Remplacement des données…</p>{/if}
-  {#if !choisie && copies}
+  {#if !choisie && !liste && copies}
     <div class="choix">
       {#if restauree}
         <Bouton disabled={occupee} onclick={() => { void revenir(); }}>{restauree === "copie" ? "Revenir aux données d'avant" : "Remettre la copie"}</Bouton>
@@ -129,6 +167,7 @@
       {:else}
         {#if !arret}<Bouton genre="principal" disabled={occupee} onclick={() => { void faire(); }}>Faire une copie</Bouton>{/if}
         <Bouton genre={arret ? "principal" : "simple"} disabled={occupee} onclick={() => { void choisir(); }}>Ouvrir une copie</Bouton>
+        {#if etats.length}<Bouton genre="discret" disabled={occupee} onclick={() => { liste = true; }}>Revenir à des données d'avant</Bouton>{/if}
       {/if}
     </div>
   {/if}
@@ -140,6 +179,9 @@
   .ok { display: flex; align-items: center; justify-content: center; gap: .35rem; color: var(--ok); font-weight: 700; }
   .nom { overflow-wrap: anywhere; }
   .choix { display: flex; flex-wrap: wrap; justify-content: center; gap: var(--e-2); }
+  .etats { display: grid; gap: var(--e-2); }
+  .etats li { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--e-2); padding: .8rem 1rem; border: 1px solid var(--trait); border-radius: var(--r-moyen); overflow-wrap: anywhere; }
+  .etats li p { flex: 1 1 14rem; min-width: 0; }
   .cote { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 12rem), 1fr)); gap: var(--e-3); }
   .cote section { padding: .8rem 1rem; border-radius: var(--r-moyen); background: var(--surface-2); min-width: 0; }
   ul { list-style: none; margin: .3rem 0 0; padding: 0; }

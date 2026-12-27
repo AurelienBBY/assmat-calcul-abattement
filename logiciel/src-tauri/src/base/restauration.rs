@@ -199,8 +199,8 @@ impl Base {
     }
 
     /// Du plus récent au plus ancien.
-    pub fn etats_gardes(&self, dossier: &Path) -> Resultat<Vec<EtatGarde>> {
-        let (cite, connues) = (local(&self.cx, "avant")?, Suivi::lire(dossier).connues);
+    pub fn etats_gardes(base: Option<&Self>, dossier: &Path) -> Resultat<Vec<EtatGarde>> {
+        let (cite, connues) = (base.map(|b| local(&b.cx, "avant")).transpose()?.flatten(), Suivi::lire(dossier).connues);
         let mut l = Vec::new();
         for (numero, nom) in numerotes(dossier, AVANT)?.into_iter().rev() {
             let fichier = dossier.join(&nom);
