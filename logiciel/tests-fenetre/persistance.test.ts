@@ -102,6 +102,15 @@ test("un mois entier : compléter, valider, salaire, clôture ; tout est là apr
   } finally { rmSync(donnees, { recursive: true, force: true }); }
 });
 
+test("exemple écrit puis relu par la vraie base : toujours intact, quitté sans question", async () => {
+  const donnees = mkdtempSync(join(tmpdir(), "abassmat-exemple "));
+  try {
+    await avecFenetre(donnees, async (js) => { await cliquer(js, "Essayer avec un exemple"); await jusqua(js, `${TEXTE}.includes('Exemple : données inventées')`); await attendre(800); });
+    await avecFenetre(donnees, async (js) => { await jusqua(js, `${TEXTE}.includes('Exemple : données inventées')`); await cliquer(js, "Quitter l'exemple"); await jusqua(js, `${TEXTE}.includes('Bienvenue dans')`); assert.equal(await js("return document.querySelectorAll('dialog[open], nav').length"), 0); await attendre(500); });
+    await avecFenetre(donnees, async (js) => { await jusqua(js, `${TEXTE}.includes('Bienvenue dans')`); });
+  } finally { rmSync(donnees, { recursive: true, force: true }); }
+});
+
 /**
  * Lot 9. En mise au point seulement, « essai-choix.txt » répond à la place de la boîte de dialogue.
  * Le double-clic pendant que le logiciel est ouvert demande une session D-Bus : dbus-run-session -- xvfb-run -a npm run test:fenetre
