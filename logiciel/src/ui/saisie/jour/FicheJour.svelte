@@ -10,7 +10,6 @@
   import { estAccueilli, horaireHabituel, presencesHabituelles } from "../../../core/horaires.ts";
   import { ajouterEnfant, ajouterRelais, ajouterReunion, changerReunion, journeeHabituelle, noterSansAccueil, retirerReunion } from "../../../core/jour.ts";
   import type { Creneau, Enfant, Mois, MotifSansAccueil, Presence } from "../../../core/modele.ts";
-  import { rttUtilisable } from "../../../core/rtt.ts";
   import type { DateIso, Id, Minutes } from "../../../core/types.ts";
   import { Bouton, BoutonRond, peutQuitter } from "../../composants/index.ts";
   import { dateLongue, duree, heure, majuscule, montant } from "../../formats.ts";
@@ -38,7 +37,7 @@
   const typique = $derived(presencesHabituelles(date, enfants, true).length > 0);
   /** Rien n'est noté alors qu'un enfant est attendu. */
   const oublie = $derived(!jour && presencesHabituelles(date, enfants).length > 0);
-  const motifs = $derived<readonly (readonly [MotifSansAccueil, string])[]>([["conges", "Congés"], ["arret", "Arrêt maladie"], ...(rttUtilisable(ouvert.reglages, date) ? [["rtt", "RTT"] as const] : []), ["autre", "Autre"]]);
+  const motifs: readonly (readonly [MotifSansAccueil, string])[] = [["conges", "Congés"], ["arret", "Arrêt maladie"], ["rtt", "RTT"], ["autre", "Autre"]];
   const dates = $derived(datesDuMoisOuvert(ouvert)), avant = $derived(dates.findLast((d) => d < date)), apres = $derived(dates.find((d) => d > date));
 
   // --- Foyer : il reste où il est ; si l'élément a disparu, il va à l'endroit prévu, sinon au titre.

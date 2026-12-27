@@ -4,7 +4,6 @@ import type { Page } from "playwright";
 import { atelier, repos } from "./atelier.ts";
 import { contrastes } from "./contraste.ts";
 import { boite, depasse, dossier, ferme, foyer, message, parametres, petites, souffler, type Fenetre, type Partie } from "./lot8-outils.ts";
-import { lireNombre } from "../src/ui/parametres/nombre.ts";
 const a = atelier();
 const bouton = (p: Page, n: string | RegExp) => p.getByRole("button", { name: n, exact: typeof n === "string" });
 const champ = (p: Page, n: string) => boite(p).getByLabel(n, { exact: true });
@@ -22,16 +21,8 @@ test("identité : enregistrée champ par champ, panne annoncée", async () => {
   await p.evaluate(() => { (window as unknown as Fenetre).essai.pannes.push("ecrireIdentite"); }); await p.getByLabel("Nom", { exact: true }).fill("Durand"); await p.keyboard.press("Tab"); await p.getByRole("alert").getByText("Non enregistré").waitFor(); assert.equal((await dossier(p)).nom, "Martin"); assert.equal(await p.getByLabel("Nom", { exact: true }).inputValue(), "Martin");
 });
 
-test("RTT : reprise de l'année d'avant, demi-journées, dates hors année refusées, année déclarée figée", async () => {
-  assert.deepEqual(["10", "10,5", "12 jours", "", "10,3", "61", "dix"].map((t) => { const l = lireNombre(t, 60); return l.etat === "ok" ? l.valeur : l.etat; }), [10, 10.5, 12, "vide", "incompris", "incompris", "incompris"]);
-  const p = await parametres(a, "personne"); await bouton(p, "RTT, année suivante").click(); await p.getByText("Repris de l'année précédente").waitFor(); assert.equal(await p.getByLabel("Nombre de jours dans l'année", { exact: true }).inputValue(), "10");
-  await p.getByLabel("Nombre de jours dans l'année", { exact: true }).fill("onze"); await bouton(p, "RTT, année précédente").click(); await p.getByText("Nombre non compris").waitFor(); await p.getByText("en 2028", { exact: false }).first().waitFor();
-  await p.getByLabel("Nombre de jours dans l'année", { exact: true }).fill("8,5"); await p.keyboard.press("Tab"); await p.getByText("8,5 jours restants").waitFor();
-  await p.getByLabel("Utilisables du", { exact: true }).fill("1/6/2027"); await p.keyboard.press("Tab"); await p.getByText("Les dates des RTT doivent être dans l'année.").waitFor(); assert.equal(await p.getByLabel("Utilisables du", { exact: true }).inputValue(), "01/01/2028");
-  await p.getByLabel("Utilisables du", { exact: true }).fill("1/6/2028"); await p.keyboard.press("Tab"); await p.getByLabel("Au", { exact: true }).fill("1/5/2028"); await p.keyboard.press("Tab"); await p.getByText("La date de fin est avant").waitFor();
-  const d = await dossier(p), an = (n: number) => d.annees.find((x) => x.annee === n)?.rtt; assert.deepEqual(an(2028), { actif: true, jours: 8.5, du: "2028-06-01", au: "2028-12-31" }); assert.equal(an(2027)?.jours, 10);
-  for (let i = 0; i < 3; i++) await bouton(p, "RTT, année précédente").click(); await p.getByText("L'année 2025 est déclarée : consultation seulement.").waitFor(); assert.equal(await foyer(p), "RTT, année suivante"); assert.equal(await p.getByLabel("Nombre de jours dans l'année", { exact: true }).count(), 0);
-  await bouton(p, "RTT, année suivante").click(); await p.getByRole("group", { name: /RTT en 2026/ }).getByText("Non").click(); assert.equal((await dossier(p)).annees.find((x) => x.annee === 2026)?.rtt?.actif, false);
+test("RTT : plus aucun réglage dans les paramètres", async () => {
+  const p = await parametres(a, "personne"); assert.equal(await p.getByText(/RTT 20|Jours de RTT|accorde des RTT|restants/).count(), 0);
 });
 
 test("absence posée depuis les paramètres, puis retirée, sans changer le mois ouvert dans la saisie", async () => {

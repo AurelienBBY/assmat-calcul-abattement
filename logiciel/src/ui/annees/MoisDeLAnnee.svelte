@@ -1,6 +1,6 @@
 <script lang="ts">
-  /** Les douze mois : où en est chacun, ce qui a été reçu, l'abattement et ce qui reste. Puis les absences et les RTT. */
-  import { bilanRtt, totauxAbsences, type TotauxAbsences } from "../../core/absences.ts";
+  /** Les douze mois : où en est chacun, ce qui a été reçu, l'abattement et ce qui reste. Puis les absences. */
+  import { totauxAbsences, type TotauxAbsences } from "../../core/absences.ts";
   import { estProvisoire } from "../../core/bilan.ts";
   import { tarifRepas } from "../../core/repas.ts";
   import { Bouton, Carte, Etiquette } from "../composants/index.ts";
@@ -10,8 +10,8 @@
 
   const { etat, annee }: { etat: Etat; annee: number } = $props();
   const l = $derived(lignes(etat, annee)), clos = $derived(bilanDe(etat, annee, true)), n = $derived(clos.clotures.length);
-  const absences = $derived(totauxAbsences(etat.dossier.mois, etat.contexte, annee)), rtt = $derived(bilanRtt(etat.dossier.mois, etat.contexte, annee));
-  const MOTIFS: readonly (readonly [keyof TotauxAbsences, string])[] = [["conges", "Congés"], ["arret", "Arrêt maladie"], ["formation", "Formation"], ["autre", "Autre absence"], ["inconnu", "Sans motif noté"]];
+  const absences = $derived(totauxAbsences(etat.dossier.mois, etat.contexte, annee));
+  const MOTIFS: readonly (readonly [keyof TotauxAbsences, string])[] = [["conges", "Congés"], ["arret", "Arrêt maladie"], ["formation", "Formation"], ["rtt", "RTT"], ["autre", "Autre absence"], ["inconnu", "Sans motif noté"]];
   const posees = $derived(MOTIFS.filter(([m]) => absences[m] > 0));
 
   // Ce qui rend une colonne entière provisoire, même pour les mois clôturés.
@@ -63,7 +63,6 @@
 <Carte titre="Absences et heures supplémentaires">
   <dl>
     {#each posees as [m, nom] (m)}<div><dt>{nom}</dt><dd>{pluriel(absences[m], "jour")}</dd></div>{/each}
-    {#if rtt}<div><dt>RTT</dt><dd>{pluriel(rtt.poses, "jour posé", "jours posés")}{#if rtt.restants !== null}{" "}<span class="doux">{rtt.restants < 0 ? `${pluriel(-rtt.restants, "jour")} de trop` : `${pluriel(rtt.restants, "jour restant", "jours restants")}`}</span>{/if}</dd></div>{/if}
     {#if !posees.length}<div><dt>Absences de l'assistante maternelle</dt><dd>aucune</dd></div>{/if}
     <div><dt>Heures supplémentaires, pour information</dt><dd>{duree(clos.heuresSupMinutes)} <span class="doux">dans les mois clôturés</span></dd></div>
   </dl>

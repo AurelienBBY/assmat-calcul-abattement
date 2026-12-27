@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import type { Page } from "playwright";
 import { atelier, repos } from "./atelier.ts";
 import { contrastes } from "./contraste.ts";
-import { etat, foyer, message, resume, saisie, type Fenetre } from "./lot5-outils.ts";
+import { etat, foyer, message, resume, saisie } from "./lot5-outils.ts";
 import { lireDateSaisie } from "../src/ui/saisie/absences/dates.ts";
 import type { DateIso } from "../src/core/types.ts";
 const a = atelier();
@@ -45,8 +45,9 @@ test("absence : chaque refus est expliqué, au bon endroit, sans rien écrire", 
   await essai("24/12", "30/12", /déjà notée/, DU);
   await essai("27/11", "2/12", /^Novembre 2026 est clôturé/, null);
   await essai("22/12/2025", "24/12/2025", /2025, une année déclarée/, null);
-  await p.evaluate(() => { const e = (window as unknown as Fenetre).etat; e.dossier = { ...e.dossier, annees: e.dossier.annees.map((y) => (y.annee === 2026 && y.rtt ? { ...y, rtt: { ...y.rtt, jours: 2, au: "2026-12-10" as DateIso } } : y)) }; });
-  await boite(p).getByText("RTT", { exact: true }).click(); await essai("10/12", "14/12", /du 1er janvier 2026 au 10 décembre 2026 uniquement/, DU); await boite(p).getByText(/il reste 2\sjours sur 2[^]*en demande 3/).waitFor();
+  // RTT : un motif simple, toujours proposé, sans compteur.
+  assert.deepEqual(await boite(p).getByRole("group", { name: "Motif" }).getByRole("radio").evaluateAll((l) => l.map((e) => (e as HTMLInputElement).value)), ["conges", "arret", "formation", "rtt", "autre"]);
+  await boite(p).getByText("RTT", { exact: true }).click(); assert.equal(await boite(p).getByText(/il reste|déjà posé/).count(), 0); await champ(p, DU).fill("9/2/2027"); await champ(p, AU).fill("10/2/2027"); await enregistrer(p); await ferme(p); assert.equal(await etat(p, (e) => e.dossier.absences.at(-1)?.motif), "rtt");
   await p.close();
 });
 

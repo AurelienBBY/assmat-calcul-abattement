@@ -14,14 +14,9 @@ export function declarerAnnee(mois: readonly Mois[], annee: Annee, ctx: Contexte
 /** Toute correction devra aussi être faite sur la déclaration. */
 export const rouvrirAnnee = (annee: Annee, maintenant: string): Annee => (annee.declaree ? { ...annee, declaree: false, montantsDeclares: null, modifieLe: maintenant } : annee);
 
-/** Règle du SMIC, SMIC imposé, forfait repas et RTT. Refusé si l'année est déclarée. */
-export function reglerAnnee(annee: Annee, r: Partial<Pick<Annee, "regleSmic" | "smicImpose" | "forfaitRepas" | "rtt">>, maintenant: string): Annee {
+/** Règle du SMIC, SMIC imposé et forfait repas. Refusé si l'année est déclarée. */
+export function reglerAnnee(annee: Annee, r: Partial<Pick<Annee, "regleSmic" | "smicImpose" | "forfaitRepas">>, maintenant: string): Annee {
   if (annee.declaree) throw new ModificationRefusee("annee-declaree");
-  if (r.rtt) {
-    const a = String(annee.annee);
-    if (r.rtt.au < r.rtt.du) throw new ModificationRefusee("dates-inversees");
-    if (!r.rtt.du.startsWith(a) || !r.rtt.au.startsWith(a)) throw new ModificationRefusee("rtt-hors-annee");
-  }
   const neuve = { ...annee, ...r };
   return identique(neuve, annee) ? annee : { ...neuve, modifieLe: maintenant };
 }

@@ -1,13 +1,12 @@
 /** Absences de l'assistante maternelle, et périodes d'absence d'un enfant ou d'accueil relais. */
 import { anneeDe, dateDe, joursOuvres, moisDe } from "./calendrier.ts";
-import { estDeclaree, identique, jourDu, moisVide, reglagesAnnee, remplacerJours, verrou, vivants, type Contexte } from "./contexte.ts";
+import { estDeclaree, identique, jourDu, moisVide, remplacerJours, verrou, vivants, type Contexte } from "./contexte.ts";
 import { absenceLe, estHabituelle, jourOuRien, jourSansAccueil, presencesHabituelles } from "./horaires.ts";
 import { preremplir } from "./mois.ts";
-import { rttUtilisable } from "./rtt.ts";
-import type { AbsencePrevue, Annee, Creneau, Jour, Mois, MotifEnfant, MotifSansAccueil, Presence } from "./modele.ts";
+import type { AbsencePrevue, Creneau, Jour, Mois, MotifEnfant, MotifSansAccueil, Presence } from "./modele.ts";
 import type { DateIso, Id } from "./types.ts";
 
-export type RefusPeriode = "dates-inversees" | "aucun-jour-ouvre" | "deja-absente" | "rtt-indisponible" | "horaire-invalide" | "prenom-manquant" | "periode-trop-longue" | "aucun-jour-concerne" | "deja-note";
+export type RefusPeriode = "dates-inversees" | "aucun-jour-ouvre" | "deja-absente" | "horaire-invalide" | "prenom-manquant" | "periode-trop-longue" | "aucun-jour-concerne" | "deja-note";
 export type Refus = { readonly etat: "refuse"; readonly raison: RefusPeriode } | { readonly etat: "refuse"; readonly raison: "verrouille"; readonly date: DateIso; readonly verrou: "annee-declaree" | "mois-cloture" };
 const refus = (raison: RefusPeriode): Refus => ({ etat: "refuse", raison });
 
@@ -52,7 +51,6 @@ function periode(mois: readonly Mois[], ctx: Contexte, du: DateIso, au: DateIso)
 export function poserAbsence(mois: readonly Mois[], ctx: Contexte, a: AbsencePrevue): { readonly etat: "posee"; readonly absence: AbsencePrevue; readonly mois: readonly Mois[]; readonly dates: readonly DateIso[]; readonly saisiesEffacees: readonly DateIso[] } | Refus {
   const p = periode(mois, ctx, a.du, a.au); if (p.etat === "refuse") return p;
   if (p.dates.some((d) => motifLe(mois, ctx.absences, d) !== null)) return refus("deja-absente");
-  if (a.motif === "rtt" && !p.dates.every((d) => rttUtilisable(reglagesAnnee(ctx.annees, anneeDe(d), ctx.maintenant), d))) return refus("rtt-indisponible");
   const change = changerMois(mois, ctx, p.dates, (m, d) => (m.jours.length ? jourSansAccueil(d, a.motif) : undefined));
   const saisiesEffacees = p.dates.filter((d) => { const m = moisDeLaDate(mois, d), j = m && jourDu(m, d); return j && (j.confirme || j.reunions.length > 0 || !identique(j.presences, presencesHabituelles(d, ctx.enfants))); });
   return { etat: "posee", absence: { ...a, modifieLe: ctx.maintenant }, mois: change, dates: p.dates, saisiesEffacees };
@@ -99,12 +97,6 @@ export function totauxAbsences(mois: readonly Mois[], ctx: Contexte, annee: numb
   const t = { conges: 0, arret: 0, formation: 0, rtt: 0, autre: 0, inconnu: 0 };
   for (const a of absencesDeLAnnee(mois, ctx, annee)) t[a.motif] += a.dates.length;
   return t;
-}
-/** null : pas de RTT cette année. `restants` : null si le nombre de jours n'est pas réglé, négatif si trop ont été posés. */
-export function bilanRtt(mois: readonly Mois[], ctx: Contexte, annee: number): { readonly droit: NonNullable<Annee["rtt"]>; readonly poses: number; readonly restants: number | null } | null {
-  const droit = reglagesAnnee(ctx.annees, annee, ctx.maintenant).rtt; if (!droit?.actif) return null;
-  const poses = totauxAbsences(mois, ctx, annee).rtt;
-  return { droit, poses, restants: droit.jours === null ? null : droit.jours - poses };
 }
 
 // --- Périodes d'un enfant ou d'un relais

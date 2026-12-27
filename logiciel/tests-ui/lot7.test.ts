@@ -73,8 +73,9 @@ test("mois : chaque montant affiché est celui de src/core", async () => {
     }
     await p.close();
   }
-  const p = await venir({ annee: 2026 }), t = await essai<{ conges: number; arret: number }>(p, "essai.core.absences.totauxAbsences(etat.dossier.mois, etat.contexte, 2026)"), r = await essai<{ poses: number; restants: number }>(p, "essai.core.absences.bilanRtt(etat.dossier.mois, etat.contexte, 2026)");
-  const s = await texte(p, "Absences et heures supplémentaires"); assert.ok(s.includes(`Congés ${t.conges} jours`) && s.includes(`Arrêt maladie ${t.arret} jours`) && s.includes(`RTT ${r.poses} jour posé ${r.restants} jours restants`), s);
+  const p = await venir({ annee: 2026 }), t = await essai<{ conges: number; arret: number }>(p, "essai.core.absences.totauxAbsences(etat.dossier.mois, etat.contexte, 2026)");
+  const s = await texte(p, "Absences et heures supplémentaires"); assert.ok(s.includes(`Congés ${t.conges} jours`) && s.includes(`Arrêt maladie ${t.arret} jours`) && !s.includes("RTT"), s);
+  await essai(p, "(etat.dossier = { ...etat.dossier, mois: etat.dossier.mois.map((m) => m.annee === 2026 && m.mois === 11 ? { ...m, jours: m.jours.map((j, i) => i < 2 ? { ...j, sansAccueil: 'rtt', presences: [], reunions: [] } : j) } : m) }, null)"); assert.ok((await texte(p, "Absences et heures supplémentaires")).includes("RTT 2 jours"), "cité comme les autres motifs");
   await p.close();
 });
 test("navigation : un mois et retour, l'année et la partie restent ; un mois vide se remplit", async () => {

@@ -17,8 +17,6 @@ export const PHRASES: Record<CodeRefus, string> = {
   "date-hors-du-mois": "Cette date n'est pas dans le mois affiché.",
   introuvable: "Cette saisie n'existe plus.",
   "trop-de-creneaux": "Trois horaires au plus dans la même journée.",
-  "rtt-indisponible": "Les RTT ne sont pas activés pour cette année.",
-  "rtt-hors-annee": "Les dates des RTT doivent être dans l'année.",
   "montant-negatif": "Un montant ne peut pas être négatif.",
   "dates-inversees": "La date de fin est avant la date de début.",
   "date-manquante": "Une date manque.",

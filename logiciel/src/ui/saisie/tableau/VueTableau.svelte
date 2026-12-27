@@ -7,10 +7,9 @@
   import { journeeHabituelle, noterSansAccueil } from "../../../core/jour.ts";
   import type { Creneau, MotifSansAccueil } from "../../../core/modele.ts";
   import { pointsACompleter, type Point } from "../../../core/mois.ts";
-  import { rttUtilisable } from "../../../core/rtt.ts";
   import type { DateIso, Id, Minutes } from "../../../core/types.ts";
   import { Fenetre, Icone, Segment, peutQuitter } from "../../composants/index.ts";
-  import { dateLongue, de, heure, moisAnnee, type Lecture } from "../../formats.ts";
+  import { dateLongue, de, heure, moisAnnee } from "../../formats.ts";
   import FicheJour from "../jour/FicheJour.svelte";
   import type { MoisOuvert } from "../ouvert.svelte.ts";
   import { secondClic } from "./clic.ts";
@@ -66,7 +65,6 @@
     const r = retirerAbsences(ouvert.etat.dossier.mois, ouvert.ctx, [d], () => crypto.randomUUID() as Id);
     ouvert.changerEnsemble({ mois: r.mois, absences: r.absences }, `${titreJour(d)} : horaires habituels rétablis.`);
   }
-  const lireMaternelle = (d: DateIso) => (t: string): Lecture<MotifSansAccueil> => { const r = lireCode(t); return r.etat === "ok" && r.valeur === "rtt" && !rttUtilisable(ouvert.reglages, d) ? { etat: "incompris" } : r; };
   async function remplir(d: DateIso): Promise<void> {
     if (ouvert.changer((m, ctx) => journeeHabituelle(m, ctx, d), "Horaire habituel appliqué. À comparer avec la fiche de présence.")) await allerJour(d);
   }
@@ -188,7 +186,7 @@
                 {:else}
                   {const nom = $derived(`Absence de l'assistante maternelle, ${dateLongue(c.date)}`)}
                   <div class="code" title={c.motif ? MOTIFS[c.motif].nom : undefined}>
-                    <CaseSaisie nom={c.motif ? `${nom}, ${MOTIFS[c.motif].nom}` : nom} valeur={c.motif} lire={lireMaternelle(c.date)} ecrire={(m) => MOTIFS[m].code} onchange={(m) => noterCode(c.date, m)}
+                    <CaseSaisie nom={c.motif ? `${nom}, ${MOTIFS[c.motif].nom}` : nom} valeur={c.motif} lire={lireCode} ecrire={(m) => MOTIFS[m].code} onchange={(m) => noterCode(c.date, m)}
                       onsignal={signaler(`${c.date}-m`, nom, true)} rang={R_MATERNELLE} date={c.date} decritPar={`${id}-erreur`} />
                   </div>
                 {/if}
@@ -263,7 +261,7 @@
   <div class="pied">
     <ul class="legende">
       <li><i class="modifie"></i>Modifié</li><li><i class="manque"></i>À compléter</li><li><i class="ferie"></i>Férié</li>
-      <li><i class="absente"></i><span>Assistante maternelle : <b>CA</b> congés, <b>AM</b> arrêt maladie, <b>FO</b> formation, {#if ouvert.reglages.rtt?.actif}<b>RTT</b>,{" "}{/if}<b>AU</b> autre</span></li>
+      <li><i class="absente"></i><span>Assistante maternelle : <b>CA</b> congés, <b>AM</b> arrêt maladie, <b>FO</b> formation, <b>RTT</b>, <b>AU</b> autre</span></li>
       <li><i class="enfant-absent"></i><span>Enfant : <b>EM</b> malade, <b>EC</b> en congé</span></li>
     </ul>
     {#if !verrou}<p id={`${id}-aide`} class="petit doux">Au clavier : 830 pour 8h30. Tab ou Entrée passe à la case suivante du même jour, les flèches vont partout, Échap annule la frappe.</p>{/if}

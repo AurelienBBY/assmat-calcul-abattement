@@ -1,15 +1,14 @@
 <script lang="ts">
   import { tick, untrack } from "svelte";
-  import { bilanRtt, totauxAbsences } from "../../core/absences.ts";
+  import { totauxAbsences } from "../../core/absences.ts";
   import { vivants } from "../../core/contexte.ts";
   import { bareme } from "../../core/smic.ts";
   import { Repliable, TitrePage } from "../composants/index.ts";
   import type { Etat, PartieParametres } from "../etat.svelte.ts";
-  import { dateComplete, montant } from "../formats.ts";
+  import { dateComplete, montant, pluriel } from "../formats.ts";
   import EnAttente from "../ouverture/EnAttente.svelte";
   import { Demande } from "../parametres/demande.svelte.ts";
   import FenetreEffet from "../parametres/FenetreEffet.svelte";
-  import { jours } from "../parametres/nombre.ts";
   import PartieEnfants from "../parametres/PartieEnfants.svelte";
   import PartieLogiciel from "../parametres/PartieLogiciel.svelte";
   import PartiePersonne from "../parametres/PartiePersonne.svelte";
@@ -43,8 +42,8 @@
     return () => garde.disconnect();
   });
 
-  const nom = $derived(`${d.prenom} ${d.nom}`.trim()), conges = $derived(totauxAbsences(d.mois, etat.contexte, annee).conges), rtt = $derived(bilanRtt(d.mois, etat.contexte, annee));
-  const personne = $derived([nom, d.employeur, conges ? `congés ${annee} : ${jours(conges)}` : "", rtt && rtt.restants !== null ? `RTT ${annee} : ${rtt.restants < 0 ? `${jours(-rtt.restants)} de trop` : `${jours(rtt.restants)} ${rtt.restants >= 2 ? "restants" : "restant"}`}` : ""].filter(Boolean).join(" · ") || "Nom, employeur, RTT, congés et absences");
+  const nom = $derived(`${d.prenom} ${d.nom}`.trim()), conges = $derived(totauxAbsences(d.mois, etat.contexte, annee).conges);
+  const personne = $derived([nom, d.employeur, conges ? `congés ${annee} : ${pluriel(conges, "jour")}` : ""].filter(Boolean).join(" · ") || "Nom, employeur, congés et absences");
   const enfants = $derived.by(() => { const l = vivants(d.enfants), ici = l.filter((e) => e.dernierJour === null || e.dernierJour >= aujourdhui), partis = l.length - ici.length; return `${ici.map((e) => e.prenom).join(", ") || "Aucun enfant accueilli"}${partis ? ` · ${partis} ${partis > 1 ? "partis" : "parti"}` : ""}`; });
   const smic = $derived.by(() => { const x = bareme(d.smicAjoutes).filter((s) => s.du <= aujourdhui).at(-1); return x ? `${montant(x.montant)} de l'heure depuis le ${dateComplete(x.du)}` : ""; });
 </script>
