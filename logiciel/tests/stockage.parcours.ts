@@ -18,9 +18,9 @@ interface Etape { readonly commande: string; readonly donnees: number; readonly 
 export interface Parcours { readonly valeurs: readonly unknown[]; readonly parcours: readonly { readonly nom: string; readonly etapes: readonly Etape[] }[] }
 type Invoke = (commande: string, donnees: Donnees | Uint8Array, options?: { headers?: Record<string, string> }) => Promise<unknown>;
 
-/** Joue le rôle de l'ordinateur, avec la mémoire derrière. */
 /** Heure fixe : le jeu enregistré ne doit pas changer d'un essai à l'autre. */
 const HEURE = () => new Date("2026-12-27T10:00:00.000Z");
+/** Joue le rôle de l'ordinateur, avec la mémoire derrière. */
 export function fauxOrdinateur(s: Stockage, c = copiesMemoire(s, HEURE)): Invoke {
   return async (commande, d, options) => {
     const reponse = async (): Promise<unknown> => {
