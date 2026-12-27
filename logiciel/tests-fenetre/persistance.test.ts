@@ -8,6 +8,7 @@ import { spawn, spawnSync, type ChildProcess } from "node:child_process";
 import { copyFileSync, existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import { Buffer } from "node:buffer";
 import { fileURLToPath } from "node:url";
 
 const binaire = fileURLToPath(new URL("../src-tauri/target/debug/abassmat", import.meta.url)), PORT = Number(process.env["PORT_PILOTE"] ?? 4457), base = `http://127.0.0.1:${PORT}`;
@@ -30,8 +31,10 @@ async function avecFenetre<T>(donnees: string, faire: (js: (code: string) => Pro
   } finally {
     // Attendre vraiment sa fin : le pilote suivant prend le même port.
     if (p.exitCode === null) await new Promise((r) => { p.once("exit", r); p.kill(); });
-    // Sur une machine chargée, le logiciel met un moment à s'arrêter et garde ses données ouvertes.
-    for (let i = 0; i < 100 && spawnSync("pgrep", ["-f", binaire]).status === 0; i++) await attendre(100);
+    // Le logiciel met un moment à s'arrêter. Il survit parfois à son pilote : l'instance unique empêcherait alors le lancement suivant.
+    const la = (): boolean => spawnSync("pgrep", ["-f", `^${binaire}`]).status === 0;
+    for (let i = 0; i < 40 && la(); i++) await attendre(100);
+    if (la()) { spawnSync("pkill", ["-9", "-f", `^${binaire}`]); while (la()) await attendre(100); }
   }
 }
 async function jusqua(js: (c: string) => Promise<unknown>, condition: string): Promise<void> {
@@ -134,10 +137,14 @@ test("copie, restauration, base abîmée, double-clic : dans la vraie fenêtre",
     await avecFenetre(donnees, async (js) => {
       await jusqua(js, prenom("Sylvie")); await js(`(${sauvegarde}).click()`); await cliquer(js, "Faire une copie"); await jusqua(js, prenom("Copie faite et vérifiée."));
       // Tout effacer : plus rien de lisible dans le dossier du logiciel, et il sert aussitôt.
-      const lisibles = () => readdirSync(ici, { recursive: true, withFileTypes: true }).filter((f) => f.isFile() && f.name !== "essai-choix.txt" && readFileSync(join(f.parentPath, f.name)).includes("Sylvie")).map((f) => f.name);
-      assert.ok(lisibles().length > 0); await js(`window.fait=''; ${invoquer}('tout_effacer').then(()=>{window.fait='oui'},(e)=>{window.fait=JSON.stringify(e)})`); await jusqua(js, "window.fait"); assert.equal(await js("return window.fait"), "oui"); assert.deepEqual(lisibles(), []);
+      const mots = [Buffer.from("Sylvie"), Buffer.from("Capucinette"), Buffer.from("Capucinette", "utf16le")], lisibles = () => readdirSync(donnees, { recursive: true, withFileTypes: true }).filter((f) => f.isFile() && f.name !== "essai-choix.txt" && f.parentPath !== cle && mots.some((m) => readFileSync(join(f.parentPath, f.name)).includes(m))).map((f) => f.name);
+      // Brouillon d'une première ouverture : le navigateur intégré le garde dans ses propres fichiers.
+      await js("localStorage.setItem('abassmat:premiere-ouverture', 'Capucinette'.repeat(200))"); await attendre(1500); assert.ok(lisibles().some((n) => n.includes("localstorage")) && lisibles().includes("donnees.sqlite")); await js(`window.fait=''; ${invoquer}('tout_effacer').then(()=>{window.fait='oui'},(e)=>{window.fait=JSON.stringify(e)})`); await jusqua(js, "window.fait"); assert.equal(await js("return window.fait"), "oui"); for (let i = 0; i < 20 && lisibles().length; i++) await attendre(200); assert.deepEqual(lisibles(), []);
+      assert.equal(await js("localStorage.setItem('essai', '1'); return localStorage.getItem('essai') + localStorage.length"), "11", "la fenêtre sert toujours"); assert.ok(!existsSync(join(ici, "navigation.a-effacer")));
       assert.ok(!readdirSync(ici).some((n) => /avant|abimees|copies/.test(n)));
     });
-    await avecFenetre(donnees, async (js) => { await jusqua(js, prenom("Bienvenue")); });
+    // Coupure entre les deux effacements : l'ouverture suivante finit.
+    await avecFenetre(donnees, async (js) => { await jusqua(js, prenom("Bienvenue")); await js("localStorage.setItem('reste', 'Capucinette')"); await attendre(1000); });
+    writeFileSync(join(ici, "navigation.a-effacer"), ""); await avecFenetre(donnees, async (js) => { await jusqua(js, prenom("Bienvenue")); await jusqua(js, "localStorage.length===0"); }); assert.ok(!existsSync(join(ici, "navigation.a-effacer")));
   } finally { rmSync(donnees, { recursive: true, force: true }); }
 });

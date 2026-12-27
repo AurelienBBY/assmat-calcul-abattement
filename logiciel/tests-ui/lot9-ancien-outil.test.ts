@@ -8,7 +8,7 @@ import { createServer, type Server } from "node:http";
 import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { extname, join, normalize } from "node:path";
 import { fileURLToPath } from "node:url";
-import { chromium, type Browser, type BrowserContext, type Page } from "playwright";
+import { chromium, type Browser, type BrowserContext, type Download, type Page } from "playwright";
 import { trier, type FichierChoisi, type Tri } from "../src/bascule/fichiers.ts";
 import { reprendre } from "../src/bascule/ancien-outil.ts";
 
@@ -44,46 +44,61 @@ async function appareil(dossier: boolean, contenu: Record<number, { mois: number
 /** Le dossier de copie, lu et rempli comme le ferait l'ordinateur. */
 const lireDossier = (p: Page): Promise<FichierChoisi[]> => p.evaluate(async () => { const d = await navigator.storage.getDirectory(), l: { nom: string; texte: string }[] = []; for await (const [nom, h] of (d as unknown as { entries(): AsyncIterable<[string, FileSystemFileHandle]> }).entries()) l.push({ nom, texte: await (await h.getFile()).text() }); return l.sort((a, b) => (a.nom < b.nom ? -1 : 1)); });
 const poser = (p: Page, l: FichierChoisi[]): Promise<void> => p.evaluate(async (l) => { const d = await navigator.storage.getDirectory(); for (const f of l) { const deja = await d.getFileHandle(f.nom).then(() => true, () => false); if (deja) continue; const w = await (await d.getFileHandle(f.nom, { create: true })).createWritable(); await w.write(f.texte); await w.close(); } }, l);
-/** Mêmes textes que `copie_preparer_dossier` dans src-tauri/src/copies.rs. */
-export const demandes = (annees: number[]): FichierChoisi[] => annees.flatMap((a) => [
-  { nom: `abattement-assmat-${a}.json`, texte: `{"format":"abmat-year","version":2,"year":${a},"months":{},"demande":true,"demandeLe":"2026-01-01T00:00:00.000Z"}` },
-  { nom: `abattement-assmat-${a}-fiches.json`, texte: `{"format":"abmat-fiches","version":1,"year":${a},"photos":{},"demande":true,"demandeLe":"2026-01-01T00:00:00.000Z"}` }
+/** Mêmes textes que `preparer_dossier` dans src-tauri/src/copies.rs. */
+const demandes = (annees: number[]): FichierChoisi[] => annees.flatMap((a) => [
+  { nom: `abattement-assmat-${a}.json`, texte: `{"format":"abmat-year","version":2,"year":${a},"months":{},"demande":true}` },
+  { nom: `abattement-assmat-${a}-fiches.json`, texte: `{"format":"abmat-fiches","version":1,"year":${a},"photos":{},"demande":true}` }
 ]);
+/** Tout ce que l'ancien outil garde, photos octet par octet, sauf ses propres repères de copie. */
+const etat = (p: Page): Promise<Record<string, string>> => p.evaluate(async () => {
+  const r: Record<string, string> = {}; for (let i = 0; i < localStorage.length; i++) { const k = localStorage.key(i) ?? ""; if (!/lastMergedAt|abmat:sync|abmat:ui/.test(k)) r[k] = localStorage.getItem(k) ?? ""; }
+  const F = (window as unknown as { ABMAT: { storage: { fiches: { records(a: number): Promise<{ key: string; updatedAt: string; bytes: ArrayBuffer | null }[]> } } } }).ABMAT.storage.fiches;
+  for (let a = 2020; a < 2030; a++) for (const x of await F.records(a)) r[x.key] = `${x.updatedAt} ${x.bytes ? [...new Uint8Array(await crypto.subtle.digest("SHA-256", x.bytes))].join() : "supprimée"}`;
+  return r;
+});
 const contenuDe = (t: Tri) => ({ annees: t.annees.filter((a) => a.mois).map((a) => [a.annee, a.mois]), photos: t.photos.map((f) => f.cle).sort() });
 const pastille = async (p: Page) => { if (!(await p.getByRole("button", { name: /Reprendre une copie|Envoyer ma copie/ }).count())) await p.locator("#backup-pill").click(); };
 async function choisirFichiers(p: Page, bouton: RegExp, l: FichierChoisi[]): Promise<void> { const c = p.waitForEvent("filechooser"); await p.getByRole("button", { name: bouton }).first().click(); await (await c).setFiles(l.map((f) => ({ name: f.nom, mimeType: "application/json", buffer: Buffer.from(f.texte) }))); await p.waitForTimeout(2500); }
 
 const SAISIES = { 2024: { mois: [11, 12], photos: [] }, 2025: { mois: [1, 2, 3], photos: ["2025-01:recto", "2025-01:verso", "2025-02:recto"] }, 2026: { mois: [1, 2], photos: ["2026-02:recto"] } };
+const ANNEES = [2027, 2026, 2025, 2024, 2023];
+/** Étapes 2 à 8 de l'aide. */
+async function marche(p: Page): Promise<Tri> {
+  await pastille(p); const choisir = p.getByRole("button", { name: "Choisir le dossier" }); if (await choisir.count()) { await choisir.click(); await p.waitForTimeout(1500); }
+  assert.ok((await lireDossier(p)).some((f) => /^abattement-assmat-\d{4}\.json$/.test(f.nom)), "de quoi reconnaître le dossier");
+  await poser(p, demandes(ANNEES)); await pastille(p); await choisirFichiers(p, /^Reprendre une copie \(fichier\)$/, await lireDossier(p)); return trier(await lireDossier(p));
+}
+/** « Envoyer ma copie », sans rien d'autre. */
+async function envoyer(p: Page): Promise<FichierChoisi[]> {
+  const l: Promise<FichierChoisi>[] = [], recu = (d: Download): void => { l.push(d.path().then((c) => ({ nom: d.suggestedFilename(), texte: readFileSync(c, "utf8") }))); }; p.on("download", recu); await p.keyboard.press("Escape");
+  await p.locator("#backup-pill").click(); await p.getByRole("button", { name: "Envoyer ma copie" }).last().click(); await p.getByRole("button", { name: "Envoyer", exact: true }).click(); await p.waitForTimeout(2000); p.off("download", recu); return Promise.all(l);
+}
+const remplacer = (p: Page, l: FichierChoisi[]): Promise<void> => p.evaluate(async (l) => { const d = await navigator.storage.getDirectory(); for (const f of l) { const w = await (await d.getFileHandle(f.nom, { create: true })).createWritable(); await w.write(f.texte); await w.close(); } }, l);
+/** Une photo prise comme le fait l'écran de l'ancien outil : rangée, puis à envoyer. */
+const prendre = (p: Page, annee: number, mois: number, couleur: string): Promise<void> => p.evaluate(async ([a, m, c]) => { const A = (window as unknown as { ABMAT: { app: { backup: { changed(l: string[]): void } }; storage: { fiches: { key(a: number, m: number, f: string): string; put(k: string, b: Blob): Promise<void> } } } }).ABMAT, k = Object.assign(document.createElement("canvas"), { width: 300, height: 200 }), x = k.getContext("2d")!; x.fillStyle = c; x.fillRect(0, 0, 300, 200); const b = await new Promise<Blob | null>((r) => { k.toBlob(r, "image/jpeg"); }); if (b) await A.storage.fiches.put(A.storage.fiches.key(a, m - 1, "recto"), b); A.app.backup.changed([`${a}-${String(m).padStart(2, "0")}-fiche`]); }, [annee, mois, couleur] as const);
 
-test("sur l'ordinateur : dossier préparé, « Reprendre une copie (fichier) », tout est écrit", { skip: absent }, async () => {
-  const { c, p } = await appareil(true, SAISIES);
-  await pastille(p); await p.getByRole("button", { name: "Choisir le dossier" }).click(); await p.waitForTimeout(1500);
-  assert.ok(!(await lireDossier(p)).some((f) => f.nom.includes("fiches")), "l'ancien outil seul n'écrit aucune photo : c'est le défaut contourné");
-  const annees = [2021, 2022, 2023, 2024, 2025, 2026]; await poser(p, demandes(annees)); const avant = trier(await lireDossier(p)); assert.ok(avant.fichiers.some((f) => f.genre === "attente"));
-  await pastille(p); await choisirFichiers(p, /^Reprendre une copie \(fichier\)$/, await lireDossier(p));
-  const l = await lireDossier(p), t = trier(l); assert.deepEqual(contenuDe(t), { annees: [[2024, 2], [2025, 3], [2026, 2]], photos: ["2025-01:recto", "2025-01:verso", "2025-02:recto", "2026-02:recto"] });
-  assert.deepEqual([t.sansPhotos, t.manquantes, t.ecartes], [[], [], []], "2024 n'a pas de photos, et on le sait"); assert.ok(l.length === 12 && t.fichiers.filter((f) => f.genre === "attente").every((f) => f.genre === "attente" && f.quoi === "photos"));
+test("sur l'ordinateur : tout est écrit, et rien ne change dans l'ancien outil", { skip: absent }, async () => {
+  const { c, p } = await appareil(true, SAISIES), avant = await etat(p), t = await marche(p);
+  assert.deepEqual(contenuDe(t), { annees: [[2024, 2], [2025, 3], [2026, 2]], photos: ["2025-01:recto", "2025-01:verso", "2025-02:recto", "2026-02:recto"] }); assert.deepEqual([t.enAttente, t.sansPhotos, t.manquantes, t.ecartes], [[], [2024], [], []]);
   assert.deepEqual(reprendre(t.copies, { maintenant: "2027-01-05T00:00:00.000Z", anneesDeclarees: [] }).dossier.mois.map((m) => m.netImposable), [101100, 101200, 100100, 100200, 100300, 100100, 100200]);
-  // L'ancien outil lui-même n'a rien perdu.
-  assert.equal(await p.evaluate(async () => (await (window as unknown as { ABMAT: { storage: { fiches: { records(a: number): Promise<{ bytes: unknown }[]> } } } }).ABMAT.storage.fiches.records(2025)).filter((r) => r.bytes).length), 3);
-  await c.close();
+  assert.deepEqual(await etat(p), avant); await p.reload(); await p.waitForTimeout(800); assert.deepEqual(await etat(p), avant, "même après l'avoir rouvert"); await c.close();
 });
-test("dossier déjà partagé avec un téléphone : ce que lui seul avait écrit est gardé", { skip: absent }, async () => {
-  const tel = await appareil(true, { 2025: { mois: [4], photos: ["2025-04:recto"] }, 2023: { mois: [6], photos: [] } }), exporter = (a: number) => tel.p.evaluate(async (a) => { const S = (window as unknown as { ABMAT: { storage: { buildYearExport(a: number): unknown; fiches: { exportYear(a: number): Promise<unknown> } } } }).ABMAT.storage; return [JSON.stringify(S.buildYearExport(a)), JSON.stringify(await S.fiches.exportYear(a))]; }, a);
-  const [a25, p25] = await exporter(2025), [a23] = await exporter(2023); await tel.c.close();
-  const { c, p } = await appareil(true, SAISIES); await poser(p, [{ nom: "abattement-assmat-2025.json", texte: a25 ?? "" }, { nom: "abattement-assmat-2025-fiches.json", texte: p25 ?? "" }, { nom: "abattement-assmat-2023.json", texte: a23 ?? "" }]);
-  await pastille(p); await p.getByRole("button", { name: "Choisir le dossier" }).click(); await p.waitForTimeout(1500); await poser(p, demandes([2022, 2023, 2024, 2025, 2026])); await pastille(p); await choisirFichiers(p, /^Reprendre une copie \(fichier\)$/, await lireDossier(p));
-  assert.deepEqual(contenuDe(trier(await lireDossier(p))), { annees: [[2023, 1], [2024, 2], [2025, 4], [2026, 2]], photos: ["2025-01:recto", "2025-01:verso", "2025-02:recto", "2025-04:recto", "2026-02:recto"] }); await c.close();
+test("étape de reprise sautée, puis usage normal : le logiciel ne laisse pas continuer", { skip: absent }, async () => {
+  const { c, p } = await appareil(true, SAISIES); await pastille(p); await p.getByRole("button", { name: "Choisir le dossier" }).click(); await p.waitForTimeout(1500); await poser(p, demandes(ANNEES));
+  await p.evaluate(() => { const A = (window as unknown as { ABMAT: { app: { loadMonth(a: number, m: number): { netImposable: number }; saveMonth(d: unknown): void } } }).ABMAT.app, d = A.loadMonth(2025, 4); d.netImposable = 500; A.saveMonth(d); }); await prendre(p, 2026, 1, "red"); await p.waitForTimeout(1500);
+  const t = trier(await lireDossier(p)); assert.ok(t.enAttente.includes(2024), JSON.stringify(t.enAttente)); assert.ok(t.sansPhotos.includes(2025), "ses photos sont demandées, bien que l'année vienne d'être réécrite"); await c.close();
 });
-test("sur l'iPhone : une photo ajoutée puis supprimée dans chaque année, puis « Envoyer ma copie »", { skip: absent }, async () => {
-  const { c, p } = await appareil(false, SAISIES), noms: FichierChoisi[] = []; p.on("download", async (d) => { noms.push({ nom: d.suggestedFilename(), texte: readFileSync(await d.path(), "utf8") }); });
-  const envoyer = async () => { noms.length = 0; await p.locator("#backup-pill").click(); await p.getByRole("button", { name: "Envoyer ma copie" }).last().click(); await p.getByRole("button", { name: "Envoyer", exact: true }).click(); await p.waitForTimeout(2000); return trier(noms); };
-  await p.keyboard.press("Escape"); const seul = await envoyer(); assert.equal(seul.photos.length, 0, "sans cela, aucune photo ne part");
-  const image = Buffer.from(await p.evaluate(() => { const k = Object.assign(document.createElement("canvas"), { width: 80, height: 60 }); return k.toDataURL("image/jpeg").split(",")[1] ?? ""; }), "base64");
-  for (const an of [2024, 2025, 2026]) {
-    await p.locator("nav.bottomtabs").getByRole("button", { name: "Mon année" }).click(); await p.getByRole("button", { name: new RegExp(`^${an}`) }).first().click(); await p.locator(".tiles button").nth(11).click(); await p.waitForTimeout(400);
-    const ch = p.waitForEvent("filechooser"); await p.getByRole("button", { name: "Prendre la photo" }).first().click(); await (await ch).setFiles({ name: "x.jpg", mimeType: "image/jpeg", buffer: image }); await p.getByRole("button", { name: "Supprimer" }).first().click(); await p.waitForTimeout(500);
-  }
-  const t = await envoyer(); assert.deepEqual(contenuDe(t), { annees: [[2024, 2], [2025, 3], [2026, 2]], photos: ["2025-01:recto", "2025-01:verso", "2025-02:recto", "2026-02:recto"] }); assert.deepEqual(t.sansPhotos, []);
-  await c.close();
+test("téléphone et ordinateur : la copie envoyée normalement, puis l'ordinateur ; aucun des deux ne perd rien", { skip: absent }, async () => {
+  const ordi = await appareil(true, SAISIES); await pastille(ordi.p); await ordi.p.getByRole("button", { name: "Choisir le dossier" }).click(); await ordi.p.waitForTimeout(1500);
+  const tel = await appareil(false, { 2025: { mois: [4], photos: ["2025-01:recto"] } }); await prendre(tel.p, 2025, 4, "blue"); const avantTel = await etat(tel.p), avantOrdi = await etat(ordi.p), envoi = await envoyer(tel.p); assert.ok(envoi.some((f) => f.nom.endsWith("-fiches.json")), "une photo prise part avec l'envoi suivant"); assert.deepEqual(await etat(tel.p), avantTel);
+  await remplacer(ordi.p, envoi); const t = await marche(ordi.p), apres = await etat(ordi.p);
+  assert.deepEqual(contenuDe(t), { annees: [[2024, 2], [2025, 4], [2026, 2]], photos: ["2025-01:recto", "2025-01:verso", "2025-02:recto", "2025-04:recto", "2026-02:recto"] });
+  // Chez l'ordinateur : rien ne disparaît, rien n'est daté d'aujourd'hui, et seul du plus récent remplace.
+  for (const [k, v] of Object.entries(avantOrdi)) if (/^\d{4}-\d\d:/.test(k)) { assert.ok(apres[k] && !apres[k].includes("supprimée"), k); assert.ok(apres[k] === v || (apres[k] === avantTel[k] && apres[k] > v), k); }
+  await tel.c.close(); await ordi.c.close();
+});
+test("pourquoi l'aide ne fait plus toucher aux photos de l'iPhone : même tournée, une photo ancienne en remplacerait une plus récente", { skip: absent }, async () => {
+  const tel = await appareil(false, { 2025: { mois: [1], photos: ["2025-01:recto"] } }), vieille = await etat(tel.p), ordi = await appareil(true, { 2025: { mois: [1], photos: ["2025-01:recto"] } }), bonne = (await etat(ordi.p))["2025-01:recto"] ?? ""; assert.ok(bonne > (vieille["2025-01:recto"] ?? ""));
+  await tel.p.evaluate(async () => { const P = (window as unknown as { ABMAT: { app: { photos: { ensure(a: number, m: number): Promise<void>; turn(a: number, m: number, f: string): Promise<void> } } } }).ABMAT.app.photos; await P.ensure(2025, 0); for (let i = 0; i < 4; i++) await P.turn(2025, 0, "recto"); });
+  await pastille(ordi.p); await ordi.p.getByRole("button", { name: "Choisir le dossier" }).click(); await ordi.p.waitForTimeout(1200); await remplacer(ordi.p, await envoyer(tel.p)); await marche(ordi.p); assert.notEqual((await etat(ordi.p))["2025-01:recto"], bonne, "la photo récente de l'ordinateur est perdue"); await tel.c.close(); await ordi.c.close();
 });
