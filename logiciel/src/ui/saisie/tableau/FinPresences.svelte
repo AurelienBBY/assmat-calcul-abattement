@@ -1,8 +1,9 @@
 <script lang="ts">
   /** Sous le tableau et sous le calendrier : valider les présences en une fois, ou dire pourquoi c'est trop tôt. */
   import { bornesMois } from "../../../core/calendrier.ts";
-  import { moisEnCours, pointsACompleter, validerPresences } from "../../../core/mois.ts";
+  import { accueilsRestants, moisEnCours, pointsACompleter, validerPresences } from "../../../core/mois.ts";
   import { Bouton, peutQuitter } from "../../composants/index.ts";
+  import { attente } from "../attente.ts";
   import { dateLongue, de, nomMois } from "../../formats.ts";
   import type { MoisOuvert } from "../ouvert.svelte.ts";
   import { secondClic } from "./clic.ts";
@@ -21,7 +22,7 @@
 
 {#if ouvert.mois.presencesValidees && !reste.length}<p class="ok">Présences validées.</p>
 {:else if ouvert.verrou}<!-- rien à valider -->
-{:else if moisEnCours(ouvert.mois, ouvert.ctx.aujourdhui)}<p class="doux">{vide ? "" : "Mois en cours, prérempli avec les horaires habituels. "}Validation possible fin {nomMois(ouvert.numero)}.</p>
+{:else if moisEnCours(ouvert.mois, ouvert.ctx)}<p class="doux">{vide ? "" : "Mois en cours, prérempli avec les horaires habituels. "}{attente(ouvert.ctx.aujourdhui, bornesMois(ouvert.annee, ouvert.numero).premier, accueilsRestants(ouvert.mois, ouvert.ctx))}</p>
 {:else if reste.length}<p><b>Avant de valider</b>, compléter aussi {reste.length > 1 ? "les derniers jours du mois" : "ce jour"} : {reste.map(dateLongue).join(", ")}.</p>
 {:else}
   <div class="rangee">

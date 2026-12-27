@@ -2,7 +2,7 @@ import { anneeDe } from "./calendrier.ts";
 import { estDeclaree, moisVide, reglagesAnnee, vivants, type Contexte } from "./contexte.ts";
 import { bilanAnnee, estPrete } from "./bilan.ts";
 import { cleMois, type Mois } from "./modele.ts";
-import { commence, etatSemaines, joursPreremplis, nombreDeJours, pointsACompleter } from "./mois.ts";
+import { commence, etatSemaines, joursPreremplis, nombreDeJours, pointsACompleter, validableEnAvance } from "./mois.ts";
 import type { Bareme } from "./smic.ts";
 import type { Centimes } from "./types.ts";
 
@@ -29,7 +29,7 @@ export type PointATraiter =
   | { readonly type: "mois-a-finir"; readonly annee: number; readonly mois: number }
   | { readonly type: "fiche-manquante"; readonly annee: number; readonly mois: number; readonly faces: readonly Face[] };
 export interface Accueil {
-  /** Mois passés commencés et pas clôturés, et mois oubliés (`moisOublies`), du plus ancien au plus récent. Le premier est la tâche principale. */
+  /** Mois passés commencés et pas clôturés, mois en cours sans plus aucun accueil (présences à valider), et mois oubliés (`moisOublies`), du plus ancien au plus récent. Le premier est la tâche principale. */
   readonly moisAFinir: readonly MoisAFinir[];
   /** Plus ancienne année passée prête à déclarer (`estPrete`). Proposée une fois `moisAFinir` vide. */
   readonly anneeADeclarer: number | null;
@@ -68,7 +68,7 @@ export function moisOublies(mois: readonly Mois[], ctx: Contexte): Mois[] {
 
 export function donneesAccueil(mois: readonly Mois[], ctx: Contexte, bareme: Bareme, photos: readonly PhotoPresente[]): Accueil {
   const tries = vivants(mois).filter((m) => !estDeclaree(ctx.annees, m.annee)).sort((a, b) => a.annee - b.annee || a.mois - b.mois);
-  const ouverts = tries.filter((m) => !m.cloture && commence(m) && cleMois(m.annee, m.mois) < ctx.aujourdhui.slice(0, 7));
+  const ouverts = tries.filter((m) => !m.cloture && commence(m) && (cleMois(m.annee, m.mois) < ctx.aujourdhui.slice(0, 7) || validableEnAvance(m, ctx)));
   const moisAFinir = [...ouverts, ...moisOublies(mois, ctx)].sort((a, b) => a.annee - b.annee || a.mois - b.mois).map((m): MoisAFinir => {
     const semaines = etatSemaines(m, ctx), jours = nombreDeJours(pointsACompleter(m, ctx.enfants, ctx.aujourdhui));
     return { annee: m.annee, mois: m.mois, vide: !commence(m), presencesValidees: m.presencesValidees && !jours, joursACompleter: jours, semainesRelues: semaines.filter((s) => s.relue).length, semaines: semaines.length, netImposableSaisi: m.netImposable !== null, indemnitesSaisies: m.indemnites !== null, facesManquantes: facesManquantes(photos, m.annee, m.mois) };

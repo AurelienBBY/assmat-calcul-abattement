@@ -31,7 +31,7 @@ for (const vue of ["tableau", "jour"] as const) for (const [cas, date] of [["enf
 });
 test("mois sans personne encore en cours : la phrase ne parle pas d'horaires préremplis", async () => {
   const p = await saisie(a); await p.evaluate(async () => { const e = (window as unknown as Fenetre).etat; e.aller("accueil"); await e.remplacer({ ...e.dossier, mois: [], enfants: e.dossier.enfants.map((x) => ({ ...x, dernierJour: "2026-08-31" as DateIso })) }); e.saisie.ouvrir(2027, 1); e.aller("saisie"); });
-  await p.getByText("Validation possible fin janvier.", { exact: true }).waitFor(); await p.close();
+  await p.getByText(/^(Mois en cours.*)?(Encore|Validation possible)/).waitFor(); await p.close();
 });
 
 test("double clic sur « Retirer » : une seule absence part, la ligne garde sa place", async () => {

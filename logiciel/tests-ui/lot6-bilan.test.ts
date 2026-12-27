@@ -118,7 +118,7 @@ test("présences complètes mais pas relues : vers la première semaine à relir
   await p.getByText("à relire avec la fiche papier").waitFor(); assert.equal(await bouton(p, /^Clôturer/).count(), 0);
   await bouton(p, "Ouvrir : Présences").click(); assert.deepEqual(await essai(p, "[o.etape, o.jour]"), ["presences", "2026-12-07"]);
   await essai(p, "(o.ouvrir(2027, 1, 'bilan'), null)"); await p.getByRole("heading", { name: "Mois en cours" }).waitFor();
-  await p.getByText("La clôture sera possible à la fin du mois.").waitFor(); assert.equal(await bouton(p, /^Clôturer/).count(), 0);
+  await p.getByText("La clôture sera possible dès qu'il ne restera plus d'accueil prévu.").waitFor(); assert.equal(await bouton(p, /^Clôturer/).count(), 0);
   await p.close();
 });
 
