@@ -36,7 +36,7 @@ export function dossierInvente(graine: number, taille: { annees: number; joursPa
   const jour = (d: DateIso): Jour => ({ date: d, sansAccueil: parfois(() => parmi<MotifSansAccueil>(["conges", "arret", "formation", "rtt", "autre", "inconnu"]), .85), confirme: r() < .5, presences: liste(5, presence), reunions: r() < .2 ? liste(2, creneau) : [] });
   const annees: Annee[] = [], mois: Mois[] = [];
   for (let a = 2025; a < 2025 + taille.annees; a++) {
-    annees.push({ annee: a, declaree: r() < .5, regleSmic: parmi(["janvier", "jour"]), smicImpose: parfois(() => entier(1, 1300) as Centimes), rtt: parfois(() => ({ actif: r() < .6, jours: parfois(() => parmi([0, 10, 2.5, 7.1])), du: date(), au: date() }), .4), montantsDeclares: parfois(() => ({ recu: euros(), abattement: euros(), resteImposable: euros() }), .5), ...suivi() });
+    annees.push({ annee: a, declaree: r() < .5, regleSmic: parmi(["janvier", "jour"]), smicImpose: parfois(() => entier(1, 1300) as Centimes), forfaitRepas: parfois(() => entier(1, 900) as Centimes), rtt: parfois(() => ({ actif: r() < .6, jours: parfois(() => parmi([0, 10, 2.5, 7.1])), du: date(), au: date() }), .4), montantsDeclares: parfois(() => ({ recu: euros(), abattement: euros(), resteImposable: euros() }), .5), ...suivi() });
     for (let m = 1; m <= 12; m++) {
       if (r() < .15) continue;
       const jours = liste(taille.joursParMois, (i) => jour(`${a}-${P(m)}-${P(i + 1)}` as DateIso));
@@ -61,7 +61,7 @@ const refuse = (p: Promise<unknown>, code: CodeErreur) => assert.rejects(p, (e) 
 const premier = <T>(l: readonly T[]): T => { const x = l[0]; if (x === undefined) throw new Error("élément attendu"); return x; };
 const enfantSimple = (id: string, prenom: string): Enfant => ({ id: id as Id, prenom, premierJour: null, dernierJour: null, horaires: [], salaireMajore: [], repasFournis: [], ancienId: null, modifieLe: LE, supprimeLe: null });
 const moisSimple = (annee: number, mois: number, plus: Partial<Mois> = {}): Mois => ({ annee, mois, netImposable: null, indemnites: null, presencesValidees: false, semainesRelues: [], cloture: false, jours: [], modifieLe: LE, supprimeLe: null, ...plus });
-const anneeSimple = (annee: number, plus: Partial<Annee> = {}): Annee => ({ annee, declaree: false, regleSmic: "jour", smicImpose: null, rtt: null, montantsDeclares: null, modifieLe: LE, supprimeLe: null, ...plus });
+const anneeSimple = (annee: number, plus: Partial<Annee> = {}): Annee => ({ annee, declaree: false, regleSmic: "jour", smicImpose: null, forfaitRepas: null, rtt: null, montantsDeclares: null, modifieLe: LE, supprimeLe: null, ...plus });
 
 /** Chaque exigence reçoit un stockage neuf. */
 export const EXIGENCES: readonly { readonly nom: string; readonly verifier: (s: Stockage) => Promise<void> }[] = [
@@ -219,7 +219,7 @@ export const EXIGENCES: readonly { readonly nom: string; readonly verifier: (s: 
     const D = (t: string) => t as DateIso, C = (n: number) => n as Centimes, M = (n: number) => n as Minutes, long = "é".repeat(BORNES.texte), e = { ...enfantSimple("e", long), ancienId: "x".repeat(BORNES.identifiant) }, max = C(BORNES.montant[1]);
     const jour = (date: string, plus: Partial<Jour> = {}): Jour => ({ date: D(date), sansAccueil: null, confirme: false, presences: [], reunions: [], ...plus });
     const m = moisSimple(2026, 2, { netImposable: max, jours: [jour("2026-02-02", { presences: [{ qui: { type: "enfant", enfant: e.id }, absent: false, creneaux: [{ arrivee: M(0), depart: M(1439) }] }] })] });
-    const a = anneeSimple(2100, { smicImpose: C(1), rtt: { actif: true, jours: 366, du: D("2028-02-29"), au: D("2028-12-31") } }), limites: Dossier = { ...dossierVide(), nom: long, enfants: [e], annees: [anneeSimple(2000), a], mois: [m] };
+    const a = anneeSimple(2100, { smicImpose: C(1), forfaitRepas: max, rtt: { actif: true, jours: 366, du: D("2028-02-29"), au: D("2028-12-31") } }), limites: Dossier = { ...dossierVide(), nom: long, enfants: [e], annees: [anneeSimple(2000), a], mois: [m] };
     await s.remplacerDossier(limites); assert.deepEqual(await s.lireDossier(), limites, "les limites elles-mêmes sont acceptées");
     const relais = (prenom: string, ancienId: string | null): Presence => ({ qui: { type: "relais", prenom, ancienId }, absent: true, motif: "malade" }), rtt = { actif: true, jours: 1, du: D("2026-01-01"), au: D("2026-01-31") }, zero = C(0);
     const enfants: Enfant[] = [{ ...e, id: "" as Id }, { ...e, id: "x".repeat(101) as Id }, { ...e, prenom: `${long}é` }, { ...e, prenom: "\ud83d" }, { ...e, ancienId: "" }, { ...e, premierJour: D("2026-02-29") }, { ...e, dernierJour: D("") }, { ...e, modifieLe: "" }, { ...e, supprimeLe: "x".repeat(65) },
@@ -227,7 +227,7 @@ export const EXIGENCES: readonly { readonly nom: string; readonly verifier: (s: 
     const mois: Mois[] = [{ ...m, annee: 1999, jours: [] }, { ...m, annee: 2101, jours: [] }, { ...m, mois: 0, jours: [] }, { ...m, mois: 13, jours: [] }, { ...m, netImposable: C(-1) }, { ...m, indemnites: C(max + 1) }, { ...m, netImposable: C(10.5) }, { ...m, semainesRelues: [D("2026-02-30")] }, { ...m, modifieLe: "" },
       ...[[jour("2026-03-02")], [jour("2025-02-02")], [jour("2026-02-30")], [jour("2026-02-02"), jour("2026-02-03"), jour("2026-02-02")], [jour("2026-02-02", { reunions: [{ arrivee: M(-1), depart: null }] })], [jour("2026-02-02", { reunions: [{ arrivee: null, depart: M(1.5) }] })],
         [jour("2026-02-02", { presences: [{ qui: { type: "enfant", enfant: "personne" as Id }, absent: true, motif: "autre" }] })], [jour("2026-02-02", { presences: [relais(`${long}é`, null)] })], [jour("2026-02-02", { presences: [relais("", "")] })]].map((jours) => ({ ...m, jours }))];
-    const annees: Annee[] = [anneeSimple(1999), anneeSimple(2101), anneeSimple(2026.5), anneeSimple(2026, { smicImpose: zero }), anneeSimple(2026, { rtt: { ...rtt, jours: -1 } }), anneeSimple(2026, { rtt: { ...rtt, jours: 366.5 } }), anneeSimple(2026, { rtt: { ...rtt, au: D("2026-02-30") } }), anneeSimple(2026, { montantsDeclares: { recu: zero, abattement: zero, resteImposable: C(-1) } })];
+    const annees: Annee[] = [anneeSimple(1999), anneeSimple(2101), anneeSimple(2026.5), anneeSimple(2026, { smicImpose: zero }), anneeSimple(2026, { forfaitRepas: zero }), anneeSimple(2026, { forfaitRepas: C(max + 1) }), anneeSimple(2026, { forfaitRepas: C(5.5) }), anneeSimple(2026, { rtt: { ...rtt, jours: -1 } }), anneeSimple(2026, { rtt: { ...rtt, jours: 366.5 } }), anneeSimple(2026, { rtt: { ...rtt, au: D("2026-02-30") } }), anneeSimple(2026, { montantsDeclares: { recu: zero, abattement: zero, resteImposable: C(-1) } })];
     const b: AbsencePrevue = { id: "b" as Id, du: D("2026-01-01"), au: D("2026-01-02"), motif: "rtt", modifieLe: LE, supprimeLe: null }, absences: AbsencePrevue[] = [{ ...b, id: "" as Id }, { ...b, au: D("2026-00-10") }];
     const bon = { enfants: [enfantSimple("n", "Nina")], annees: [anneeSimple(2030)] };
     // Mêlée à des données valables : elles ne passent pas non plus.

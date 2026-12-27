@@ -18,7 +18,7 @@ export function dateLocale(d: Date): DateIso {
 const enErreur = (e: unknown): ErreurStockage => (e instanceof ErreurStockage ? e : new ErreurStockage("autre", "Un problème inattendu est survenu."));
 
 export type PartieAnnee = "mois" | "declaration" | "justificatifs";
-export type PartieParametres = "personne" | "enfants" | "absences" | "smic" | "logiciel";
+export type PartieParametres = "personne" | "enfants" | "absences" | "repas" | "smic" | "logiciel";
 
 export class Etat {
   readonly #stockage: Stockage;

@@ -32,6 +32,7 @@
     {#if heures.duesMinutes || heures.incomplets.length}<Bouton genre="discret" aria-haspopup="dialog" aria-label="Détail des heures supplémentaires" onclick={() => { detail = true; }}>Détail</Bouton>{/if}</p>
   {#if b.repas.nombre}
     <p class="doux">Repas fournis par les parents : <b class="nombre">{pluriel(b.repas.nombre, "jour")}</b>, soit <b class="nombre">{montant(b.repas.montant)}</b> ajoutés au reçu. C'est un avantage en nature, compté au forfait{b.repas.aVerifier ? ` ; le forfait ${ouvert.annee} est à vérifier` : ""}.</p>
+    {#if b.repas.aVerifier && ouvert.verrou !== "annee-declaree"}<div><Bouton onclick={() => ouvert.etat.versParametres("repas")}>Vérifier le forfait repas</Bouton></div>{/if}
   {/if}
 </Carte>
 <FenetreCalcul {ouvert} ouverte={calcul} onfermer={() => { calcul = false; }} />

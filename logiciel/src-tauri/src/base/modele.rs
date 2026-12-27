@@ -46,6 +46,7 @@ const UN_MILLION_D_EUROS: i64 = 100_000_000;
 pub type Minutes = Entier<0, 1439>;
 pub type Centimes = Entier<0, UN_MILLION_D_EUROS>;
 pub type MontantSmic = Entier<1, UN_MILLION_D_EUROS>;
+pub type ForfaitRepas = Entier<1, UN_MILLION_D_EUROS>;
 pub type NumeroAnnee = Entier<2000, 2100>;
 pub type NumeroMois = Entier<1, 12>;
 
@@ -325,6 +326,8 @@ pub struct Annee {
     pub regle_smic: RegleSmic,
     #[serde(deserialize_with = "requis")]
     pub smic_impose: Option<MontantSmic>,
+    #[serde(deserialize_with = "requis")]
+    pub forfait_repas: Option<ForfaitRepas>,
     #[serde(deserialize_with = "requis")]
     pub rtt: Option<Rtt>,
     #[serde(deserialize_with = "requis")]

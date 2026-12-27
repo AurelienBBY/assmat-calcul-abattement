@@ -167,6 +167,11 @@ test("reprise suivante : profil et SMIC changés là-bas, listés avec les deux 
   assert.deepEqual(fusionner(base, suite(base, { 0: unMois(0), 1: unMois(1) }, { profile: null }), base).aDecider, []);
   const plus = fusionner(base, suite(base, { 0: unMois(0), 1: unMois(1) }, { profile: { ...profil(), children: [...profil().children, { ...profil().children[0], id: "c2", name: "Tom" }] } }), base); assert.deepEqual(plus.dossier.enfants.map((e) => e.prenom), ["Léa", "Tom"]);
 });
+test("deuxième reprise : le forfait repas saisi ici n'est jamais effacé", () => {
+  const base = depart(); assert.ok(base.annees.length && base.annees.every((a) => a.forfaitRepas === null), "l'ancien outil n'en a pas");
+  const saisi = { ...base, annees: base.annees.map((a) => ({ ...a, forfaitRepas: 560 as NonNullable<typeof a.forfaitRepas> })) }, n = suite(base, { 0: unMois(0, { netImposable: 1999 }), 1: unMois(1) }, { settings: { smic: 12.5 } });
+  for (const avant of [base, null]) { const r = fusionner(saisi, n, avant), tout = r.aDecider.reduce((d, e) => prendreAncien(d, e, "t"), r.dossier); assert.ok(r.aDecider.some((e) => e.type === "annee")); assert.deepEqual([r.dossier.annees[0]!.forfaitRepas, tout.annees[0]!.forfaitRepas], [560, 560]); }
+});
 test("prendre la valeur de l'ancien outil : même un mois clôturé, jamais une année déclarée", () => {
   const base = depart(), clos = ici(base, 1, { cloture: true }), r = fusionner(clos, suite(base, { 0: unMois(0, { netImposable: 1999 }) }), base); assert.deepEqual(raisons(r.aDecider), [[1, "mois-cloture"], [2, "absent-de-l-ancien"]]);
   const d = r.aDecider.reduce((x, e) => prendreAncien(x, e, "t"), r.dossier); assert.equal(d.mois[0]!.netImposable, 199900); assert.equal(d.mois[0]!.modifieLe, "t"); assert.equal(d.mois[1]!.supprimeLe, "t"); assert.equal(d.mois.length, 2);

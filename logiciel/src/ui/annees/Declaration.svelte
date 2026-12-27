@@ -3,7 +3,6 @@
   import { tick } from "svelte";
   import { declaration, estPrete, estProvisoire, type Montants } from "../../core/bilan.ts";
   import { tarifRepas } from "../../core/repas.ts";
-  import type { DateIso } from "../../core/types.ts";
   import { BarreAnnee, Bouton, Carte, Etiquette, Fenetre } from "../composants/index.ts";
   import type { Etat } from "../etat.svelte.ts";
   import { montant, pluriel } from "../formats.ts";
@@ -11,7 +10,7 @@
   import Cases from "./Cases.svelte";
   import { choix } from "./choix.svelte.ts";
   import { declarer, rouvrir } from "./ecrire.ts";
-  import { anneeEnCours, barre, bilanDe, euros, lignes, nombre, manque as manqueDe } from "./lecture.ts";
+  import { anneeEnCours, barre, bilanDe, euros, lignes, nombre, manque as manqueDe, reglages } from "./lecture.ts";
   import Manques from "./Manques.svelte";
   import SmicsUtilises from "./SmicsUtilises.svelte";
 
@@ -45,7 +44,8 @@
 </script>
 
 {#snippet forfait()}
-  <div class="avis"><p><b>Forfait repas {annee} à vérifier.</b> Il n'est pas encore dans le logiciel et ne peut pas y être saisi : le dernier connu, {montant(tarifRepas(`${annee}-01-01` as DateIso).montant)} par enfant et par jour, a servi. Le comparer avec celui de {annee} sur impots.gouv.fr. S'il est différent, attendre une mise à jour du logiciel avant de déclarer.</p></div>
+  <div class="avis"><p><b>Forfait repas {annee} à vérifier.</b> Le dernier connu, {montant(tarifRepas(reglages(etat, annee)).montant)} par enfant et par jour, a servi. Le comparer avec celui de {annee} sur impots.gouv.fr, et l'indiquer dans les Paramètres avant de déclarer.</p>
+    <div><Bouton onclick={() => { demande = null; etat.versParametres("repas"); }}>Vérifier le forfait repas</Bouton></div></div>
 {/snippet}
 {#snippet reportes()}
   <dl class="nombre">{#each reports as [code, valeur] (code)}<div><dt>Case {code}</dt><dd>{valeur === null ? "laissée vide" : `${nombre(valeur)}\u00a0€`}</dd></div>{/each}{#if avec && d}<div><dt>Imposable après abattement</dt><dd>{euros(d.avec.resteImposable)}</dd></div>{/if}</dl>

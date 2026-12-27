@@ -58,7 +58,7 @@ const QUAND = "2026-01-01T00:00:00.000Z";
 const suivi = { modifieLe: QUAND, supprimeLe: null };
 export const semaine = (a: string, b: string): Enfant["horaires"][number]["semaine"] => [c(a, b), c(a, b), c(a, b), c(a, b), c(a, b)];
 export const enfant = (id: string, x: Partial<Enfant> = {}): Enfant => ({ id: ID(id), prenom: id, premierJour: null, dernierJour: null, horaires: [{ du: null, semaine: semaine("08:00", "17:00") }], salaireMajore: [], repasFournis: [], ancienId: null, ...suivi, ...x });
-export const annee = (n: number, x: Partial<Annee> = {}): Annee => ({ annee: n, declaree: false, regleSmic: "jour", smicImpose: null, rtt: null, montantsDeclares: null, ...suivi, ...x });
+export const annee = (n: number, x: Partial<Annee> = {}): Annee => ({ annee: n, declaree: false, regleSmic: "jour", smicImpose: null, forfaitRepas: null, rtt: null, montantsDeclares: null, ...suivi, ...x });
 export const absence = (id: string, du: string, au: string, motif: AbsencePrevue["motif"] = "conges"): AbsencePrevue => ({ id: ID(id), du: D(du), au: D(au), motif, ...suivi });
 export const mois = (a: number, m: number, x: Partial<Mois> = {}): Mois => ({ annee: a, mois: m, netImposable: null, indemnites: null, presencesValidees: false, semainesRelues: [], cloture: false, jours: [], ...suivi, ...x });
 export const present = (id: string, ...creneaux: Creneau[]): Presence => ({ qui: { type: "enfant", enfant: ID(id) }, absent: false, creneaux });

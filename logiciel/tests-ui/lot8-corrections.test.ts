@@ -58,7 +58,7 @@ test("1. mois ouvert, vide mais validé : prérempli et à relire ; ajout sur mo
 
 test("2. tout effacer : photo en préparation, base de reprise, brouillon, panne", async () => {
   const p = await parametres(a, "logiciel");
-  await p.evaluate(async () => { const { etat, essai } = window as unknown as Fenetre, png = new Uint8Array([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 0]), v = essai.vrai as unknown as { enregistrerReprise(d: Dossier, b: Dossier): Promise<void> }; await v.enregistrerReprise(etat.dossier, etat.dossier); await etat.ecrirePhoto(2026, 1, "recto", png);
+  await p.evaluate(async () => { const { etat, essai } = window as unknown as Fenetre, png = new Uint8Array([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 0]), v = essai.vrai as unknown as { enregistrerReprise(d: Dossier, b: Dossier, photos: readonly unknown[]): Promise<void> }; await v.enregistrerReprise(etat.dossier, etat.dossier, []); await etat.ecrirePhoto(2026, 1, "recto", png);
     localStorage.setItem("abassmat:premiere-ouverture", "{}");
     void (etat as unknown as { gestePhoto(a: number, m: number, f: string, g: () => Promise<void>): Promise<void> }).gestePhoto(2026, 3, "recto", async () => { await new Promise((r) => { setTimeout(r, 1800); }); await etat.ecrirePhoto(2026, 3, "recto", png); }); essai.pannes.push("toutEffacer"); });
   const ouvrir = async () => { await bouton(p, "Tout effacer…").click(); await champ(p, "Pour confirmer, écrire EFFACER").fill("effacer"); await valider(p, "Tout effacer"); };

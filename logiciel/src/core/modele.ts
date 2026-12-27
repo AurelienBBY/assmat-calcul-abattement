@@ -65,6 +65,8 @@ export interface Annee extends Suivi {
   readonly regleSmic: RegleSmic;
   /** SMIC saisi à la main dans l'ancien outil, s'il y en avait un. */
   readonly smicImpose: Centimes | null;
+  /** Forfait d'un repas fourni par les parents, saisi à la main pour cette année. null : celui du logiciel. */
+  readonly forfaitRepas: Centimes | null;
   /** null = jamais réglé (l'année précédente sert de modèle) ; `actif: false` = pas de RTT cette année-là. */
   readonly rtt: { readonly actif: boolean; readonly jours: number | null; readonly du: DateIso; readonly au: DateIso } | null;
   /** Montants au moment de la déclaration : ils font foi, même si le barème ou les calculs changent plus tard. null si l'année n'est pas déclarée. */
