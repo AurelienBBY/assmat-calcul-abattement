@@ -3,6 +3,7 @@ name = "abassmat"
 version = "0.1.0"
 description = "Suivi des présences et de l'abattement fiscal"
 edition = "2021"
+license = "AGPL-3.0-only"
 publish = false
 rust-version = "1.89"
 

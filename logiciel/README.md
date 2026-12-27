@@ -139,4 +139,12 @@ npx tauri build    # fabriquer l'installateur
 
 ## Licence
 
-Pas encore choisie. En attendant, le code est visible, mais sa réutilisation n'est pas autorisée.
+AB'assmat, © 2026 Aurélien BBY, est un logiciel libre distribué sous [licence publique générale GNU Affero, version 3](LICENSE) (AGPL-3.0-only).
+
+- Chacun peut l'utiliser, l'étudier, le modifier et le partager.
+- Une version modifiée, distribuée ou proposée en ligne, doit donner son code sous la même licence.
+- Le logiciel est fourni sans garantie.
+
+**Nom et logo.** La licence porte sur le code. Elle ne donne pas le droit d'utiliser le nom « AB'assmat » ni son logo pour une version modifiée : elle doit porter un autre nom et un autre logo, et ne pas laisser croire qu'elle vient de l'auteur.
+
+Les polices et les bibliothèques utilisées gardent leurs propres licences.
