@@ -108,16 +108,18 @@ Les lots 4 et 5 se ressemblent : la fiche du jour appartient au lot 4, le lot 5 
 | 4. Saisie semaine | Fait, contrôlé, corrigé |
 | 5. Tableau, jour par jour, absences | Fait, contrôlé, corrigé |
 | 6. Salaire, bilan, photos | Fait, contrôlé, corrigé |
-| 7 à 12 | À faire |
+| 7. Accueil, années, déclaration | Fait, contrôlé ; corrections en cours |
+| 8. Première ouverture, paramètres | Fait, contrôlé ; corrections en cours |
+| 9. Reprise de l'ancien outil, copies | Fait, contrôlé ; corrections en cours |
+| 10 à 12 (PDF, aide, installation) | À faire |
 
-**Prochaine action** : essai du point d'arrêt B par le propriétaire, puis vague 3 (lots 7, 8, 9).
+**Prochaine action** : assembler les corrections de la vague 3 (branches `logiciel-lot-7`, `-8`, `-9`), refaire tous les essais, puis point d'arrêt C : essai de la reprise par le propriétaire, avec ses vraies copies, sur son ordinateur.
 
 ### À ne pas oublier
-- **Lot 9** : garder tel quel le dossier rendu par la dernière reprise (`base` de `fusionner`), pour savoir ce qui a changé de quel côté. Le contrat de stockage doit l'ajouter.
-- **Lot 9** : restaurer par `remplacerDossier` et `ecrirePhoto`, jamais en copiant un fichier sur `donnees.sqlite`. Prévoir la restauration quand la base est abîmée.
-- **Lot 7** : enregistrer `montantsDeclares` au moment de déclarer (`declarerAnnee` le fait).
-- **Lots 5 et 8** : avant un changement de SMIC, de règle ou de majoration, appeler `effetReglage`.
-- **SMIC du jour : confirmé** par la doctrine fiscale (BOFiP BOI-RSA-CHAMP-10-20-10, remarque après le § 490 : SMIC brut en vigueur pendant la période de garde). L'ancien outil, qui garde celui de janvier, donne un abattement trop bas quand le SMIC monte en cours d'année.
-- **Repas fournis par les parents : imposables** (même texte, § 460 : les prestations en nature entrent dans le total). Lot 7 : les ajouter au « reçu » de l'année, avec la valeur du contrat ou le forfait de l'année ; 5,45 € cité pour 2025, forfait 2026 à confirmer sur impots.gouv.fr.
-- **Lot 7** : heures supplémentaires exonérées (cases 1GH/1HH) : vérifier sur une vraie fiche si le net imposable les exclut déjà.
+- **Photos de l'ancien outil** : « Choisir le dossier » n'écrit que les années. Le fichier de photos n'est écrit que si une photo change ensuite. Le jour du passage, vérifier que toutes les photos sont là avant d'abandonner l'ancien outil.
+- **SMIC du jour : confirmé** (BOFiP BOI-RSA-CHAMP-10-20-10, remarque après le § 490). L'ancien outil garde celui de janvier : abattement trop bas quand le SMIC monte en cours d'année.
+- **Repas fournis par les parents : imposables**, compris dans le « reçu » (même texte, § 460). 5,45 € par jour en 2025 (dépliant DGFiP GP 176). 2026 : 5,50 €, à confirmer sur une source officielle.
+- **Au printemps** : revérifier les cases de la déclaration (1AJ/1BJ, 1GA/1HA) et la marche à suivre en ligne et sur papier, dans la brochure de l'année.
+- **Heures supplémentaires exonérées** (1GH/1HH) : vérifier sur une vraie fiche si le net imposable les exclut déjà.
+- **Lot 12** : essayer sur de vraies machines le double-clic sur une copie, les fenêtres de choix de fichier, l'antivirus et une clé USB.
 - Aucun essai n'a encore été fait avec un vrai lecteur d'écran, ni dans WebView2 autrement que par la fabrication.
