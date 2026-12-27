@@ -10,7 +10,7 @@
     onsauvegarde: () => void;
     onaffichage: () => void;
     onaide: () => void;
-    /** Faux pendant la première ouverture. */
+    /** Faux pendant la première ouverture : ni pages, ni copie à faire. */
     menu?: boolean;
     /** Point à côté d'une entrée du menu, avec son explication lue à voix haute. */
     signalPage?: { readonly page: Page; readonly texte: string } | undefined;
@@ -43,7 +43,7 @@
       </nav>
     {/if}
     <div class="actions">
-      <BoutonRond nom="Sauvegarde" icone="disquette" signal={signalSauvegarde} onclick={onsauvegarde} />
+      {#if menu}<BoutonRond nom="Sauvegarde" icone="disquette" signal={signalSauvegarde} onclick={onsauvegarde} />{/if}
       <BoutonRond nom="Affichage : taille du texte, animations" texte="Aa" onclick={onaffichage} />
       <BoutonRond nom="Aide" texte="?" onclick={onaide} />
     </div>
