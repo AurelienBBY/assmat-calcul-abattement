@@ -61,6 +61,11 @@ impl Base {
                 "INSERT OR REPLACE INTO photo (annee, mois, face, type, modifie_le, empreinte_sha256, contenu) VALUES (?, ?, ?, ?, ?, ?, ?)",
                 params![r.annee, r.mois, r.face, type_, r.modifie_le, empreinte(contenu), contenu],
             )?;
+            // Photo annoncée par la reprise : la voilà.
+            tx.execute(
+                "UPDATE reprise_photo SET etat = 'reprise' WHERE annee = ? AND mois = ? AND face = ? AND modifie_le = ? AND etat = 'attendue'",
+                params![r.annee, r.mois, r.face, r.modifie_le],
+            )?;
             Ok(())
         })?;
         Ok(InfoPhoto { annee: r.annee, mois: r.mois, face: r.face, type_, octets, modifie_le: r.modifie_le })

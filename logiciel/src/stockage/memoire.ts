@@ -1,6 +1,6 @@
 import { cleMois, dossierVide, VERSION_DONNEES, type AbsencePrevue, type Annee, type Creneau, type Dossier, type Enfant, type Mois, type Reglages, type SmicAjoute, type Suivi } from "../core/modele.ts";
 import { lireDate } from "../core/types.ts";
-import { BORNES, ErreurStockage, PHOTO_MAX, type Face, type Identite, type InfoPhoto, type Stockage } from "./contrat.ts";
+import { BORNES, ErreurStockage, PHOTO_MAX, type Face, type Identite, type InfoPhoto, type PhotoReprise, type Stockage } from "./contrat.ts";
 
 const copie = <T>(x: T): T => structuredClone(x);
 export const typePhoto = (o: Uint8Array): InfoPhoto["type"] | null =>
@@ -56,7 +56,7 @@ function verifierDossier(n: Dossier): void {
 
 /** Tout reste en mémoire : pour construire les écrans et pour les tests. */
 export function stockageMemoire(depart: Dossier = dossierVide()): Stockage {
-  let d = copie(depart), base: Dossier | null = null;
+  let d = copie(depart), base: Dossier | null = null, reprises: readonly PhotoReprise[] = [];
   const photos = new Map<string, { info: InfoPhoto; contenu: Uint8Array }>();
   const cle = (a: number, m: number, f: Face) => `${cleMois(a, m)}-${f}`;
   const poser = <T>(l: readonly T[], x: T, id: (t: T) => string | number): T[] => { const i = l.findIndex((y) => id(y) === id(x)), n = [...l]; if (i < 0) n.push(copie(x)); else n[i] = copie(x); return n; };
@@ -83,17 +83,24 @@ export function stockageMemoire(depart: Dossier = dossierVide()): Stockage {
     ecrireMois: (m) => ensemble({ mois: [m] }),
     ecrireEnsemble: ensemble,
     lireBaseReprise: async () => (base ? copie(base) : null),
-    enregistrerReprise: async (n, b) => { verifierDossier(n); verifierDossier(b); [d, base] = [copie(n), copie(b)]; },
+    lirePhotosReprises: async () => copie(reprises),
+    enregistrerReprise: async (n, b, l) => {
+      verifierDossier(n); siDonne(b, verifierDossier); sansDoublon(l.map((p) => cle(p.annee, p.mois, p.face)));
+      for (const p of l) { mois1a12(p.annee, p.mois); horodatage(p.modifieLe); parmi(p.etat, ["attendue", "reprise", "ecartee"]); }
+      [d, base, reprises] = [copie(n), b ? copie(b) : base, [...copie(l)].sort((x, y) => (cle(x.annee, x.mois, x.face) < cle(y.annee, y.mois, y.face) ? -1 : 1))];
+    },
     // Remplacer tout sans reprise : la base d'avant ne décrit plus ces données.
-    remplacerDossier: async (n) => { verifierDossier(n); [d, base] = [copie(n), null]; },
-    toutEffacer: async () => { [d, base] = [{ ...dossierVide(), reglages: d.reglages }, null]; photos.clear(); },
+    remplacerDossier: async (n) => { verifierDossier(n); [d, base, reprises] = [copie(n), null, []]; },
+    toutEffacer: async () => { [d, base, reprises] = [{ ...dossierVide(), reglages: d.reglages }, null, []]; photos.clear(); },
     ecrirePhoto: async (annee, mois, face, contenu, modifieLe) => {
       mois1a12(annee, mois); horodatage(modifieLe);
       const type = typePhoto(contenu);
       if (!type) throw new ErreurStockage("photo-refusee", "Ce fichier n'est pas une photo JPEG ou PNG.");
       if (contenu.length > PHOTO_MAX) throw new ErreurStockage("photo-refusee", "Cette photo est trop lourde.");
       const info: InfoPhoto = { annee, mois, face, type, octets: contenu.length, modifieLe };
-      photos.set(cle(annee, mois, face), { info, contenu: contenu.slice() }); return info;
+      photos.set(cle(annee, mois, face), { info, contenu: contenu.slice() });
+      reprises = reprises.map((p) => (cle(p.annee, p.mois, p.face) === cle(annee, mois, face) && p.modifieLe === modifieLe && p.etat === "attendue" ? { ...p, etat: "reprise" } : p));
+      return info;
     },
     lirePhoto: async (a, m, f) => { mois1a12(a, m); const p = photos.get(cle(a, m, f)); if (!p) throw new ErreurStockage("introuvable", "Cette photo n'existe pas."); return p.contenu.slice(); },
     supprimerPhoto: async (a, m, f) => { mois1a12(a, m); photos.delete(cle(a, m, f)); },

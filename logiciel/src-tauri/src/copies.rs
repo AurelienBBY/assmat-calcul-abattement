@@ -1,8 +1,9 @@
 //! Copies de sauvegarde : choix du fichier, double-clic, restauration. Aucun chemin ne part vers la fenêtre :
 //! seulement un nom de fichier et une référence, valable jusqu'à la fermeture du logiciel.
 
-use std::collections::HashMap;
+use std::collections::{HashMap, VecDeque};
 use std::fs;
+use std::io::Write;
 use std::path::{Path, PathBuf};
 use std::sync::{Mutex, MutexGuard, PoisonError};
 
@@ -10,21 +11,20 @@ use serde::Serialize;
 use tauri::{AppHandle, Emitter, Manager, Runtime, State, WebviewWindow};
 use tauri_plugin_dialog::{DialogExt, FileDialogBuilder, FilePath};
 
-use crate::base::{controler, livrer, nom_propose, noter, Base, Code, CopieFaite, Erreur, Preparee, ResumeCopie, Resultat};
+use crate::base::modele::NumeroAnnee;
+use crate::base::{controler, livrer, maintenant, nom_propose, noter, Base, Code, CopieFaite, Erreur, EtatGarde, Preparee, ResumeCopie, Resultat, Suivi};
 use crate::commandes::{signaler, Etat};
 
 const EXTENSION: &str = "abbmat";
 /// Écouté par src/stockage/copies-tauri.ts.
 const DEMANDE: &str = "copie-demandee";
-/// À côté de la base, et non dedans : une copie restaurée n'y change rien.
-const DERNIERE: &str = "derniere-copie.json";
 const PROVISOIRE: &str = "provisoire";
 
 #[derive(Default)]
 pub struct Copies {
     /// Copies déjà contrôlées. Le verrou sert aussi à ne faire qu'une opération à la fois.
     ouvertes: Mutex<HashMap<String, Preparee>>,
-    demandee: Mutex<Option<PathBuf>>,
+    demandees: Mutex<VecDeque<PathBuf>>,
 }
 fn prendre<T>(m: &Mutex<T>) -> MutexGuard<'_, T> {
     m.lock().unwrap_or_else(PoisonError::into_inner)
@@ -37,6 +37,26 @@ pub struct CopieOuverte {
     reference: String,
     nom_fichier: String,
     resume: ResumeCopie,
+}
+
+/// Place manquante : les copies ouvertes plus tôt, gardées pour rien, laissent la leur ; puis un second essai.
+/// `sauf` : celle dont on a besoin.
+fn avec_place<T>(dossier: &Path, ouvertes: &mut HashMap<String, Preparee>, sauf: &str, f: impl Fn(&HashMap<String, Preparee>, &Path) -> Resultat<T>) -> Resultat<T> {
+    let lieu = provisoire(dossier)?;
+    match f(ouvertes, &lieu) {
+        Err(e) if e.code == Code::DisquePlein => {
+            ouvertes.retain(|r, _| r == sauf);
+            let garde = ouvertes.get(sauf).map(|p| p.fichier.clone());
+            for f in fs::read_dir(&lieu)? {
+                let f = f?.path();
+                if Some(&f) != garde.as_ref() {
+                    let _ = if f.is_dir() { fs::remove_dir_all(&f) } else { fs::remove_file(&f) };
+                }
+            }
+            f(ouvertes, &lieu)
+        }
+        r => r,
+    }
 }
 
 /// Efface les fichiers de travail, y compris ceux d'un arrêt brutal.
@@ -102,15 +122,14 @@ pub fn copie_faire<R: Runtime>(fenetre: WebviewWindow<R>, etat: State<'_, Etat>,
     let choix = choix_d_essai(dossier, Some(&nom))
         .unwrap_or_else(|| chemin(boite(&fenetre, "Faire une copie").set_file_name(&nom).blocking_save_file()));
     let Some(vers) = choix.map(avec_extension) else { return Ok(None) };
-    let _une_a_la_fois = prendre(&copies.ouvertes);
-    let lieu = signaler(dossier, "copie_faire", provisoire(dossier))?;
+    let mut ouvertes = prendre(&copies.ouvertes);
     // La base n'est retenue que le temps de la lire : sur une clé lente, la saisie continue pendant l'écriture.
-    let p = etat.avec("copie_faire", |b| b.preparer_copie(&lieu))?;
+    let p = etat.avec("copie_faire", |b| avec_place(dossier, &mut ouvertes, "", |_, lieu| b.preparer_copie(lieu)))?;
     let r = signaler(dossier, "copie_faire", livrer(&p, &vers));
     let _ = fs::remove_file(&p.fichier);
     let faite = r?;
     // La copie est bonne même si sa date ne peut pas être notée.
-    if serde_json::to_vec(&faite).ok().and_then(|t| fs::write(dossier.join(DERNIERE), t).ok()).is_none() {
+    if Suivi::noter(dossier, &p.contenu, Some(&faite)).is_err() {
         noter(dossier, "date de la dernière copie non notée");
     }
     Ok(Some(faite))
@@ -118,13 +137,13 @@ pub fn copie_faire<R: Runtime>(fenetre: WebviewWindow<R>, etat: State<'_, Etat>,
 
 #[tauri::command(async)]
 pub fn copie_derniere(etat: State<'_, Etat>) -> Resultat<Option<CopieFaite>> {
-    Ok(fs::read(etat.dossier()?.join(DERNIERE)).ok().and_then(|t| serde_json::from_slice(&t).ok()))
+    Ok(Suivi::lire(etat.dossier()?).derniere)
 }
 
 fn ouvrir(etat: &Etat, copies: &Copies, fichier: &Path) -> Resultat<CopieOuverte> {
     let dossier = etat.dossier()?;
     let mut ouvertes = prendre(&copies.ouvertes);
-    let p = signaler(dossier, "copie_ouvrir", provisoire(dossier).and_then(|lieu| controler(fichier, &lieu)))?;
+    let p = signaler(dossier, "copie_ouvrir", avec_place(dossier, &mut ouvertes, "", |_, lieu| controler(fichier, lieu)))?;
     let reference = p.empreinte.clone();
     let nom_fichier = fichier.file_name().map(|n| n.to_string_lossy().into_owned()).unwrap_or_default();
     let ouverte = CopieOuverte { reference: reference.clone(), nom_fichier, resume: p.resume.clone() };
@@ -142,29 +161,113 @@ pub fn copie_choisir<R: Runtime>(fenetre: WebviewWindow<R>, etat: State<'_, Etat
 
 #[tauri::command(async)]
 pub fn copie_demandee(etat: State<'_, Etat>, copies: State<'_, Copies>) -> Resultat<Option<CopieOuverte>> {
-    let f = prendre(&copies.demandee).take();
+    let f = prendre(&copies.demandees).pop_front();
     f.map(|f| ouvrir(&etat, &copies, &f)).transpose()
 }
 
 #[tauri::command(async)]
 pub fn copie_restaurer(etat: State<'_, Etat>, copies: State<'_, Copies>, reference: String) -> Resultat<()> {
-    let ouvertes = prendre(&copies.ouvertes);
-    let p = ouvertes.get(&reference).ok_or_else(|| {
-        Erreur::nouvelle(Code::Introuvable, "Cette copie n'est plus ouverte. Choisissez-la de nouveau.", "")
-    })?;
-    etat.agir("copie_restaurer", |base, dossier| Base::restaurer(base, dossier, &provisoire(dossier)?, p))
+    let mut ouvertes = prendre(&copies.ouvertes);
+    let absente = || Erreur::nouvelle(Code::Introuvable, "Cette copie n'est plus ouverte. Choisissez-la de nouveau.", "");
+    etat.agir("copie_restaurer", |base, dossier| {
+        let base = Mutex::new(base);
+        avec_place(dossier, &mut ouvertes, &reference, |ouvertes, lieu| {
+            Base::restaurer(&mut prendre(&base), dossier, lieu, ouvertes.get(&reference).ok_or_else(absente)?)
+        })
+    })
 }
 
 #[tauri::command(async)]
 pub fn copie_annuler_restauration(etat: State<'_, Etat>, copies: State<'_, Copies>) -> Resultat<bool> {
+    let mut ouvertes = prendre(&copies.ouvertes);
+    etat.agir("copie_annuler_restauration", |base, dossier| {
+        let base = Mutex::new(base);
+        avec_place(dossier, &mut ouvertes, "", |_, lieu| Base::annuler_restauration(&mut prendre(&base), dossier, lieu))
+    })
+}
+
+#[tauri::command(async)]
+pub fn copie_etats(etat: State<'_, Etat>, copies: State<'_, Copies>) -> Resultat<Vec<EtatGarde>> {
     let _une_a_la_fois = prendre(&copies.ouvertes);
-    etat.agir("copie_annuler_restauration", |base, dossier| Base::annuler_restauration(base, dossier, &provisoire(dossier)?))
+    let dossier = etat.dossier()?;
+    // Aussi quand la base ne s'ouvre plus : c'est là qu'ils servent le plus.
+    etat.agir("copie_etats", |base, _| {
+        if base.is_none() {
+            *base = Base::ouvrir(dossier).ok();
+        }
+        Base::etats_gardes(base.as_ref(), dossier)
+    })
+}
+
+#[tauri::command(async)]
+pub fn copie_remettre_etat(etat: State<'_, Etat>, copies: State<'_, Copies>, reference: String) -> Resultat<()> {
+    let mut ouvertes = prendre(&copies.ouvertes);
+    etat.agir("copie_remettre_etat", |base, dossier| {
+        let base = Mutex::new(base);
+        avec_place(dossier, &mut ouvertes, "", |_, lieu| Base::remettre_etat(&mut prendre(&base), dossier, lieu, &reference))
+    })
+}
+
+#[tauri::command(async)]
+pub fn copie_oublier_etat(etat: State<'_, Etat>, copies: State<'_, Copies>, reference: String) -> Resultat<()> {
+    let _une_a_la_fois = prendre(&copies.ouvertes);
+    let dossier = etat.dossier()?;
+    etat.avec("copie_oublier_etat", |b| b.oublier_etat(dossier, &reference))
+}
+
+/// Les copies ouvertes partent aussi : elles contiennent les mêmes données.
+#[tauri::command(async)]
+pub fn tout_effacer(etat: State<'_, Etat>, copies: State<'_, Copies>) -> Resultat<()> {
+    let mut ouvertes = prendre(&copies.ouvertes);
+    ouvertes.clear();
+    prendre(&copies.demandees).clear();
+    etat.agir("tout_effacer", |base, dossier| {
+        let base = Mutex::new(base);
+        avec_place(dossier, &mut ouvertes, "", |_, lieu| Base::tout_effacer(&mut prendre(&base), dossier, lieu))
+    })
+}
+
+// --- Dossier de copie de l'ancien outil
+
+#[derive(Serialize)]
+pub struct DossierPrepare {
+    nom: String,
+    crees: u32,
+}
+
+/// L'ancien outil n'écrit les photos d'une année dans son dossier que lorsqu'une photo change, ou lorsqu'il relit un
+/// fichier de photos de cette année. On y pose donc les fichiers qui manquent, vides et marqués `demande` : relus par
+/// « Reprendre une copie (fichier) », il les remplace par les vrais. Un fichier déjà là n'est jamais touché.
+#[tauri::command(async)]
+pub fn copie_preparer_dossier<R: Runtime>(fenetre: WebviewWindow<R>, etat: State<'_, Etat>, annees: Vec<NumeroAnnee>) -> Resultat<Option<DossierPrepare>> {
+    let dossier = etat.dossier()?;
+    let choix = choix_d_essai(dossier, None).unwrap_or_else(|| {
+        chemin(fenetre.dialog().file().set_parent(&fenetre).set_title("Dossier de la copie de secours").blocking_pick_folder())
+    });
+    let Some(lieu) = choix else { return Ok(None) };
+    let poser = |nom: String, texte: String| -> std::io::Result<u32> {
+        match fs::File::options().write(true).create_new(true).open(lieu.join(nom)) {
+            Ok(mut f) => f.write_all(texte.as_bytes()).map(|()| 1),
+            Err(e) if e.kind() == std::io::ErrorKind::AlreadyExists => Ok(0),
+            Err(e) => Err(e),
+        }
+    };
+    let le = maintenant()?;
+    let mut crees = 0;
+    for a in annees.iter().map(|a| a.valeur()) {
+        let r = poser(format!("abattement-assmat-{a}.json"), format!(r#"{{"format":"abmat-year","version":2,"year":{a},"months":{{}},"demande":true,"demandeLe":"{le}"}}"#))
+            .and_then(|n| Ok(n + poser(format!("abattement-assmat-{a}-fiches.json"), format!(r#"{{"format":"abmat-fiches","version":1,"year":{a},"photos":{{}},"demande":true,"demandeLe":"{le}"}}"#))?));
+        crees += signaler(dossier, "copie_preparer_dossier", r.map_err(|e| {
+            Erreur::nouvelle(Code::LectureSeule, "Impossible d'écrire dans ce dossier. Choisissez le dossier de la copie de secours de l'ancien outil.", format!("dossier : {:?}", e.kind()))
+        }))?;
+    }
+    Ok(Some(DossierPrepare { nom: lieu.file_name().map(|n| n.to_string_lossy().into_owned()).unwrap_or_default(), crees }))
 }
 
 // --- Double-clic sur une copie. Rien n'est restauré ici : la fenêtre demande toujours confirmation.
 
 pub fn demander<R: Runtime>(app: &AppHandle<R>, fichier: PathBuf) {
-    *prendre(&app.state::<Copies>().demandee) = Some(fichier);
+    prendre(&app.state::<Copies>().demandees).push_back(fichier);
     devant(app);
     // Si la page n'est pas encore prête, elle demandera elle-même.
     let _ = app.emit(DEMANDE, ());

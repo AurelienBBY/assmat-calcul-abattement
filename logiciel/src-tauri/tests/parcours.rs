@@ -105,9 +105,17 @@ fn masquer(v: &Value) -> Value {
     match v {
         Value::Object(o) => o
             .iter()
-            .map(|(k, x)| (k.clone(), if ["ref", "octets", "le", "faiteLe"].contains(&k.as_str()) { json!("…") } else { masquer(x) }))
+            .map(|(k, x)| (k.clone(), if ["ref", "octets", "le", "faiteLe", "gardeLe"].contains(&k.as_str()) { json!("…") } else { masquer(x) }))
             .collect(),
+        Value::Array(l) => l.iter().map(masquer).collect(),
         _ => v.clone(),
+    }
+}
+/// Références des copies ouvertes et des états gardés, dans l'ordre où elles sont rendues.
+fn references(v: &Value) -> Vec<String> {
+    match v {
+        Value::Array(l) => l.iter().flat_map(references).collect(),
+        _ => v["ref"].as_str().map(str::to_owned).into_iter().collect(),
     }
 }
 
@@ -127,7 +135,7 @@ fn la_vraie_base_repond_comme_la_memoire() {
         let (dossier, cle) = (lieu.path().join("données"), lieu.path().join("clé"));
         std::fs::create_dir(&cle).unwrap();
         let logiciel = Logiciel::demarrer(dossier.clone());
-        let mut references = std::collections::HashMap::new();
+        let mut connues = std::collections::HashMap::new();
         for (n, e) in p.etapes.iter().enumerate() {
             let ou = format!("« {} », étape {n} ({})", p.nom, e.commande);
             let donnees = &jeu.valeurs[e.donnees];
@@ -136,7 +144,7 @@ fn la_vraie_base_repond_comme_la_memoire() {
                 continue;
             }
             let mut donnees = donnees.clone();
-            if let Some(vraie) = donnees.get("reference").and_then(|r| references.get(r.as_str().unwrap())) {
+            if let Some(vraie) = donnees.get("reference").and_then(|r| connues.get(&(e.commande.ends_with("_etat"), r.as_str().unwrap().to_owned()))) {
                 donnees["reference"] = json!(vraie);
             }
             let corps = match photo(&donnees) {
@@ -154,10 +162,9 @@ fn la_vraie_base_repond_comme_la_memoire() {
                 }
                 (Ok(recue), None, Some(r)) => {
                     let (mut recue, mut attendue) = (json(recue), jeu.valeurs[r].clone());
-                    if let (true, Some(la), Some(ici)) = (e.commande.starts_with("copie_"), attendue["ref"].as_str(), recue["ref"].as_str()) {
-                        references.insert(la.to_owned(), ici.to_owned());
-                    }
                     if e.commande.starts_with("copie_") {
+                        let (genre, la) = (e.commande == "copie_etats", references(&attendue));
+                        connues.extend(la.into_iter().map(|r| (genre, r)).zip(references(&recue)));
                         assert!(!recue.to_string().contains(lieu.path().to_str().unwrap()), "{ou} : un chemin est donné à la page");
                         (recue, attendue) = (masquer(&recue), masquer(&attendue));
                     }
@@ -301,4 +308,30 @@ fn double_clic_avant_que_la_page_soit_prete() {
     let encore = Logiciel::demarrer(donnees.clone());
     assert!(!donnees.join("provisoire").exists());
     assert_eq!(json(encore.demander("copie_derniere", InvokeBody::default(), None).unwrap()), faite);
+}
+
+#[test]
+fn dossier_de_l_ancien_outil_prepare_sans_rien_remplacer() {
+    let lieu = tempfile::tempdir().unwrap();
+    let (donnees, copies) = (lieu.path().join("données"), lieu.path().join("Copie de secours"));
+    for d in [&donnees, &copies] {
+        std::fs::create_dir(d).unwrap();
+    }
+    let logiciel = Logiciel::demarrer(donnees.clone());
+    let preparer = |annees: Value| logiciel.demander("copie_preparer_dossier", InvokeBody::Json(json!({ "annees": annees })), None);
+    std::fs::write(donnees.join("essai-choix.txt"), "").unwrap();
+    assert_eq!(json(preparer(json!([2025])).unwrap()), Value::Null);
+    std::fs::write(donnees.join("essai-choix.txt"), copies.to_str().unwrap()).unwrap();
+    std::fs::write(copies.join("abattement-assmat-2025.json"), "vraie copie").unwrap();
+    assert_eq!(json(preparer(json!([2025, 2026])).unwrap()), json!({ "nom": "Copie de secours", "crees": 3 }));
+    assert_eq!(json(preparer(json!([2025, 2026])).unwrap())["crees"], 0);
+    assert_eq!(std::fs::read(copies.join("abattement-assmat-2025.json")).unwrap(), b"vraie copie");
+    let lire = |nom: &str| serde_json::from_slice::<Value>(&std::fs::read(copies.join(nom)).unwrap()).unwrap();
+    let (mut a, mut f) = (lire("abattement-assmat-2026.json"), lire("abattement-assmat-2026-fiches.json"));
+    assert!(a["demandeLe"].take().as_str().unwrap().ends_with('Z') && f["demandeLe"].take().is_string());
+    assert_eq!(a, json!({ "format": "abmat-year", "version": 2, "year": 2026, "months": {}, "demande": true, "demandeLe": null }));
+    assert_eq!(f, json!({ "format": "abmat-fiches", "version": 1, "year": 2026, "photos": {}, "demande": true, "demandeLe": null }));
+    assert!(preparer(json!([1999])).is_err());
+    std::fs::write(donnees.join("essai-choix.txt"), lieu.path().join("absent").to_str().unwrap()).unwrap();
+    assert_eq!(preparer(json!([2026])).unwrap_err()["code"], "lecture-seule");
 }

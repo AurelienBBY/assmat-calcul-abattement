@@ -571,7 +571,7 @@ fn vraie_base_de_la_version_1() {
     assert_eq!(version(&t.path().join(FICHIER)), 2);
     assert!(fs::read(t.path().join("donnees-avant-montee-v1.sqlite")).unwrap().len() == vieille.len());
     let mut b = Base::ouvrir(t.path()).unwrap();
-    b.enregistrer_reprise(&gros_dossier(), &attendu).unwrap();
+    b.enregistrer_reprise(&gros_dossier(), Some(&attendu), &[]).unwrap();
     assert_eq!((b.lire_dossier().unwrap(), b.lire_base_reprise().unwrap()), (gros_dossier(), Some(attendu)));
 }
 
@@ -580,17 +580,17 @@ fn reprise_tout_ou_rien() {
     let t = tempfile::tempdir().unwrap();
     let mut b = Base::ouvrir(t.path()).unwrap();
     let (d, autre) = (gros_dossier(), autre_dossier(&gros_dossier()));
-    b.enregistrer_reprise(&d, &d).unwrap();
+    b.enregistrer_reprise(&d, Some(&d), &[]).unwrap();
     // Un jour hors de son mois : refusé dans les données comme dans la base de reprise.
     let mut faux = autre.clone();
     faux.mois.iter_mut().find_map(|m| m.jours.first_mut()).unwrap().date = "2010-01-01".to_owned().try_into().unwrap();
-    assert_eq!(code(b.enregistrer_reprise(&faux, &autre)), Code::Autre);
-    assert_eq!(code(b.enregistrer_reprise(&autre, &faux)), Code::Autre);
+    assert_eq!(code(b.enregistrer_reprise(&faux, Some(&autre), &[])), Code::Autre);
+    assert_eq!(code(b.enregistrer_reprise(&autre, Some(&faux), &[])), Code::Autre);
     b.limiter(3).unwrap();
     let mut gros = autre.clone();
     gros.employeur = texte(&"x".repeat(1000));
     gros.enfants.iter_mut().for_each(|e| e.prenom = texte(&"é".repeat(1000)));
-    assert_eq!(code(b.enregistrer_reprise(&gros, &gros)), Code::DisquePlein);
+    assert_eq!(code(b.enregistrer_reprise(&gros, Some(&gros), &[])), Code::DisquePlein);
     assert_eq!((b.lire_dossier().unwrap(), b.lire_base_reprise().unwrap()), (d.clone(), Some(d)));
 }
 

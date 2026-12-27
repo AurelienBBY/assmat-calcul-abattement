@@ -26,6 +26,12 @@
     "allow-copie-choisir",
     "allow-copie-demandee",
     "allow-copie-restaurer",
-    "allow-copie-annuler-restauration"
+    "allow-copie-annuler-restauration",
+    "allow-tout-effacer",
+    "allow-lire-photos-reprises",
+    "allow-copie-etats",
+    "allow-copie-remettre-etat",
+    "allow-copie-oublier-etat",
+    "allow-copie-preparer-dossier"
   ]
 }

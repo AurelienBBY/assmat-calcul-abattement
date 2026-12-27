@@ -167,12 +167,28 @@ export const EXIGENCES: readonly { readonly nom: string; readonly verifier: (s: 
 
   { nom: "reprise : les données et leur base en une fois ; tout remplacer oublie la base", verifier: async (s) => {
     assert.equal(await s.lireBaseReprise(), null); const [d, b, x] = [dossierInvente(57), dossierInvente(58), dossierInvente(59)];
-    await s.enregistrerReprise(d, b); assert.deepEqual([await s.lireDossier(), await s.lireBaseReprise()], [d, b]);
+    await s.enregistrerReprise(d, b, []); assert.deepEqual([await s.lireDossier(), await s.lireBaseReprise()], [d, b]);
     const m = premier(x.mois), faux: Dossier = { ...x, mois: [{ ...m, jours: [{ date: "2010-01-01" as DateIso, sansAccueil: null, confirme: false, presences: [], reunions: [] }] }] };
-    await refuse(s.enregistrerReprise(faux, x), "autre"); await refuse(s.enregistrerReprise(x, faux), "autre"); await refuse(s.enregistrerReprise(x, { ...x, version: VERSION_DONNEES + 1 }), "version-recente");
+    await refuse(s.enregistrerReprise(faux, x, []), "autre"); await refuse(s.enregistrerReprise(x, faux, []), "autre"); await refuse(s.enregistrerReprise(x, { ...x, version: VERSION_DONNEES + 1 }, []), "version-recente");
     assert.deepEqual([await s.lireDossier(), await s.lireBaseReprise()], [d, b]);
     await s.ecrireMois(moisSimple(2026, 1)); await s.ecrireIdentite({ prenom: "Z", nom: "", employeur: "" }); assert.deepEqual(await s.lireBaseReprise(), b, "une saisie n'y touche pas");
     await s.remplacerDossier(x); assert.equal(await s.lireBaseReprise(), null);
+  } },
+
+  { nom: "photos vues par la reprise : attendues, puis reprises ; la base d'avant peut rester", verifier: async (s) => {
+    assert.deepEqual(await s.lirePhotosReprises(), []); const [d, b] = [dossierInvente(67), dossierInvente(68)], p = (mois: number, face: "recto" | "verso", etat: "attendue" | "reprise" | "ecartee", modifieLe = LE) => ({ annee: 2026, mois, face, modifieLe, etat }), jpeg = photoInventee("image/jpeg", 9, 1);
+    await s.enregistrerReprise(d, b, [p(2, "recto", "attendue"), p(1, "verso", "attendue"), p(1, "recto", "ecartee")]); assert.deepEqual(await s.lirePhotosReprises(), [p(1, "recto", "ecartee"), p(1, "verso", "attendue"), p(2, "recto", "attendue")]);
+    await s.ecrirePhoto(2026, 1, "verso", jpeg, LE); await s.ecrirePhoto(2026, 1, "recto", jpeg, LE); await s.ecrirePhoto(2026, 2, "recto", jpeg, APRES);
+    assert.deepEqual((await s.lirePhotosReprises()).map((x) => x.etat), ["ecartee", "reprise", "attendue"], "seulement la photo annoncée, à sa date");
+    await refuse(s.enregistrerReprise(d, null, [p(1, "recto", "attendue"), p(1, "recto", "reprise")]), "autre"); await refuse(s.enregistrerReprise(d, null, [p(13, "recto", "attendue")]), "autre");
+    await s.enregistrerReprise(b, null, [p(3, "recto", "reprise")]); assert.deepEqual([await s.lireDossier(), await s.lireBaseReprise(), await s.lirePhotosReprises()], [b, b, [p(3, "recto", "reprise")]]);
+    await s.remplacerDossier(d); assert.deepEqual(await s.lirePhotosReprises(), []);
+  } },
+
+  { nom: "tout effacer : seuls restent les réglages d'affichage", verifier: async (s) => {
+    const d = dossierInvente(69); await s.enregistrerReprise(d, d, [{ annee: 2026, mois: 1, face: "recto", modifieLe: LE, etat: "attendue" }]); await s.ecrirePhoto(2026, 1, "recto", photoInventee("image/jpeg", 9, 1), LE);
+    await s.toutEffacer(); const vide = { ...dossierVide(), reglages: d.reglages }; assert.deepEqual([await s.lireDossier(), await s.lireBaseReprise(), await s.lirePhotosReprises(), await s.listerPhotos()], [vide, null, [], []]);
+    await s.toutEffacer(); await s.ecrireIdentite({ prenom: "Z", nom: "", employeur: "" }); assert.equal((await s.lireDossier()).prenom, "Z", "le logiciel sert aussitôt");
   } },
 
   { nom: "écritures lancées sans attendre : toutes faites, la dernière l'emporte", verifier: async (s) => {

@@ -12,16 +12,18 @@
 
   // svelte-ignore state_referenced_locally (l'état partagé ne change jamais d'objet)
   const r = new RepriseEnCours(etat);
-  const TITRES: Record<EtapeReprise, string> = { fichiers: "Reprendre l'ancien outil", declarees: "Années déjà déclarées", ecarts: "Données déjà ici", comparaison: "Vérifier avant de reprendre", resultat: "Reprise terminée" };
+  const TITRES: Record<EtapeReprise, string> = { fichiers: "Reprendre l'ancien outil", photos: "Et les photos ?", declarees: "Années déjà déclarées", ecarts: "Données déjà ici", comparaison: "Vérifier avant de reprendre", resultat: "Reprise terminée" };
   /** Pendant l'écriture, la fenêtre reste : son résultat doit être vu. */
   const retenue = $derived(r.travail.startsWith("Enregistrement"));
   const occupee = $derived(r.travail !== "");
   let titre: HTMLElement | undefined = $state();
 
-  $effect(() => { if (ouverte) return () => { untrack(() => { r.recommencer(); }); }; return undefined; });
+  $effect(() => { if (ouverte) { untrack(() => { void r.commencer(); }); return () => { untrack(() => { r.recommencer(); }); }; } return undefined; });
   // À chaque étape, la lecture à voix haute et le défilement repartent du haut.
   let vue: EtapeReprise = "fichiers";
   $effect(() => { const e = r.etape; if (e === vue) return; vue = e; void tick().then(() => { titre?.focus({ preventScroll: true }); titre?.closest("dialog")?.scrollTo(0, 0); }); });
+  // Un message d'erreur est en haut : il ne doit pas rester hors de vue.
+  $effect(() => { if (r.erreur) titre?.closest("dialog")?.scrollTo(0, 0); });
   const fermer = (): void => { if (!retenue) onfermer(); };
 </script>
 
@@ -33,6 +35,9 @@
     <Bouton disabled={retenue} onclick={fermer}>Annuler</Bouton>
     {#if r.etape === "comparaison"}
       {#if !r.rienDeNouveau}<Bouton genre="principal" disabled={occupee} onclick={() => { void r.enregistrer(); }}>Reprendre ces données</Bouton>{/if}
+    {:else if r.etape === "photos"}
+      <Bouton disabled={occupee} onclick={() => { void r.repondrePhotos(false); }}>Non, aucune photo</Bouton>
+      <Bouton genre="principal" disabled={occupee} onclick={() => { void r.repondrePhotos(true); }}>Oui, ou je ne sais pas</Bouton>
     {:else}<Bouton genre="principal" disabled={occupee || !r.aDesDonnees} onclick={() => { void r.suivante(); }}>Continuer</Bouton>{/if}
   {/if}
 {/snippet}
@@ -45,6 +50,9 @@
   <p class="travail" role="status">{r.travail}</p>
   <p class="alerte" role="alert">{r.erreur}</p>
   {#if r.etape === "fichiers"}<Fichiers {r} annee={etat.instant.getFullYear()} />
+  {:else if r.etape === "photos"}
+    <p><b>Y a-t-il des photos de fiches dans l'ancien outil pour {r.tri.sansPhotos.join(", ")} ?</b></p>
+    <p>Aucun fichier de photos n'a été donné pour {r.tri.sansPhotos.length > 1 ? "ces années" : "cette année"}. L'ancien outil ne l'écrit pas tout seul : sans ce fichier, les photos ne seront pas reprises.</p>
   {:else if r.etape === "declarees"}
     <p>L'ancien outil ne dit pas dans sa copie quelles années sont déjà déclarées aux impôts. Cocher celles qui le sont : leurs montants ne changeront pas.</p>
     <div>{#each r.aDemander as a (a)}<Case texte={`${a} : déjà déclarée`} cochee={r.declarees.has(a)} desactive={occupee} onchange={(v) => { r.declarer(a, v); }} />{/each}</div>

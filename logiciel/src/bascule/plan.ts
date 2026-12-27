@@ -36,14 +36,15 @@ export const sansDouteDeclaree = (annee: number, aujourdhui: string): boolean =>
 
 const simple = (t: string): string => t.normalize("NFD").replace(/\p{M}/gu, "").trim().toLowerCase();
 /** Enfants saisis à la main ici avant la reprise : reconnus par leur prénom, s'il est unique des deux côtés. */
-function rapprocher(ici: Dossier, anciens: readonly Enfant[]): { readonly ici: Dossier; readonly noms: readonly string[] } {
-  const noms: string[] = [], pris = new Set(ici.enfants.map((e) => e.ancienId)), seul = (l: readonly Enfant[], n: string) => l.filter((e) => simple(e.prenom) === n).length === 1;
+function rapprocher(ici: Dossier, anciens: readonly Enfant[]): { readonly ici: Dossier; readonly noms: readonly string[]; readonly doutes: readonly string[] } {
+  const noms: string[] = [], doutes = new Set<string>(), pris = new Set(ici.enfants.map((e) => e.ancienId)), seul = (l: readonly Enfant[], n: string) => l.filter((e) => simple(e.prenom) === n).length === 1;
   const enfants = ici.enfants.map((e) => {
     const n = simple(e.prenom), a = anciens.find((x) => simple(x.prenom) === n);
-    if (e.ancienId !== null || e.supprimeLe !== null || !n || !a?.ancienId || pris.has(a.ancienId) || !seul(vivants(ici.enfants), n) || !seul(anciens, n)) return e;
+    if (e.ancienId !== null || e.supprimeLe !== null || !n || !a?.ancienId) return e;
+    if (pris.has(a.ancienId) || !seul(vivants(ici.enfants), n) || !seul(anciens, n)) { doutes.add(e.prenom.trim()); return e; }
     noms.push(e.prenom); return { ...e, ancienId: a.ancienId };
   });
-  return { ici: noms.length ? { ...ici, enfants } : ici, noms };
+  return { ici: noms.length ? { ...ici, enfants } : ici, noms, doutes: [...doutes] };
 }
 
 /** Années et mois du fichier, puis ce que les reprises précédentes savaient des autres années. */
@@ -61,7 +62,7 @@ export function planifier(copies: readonly FichierChoisi[], brut: Dossier, baseA
   const remplaceExemple = estExemple(brut), propre = auPropre(brut), avant = remplaceExemple ? null : baseAvant;
   const options = { maintenant, anneesDeclarees: [...new Set([...declarees, ...vivants(propre.annees).filter((a) => a.declaree).map((a) => a.annee)])], ...(nouvelId ? { nouvelId } : {}) };
   // Un premier passage pour les prénoms, un second avec les enfants reconnus.
-  const { ici, noms } = rapprocher(propre, reprendre(copies, options).dossier.enfants);
+  const { ici, noms, doutes } = rapprocher(propre, reprendre(copies, options).dossier.enfants);
   const reprise = reprendre(copies, { ...options, dejaConnus: ici.enfants }), f = fusionner(ici, reprise.dossier, avant);
   let dossier = f.dossier; const ecarts: Ecart[] = [];
   // Rien n'était écrit ici : il n'y a pas à choisir.
@@ -73,7 +74,7 @@ export function planifier(copies: readonly FichierChoisi[], brut: Dossier, baseA
   });
   return {
     reprise, dossier: { ...dossier, annees }, repris: f.repris, ecarts: ecarts.filter((e) => !(e.type === "annee" && annees.some((a) => a.annee === e.annee && a.declaree))),
-    avertissements: [...noms.map((n) => ({ ou: "Enfants", message: `« ${n} » est déjà ici : c'est le même enfant, ses présences sont réunies.` })), ...reprise.compteRendu.avertissements],
+    avertissements: [...noms.map((n) => ({ ou: "Enfants", message: `« ${n} » est déjà ici : c'est le même enfant, ses présences sont réunies.` })), ...doutes.map((n) => ({ ou: "Enfants", message: `Plusieurs enfants s'appellent « ${n} ». Rien n'a été réuni : l'enfant saisi ici et ceux de l'ancien outil sont séparés.` })), ...reprise.compteRendu.avertissements],
     base: nouvelleBase(avant, reprise.dossier), remplaceExemple
   };
 }

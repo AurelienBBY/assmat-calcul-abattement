@@ -9,7 +9,7 @@ use super::journal::{ecarter, Contenu};
 use super::{Code, Erreur, Resultat};
 
 pub const FICHIER: &str = "donnees.sqlite";
-const VERROU: &str = "donnees.verrou";
+pub(super) const VERROU: &str = "donnees.verrou";
 
 /// Le numéro n de `PRAGMA user_version` correspond aux n premières montées. Une montée publiée ne
 /// change plus jamais : toute évolution s'ajoute à la fin.
@@ -19,7 +19,7 @@ const COPIE: &str = "donnees-avant-montee-v";
 const COPIES_GARDEES: usize = 2;
 pub(super) const COPIE_EN_COURS: &str = "donnees-copie.partiel";
 /// Sa seule présence compte : une base a déjà existé ici.
-const TEMOIN: &str = "donnees.temoin";
+pub(super) const TEMOIN: &str = "donnees.temoin";
 
 /// Base ouverte. Le verrou est rendu après la fermeture de la connexion (ordre des champs).
 pub struct Base {
@@ -85,6 +85,9 @@ impl Base {
         let mut base = Self { cx, fichier, journal_a_marquer: true, verrou };
         base.verser_journal()?;
         poser_temoin(dossier)?;
+        if montees.len() >= MONTEES.len() {
+            base.finir_effacement(dossier)?;
+        }
         Ok(base)
     }
 

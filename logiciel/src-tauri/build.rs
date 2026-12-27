@@ -19,6 +19,12 @@ const COMMANDES: &[&str] = &[
     "copie_demandee",
     "copie_restaurer",
     "copie_annuler_restauration",
+    "tout_effacer",
+    "lire_photos_reprises",
+    "copie_etats",
+    "copie_remettre_etat",
+    "copie_oublier_etat",
+    "copie_preparer_dossier",
 ];
 
 fn main() {

@@ -74,22 +74,35 @@ impl Base {
         self.remplacer(d, None)
     }
 
-    /// Reprise de l'ancien outil : les données et la nouvelle base, en une seule fois.
-    pub fn enregistrer_reprise(&mut self, d: &Dossier, base: &Dossier) -> Resultat<()> {
-        self.remplacer(d, Some(base))
+    /// Reprise de l'ancien outil, en une seule fois. `base` absente : celle d'avant reste.
+    pub fn enregistrer_reprise(&mut self, d: &Dossier, base: Option<&Dossier>, photos: &[PhotoReprise]) -> Resultat<()> {
+        sans_doublon(photos.iter().map(|p| (p.annee, p.mois, p.face == Face::Recto)))?;
+        self.remplacer(d, Some((base, photos)))
     }
 
-    fn remplacer(&mut self, d: &Dossier, base: Option<&Dossier>) -> Resultat<()> {
+    fn remplacer(&mut self, d: &Dossier, reprise: Option<(Option<&Dossier>, &[PhotoReprise])>) -> Resultat<()> {
         verifier_dossier(d)?;
         self.ecrire(|tx| {
+            faire(tx, "DELETE FROM reprise_photo", [])?;
             // Remplacer tout sans reprise : la base d'avant ne décrit plus ces données.
-            faire(tx, "DELETE FROM reprise", [])?;
-            if let Some(base) = base {
-                verifier_dossier(base)?;
-                // Rangée un instant à la place des données : elle subit ainsi les mêmes contrôles qu'elles.
-                poser(tx, base)?;
-                let base = serde_json::to_string(base).map_err(|_| Erreur::refusee("base de reprise"))?;
-                faire(tx, "INSERT INTO reprise (id, base) VALUES (1, ?)", [base])?;
+            if !matches!(reprise, Some((None, _))) {
+                faire(tx, "DELETE FROM reprise", [])?;
+            }
+            if let Some((base, photos)) = reprise {
+                if let Some(base) = base {
+                    verifier_dossier(base)?;
+                    // Rangée un instant à la place des données : elle subit ainsi les mêmes contrôles qu'elles.
+                    poser(tx, base)?;
+                    let base = serde_json::to_string(base).map_err(|_| Erreur::refusee("base de reprise"))?;
+                    faire(tx, "INSERT INTO reprise (id, base) VALUES (1, ?)", [base])?;
+                }
+                for p in photos {
+                    faire(
+                        tx,
+                        "INSERT INTO reprise_photo (annee, mois, face, modifie_le, etat) VALUES (?, ?, ?, ?, ?)",
+                        params![p.annee, p.mois, p.face, p.modifie_le, p.etat],
+                    )?;
+                }
             }
             poser(tx, d)
         })

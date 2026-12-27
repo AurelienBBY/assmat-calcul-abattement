@@ -15,6 +15,20 @@ export interface ResumeCopie {
 export interface CopieOuverte { readonly ref: string; readonly nomFichier: string; readonly resume: ResumeCopie }
 export interface CopieFaite { readonly nomFichier: string; readonly octets: number; readonly le: string }
 
+/** Données d'avant une restauration, gardées sur l'ordinateur. */
+export interface EtatGarde {
+  readonly ref: string;
+  /** Quand elles ont été mises de côté. */
+  readonly gardeLe: string;
+  readonly octets: number;
+  /** Celles d'avant la toute dernière restauration. */
+  readonly dernier: boolean;
+  /** Le même contenu est dans une copie faite ou ouverte ici : elles peuvent être effacées d'office pour limiter la place. Les autres, jamais. */
+  readonly dansUneCopie: boolean;
+  /** null : ce fichier ne se lit plus. */
+  readonly resume: ResumeCopie | null;
+}
+
 export interface Copies {
   /** Demande où l'enregistrer, écrit, puis relit le fichier pour le vérifier. null : choix annulé. */
   faire(): Promise<CopieFaite | null>;
@@ -30,4 +44,15 @@ export interface Copies {
   restaurer(ref: string): Promise<void>;
   /** Remet les données d'avant la dernière restauration. Faux s'il n'y en a pas. */
   annulerRestauration(): Promise<boolean>;
+  /** Données gardées d'avant chaque restauration, de la plus récente à la plus ancienne. */
+  etats(): Promise<readonly EtatGarde[]>;
+  /** Remet des données gardées. Celles d'ici sont gardées à leur tour. */
+  remettreEtat(ref: string): Promise<void>;
+  /** Efface des données gardées, sur demande explicite seulement. */
+  oublierEtat(ref: string): Promise<void>;
+  /**
+   * Demande le dossier de copie de l'ancien outil et y pose, pour ces années, les fichiers qui manquent : vides, ils demandent à l'ancien
+   * outil d'y écrire les années et les photos (voir `src/bascule/fichiers.ts`). Un fichier déjà là n'est jamais touché. null : choix annulé.
+   */
+  preparerDossierAncien(annees: readonly number[]): Promise<{ readonly nom: string; readonly crees: number } | null>;
 }
