@@ -10,6 +10,7 @@ import { presentsEnMemeTemps } from "../src/core/controles.ts";
 import { presencesHabituelles, changerHoraires, reporterEnfant } from "../src/core/horaires.ts";
 import { journeeHabituelle } from "../src/core/jour.ts";
 import type { Annee, Dossier, Jour, Mois } from "../src/core/modele.ts";
+import { cleMois } from "../src/core/modele.ts";
 import { etatJour, joursPreremplis, montantInhabituel, pointsACompleter } from "../src/core/mois.ts";
 import { bareme, smicPour } from "../src/core/smic.ts";
 import type { Centimes } from "../src/core/types.ts";
@@ -110,7 +111,8 @@ test("semaines, états des jours, points à compléter, accueil : identiques à 
       for (const j of m.jours) assert.equal(presentsEnMemeTemps(j), q.ABMAT.calc.maxSimultaneous(jourAncien(j)));
     }
     const ac = donneesAccueil(d.mois, ctx, B, []);
-    assert.deepEqual(ac.moisAFinir.map((x) => [x.annee, x.mois - 1]), nu(q.A.toFinish().map((x: { year: number; monthIndex: number }) => [x.year, x.monthIndex])));
+    // La maquette ne proposait jamais le mois en cours, même quand il peut déjà être terminé.
+    assert.deepEqual(ac.moisAFinir.filter((x) => cleMois(x.annee, x.mois) !== aujourdhui.slice(0, 7)).map((x) => [x.annee, x.mois - 1]), nu(q.A.toFinish().map((x: { year: number; monthIndex: number }) => [x.year, x.monthIndex])));
     for (const x of ac.moisAFinir) assert.equal(x.joursACompleter, new Set(q.ABMAT.compute.monthIssues(q.A.loadMonth(an, x.mois - 1), q.A.profile(), aujourdhui).map((y: { iso: string }) => y.iso)).size);
     verser(q, d, D(`${an + 1}-02-01`)); assert.equal(donneesAccueil(d.mois, ctxDe(d, `${an + 1}-02-01`), B, []).anneeADeclarer, q.A.yearToDeclare());
   }

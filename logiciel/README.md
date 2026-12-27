@@ -65,7 +65,7 @@ Exemple avec un SMIC horaire de 12,00 € : une journée de 9 heures donne 36,00
 
 - **Sur l'ordinateur, et nulle part ailleurs.** Aucun compte, aucun serveur, aucune mesure d'usage. Le logiciel n'a pas accès à internet.
 - **Une par session.** Chaque session Windows ou Mac a ses propres données.
-- **Enregistrées au fur et à mesure.** Il n'y a pas de bouton « Enregistrer ».
+- **Enregistrées au fur et à mesure.** Rien à enregistrer en quittant. Seules quelques fenêtres de réglage ont un bouton « Enregistrer ».
 - **Non chiffrées.** Une personne qui ouvre la même session peut les lire. Un mot de passe de session protège l'ordinateur.
 
 ### Copies de sauvegarde
@@ -78,7 +78,7 @@ Un double-clic sur ce fichier l'ouvre dans le logiciel, sur Windows comme sur Ma
 
 Il faut Windows 10 ou 11, ou macOS 13 ou plus récent.
 
-Les versions d'essai se trouvent dans l'onglet **Actions** du dépôt, au bas de la dernière fabrication réussie. Il faut être connecté à GitHub.
+Les versions d'essai se trouvent dans l'onglet **Actions** du dépôt, au bas de la dernière fabrication réussie. Il faut être connecté à GitHub, et chaque version n'y reste que 14 jours.
 
 - **Windows** : extraire le `.zip`, puis ouvrir le `.exe`. Si Windows affiche un avertissement, cliquer sur « Informations complémentaires », puis « Exécuter quand même ».
 - **Mac** : ouvrir le `.dmg` et glisser le logiciel dans Applications. Au premier lancement, l'autoriser dans Réglages Système, « Confidentialité et sécurité ».
@@ -87,7 +87,7 @@ Ces avertissements apparaissent parce que le logiciel n'est pas encore signé.
 
 ## Reprendre les données de l'ancien outil
 
-Dans l'ancien outil en ligne, enregistrer une copie de chaque année. Dans le logiciel, choisir « Reprendre les données de l'ancien outil », puis ces fichiers. Rien n'est ajouté avant la vérification, et l'ancien outil n'est jamais modifié.
+Dans l'ancien outil en ligne, enregistrer une copie de chaque année. Dans le logiciel, choisir « Reprendre les données de l'ancien outil », puis ces fichiers. Les photos des fiches de présence sont dans des fichiers à part (« -fiches ») : les choisir aussi s'il y en a. Rien n'est ajouté avant la vérification, et l'ancien outil n'est jamais modifié.
 
 L'abattement d'une année à déclarer peut être un peu plus élevé qu'avant : l'ancien outil gardait le SMIC de janvier toute l'année. Une année déjà déclarée garde ses montants.
 

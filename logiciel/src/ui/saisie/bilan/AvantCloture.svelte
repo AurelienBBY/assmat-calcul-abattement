@@ -22,12 +22,13 @@
   const dire = (p: Point): string => p.type === "jour-vide" ? "rien de noté" : `${p.ou === "reunion" ? "réunion" : nomDe(ouvert, p.qui)}, ${p.ou === "reunion" && p.defaut === "depart-avant-arrivee" ? "fin avant le début" : DEFAUTS[p.defaut]}`;
 
   const manque = $derived(manquePourCloturer(ouvert.mois, ouvert.ctx)), enCours = $derived(manque.some((m) => m.type === "mois-en-cours"));
+  const restants = $derived(accueilsRestants(ouvert.mois, ouvert.ctx));
   const faces = $derived(facesManquantes(ouvert.etat.photos, ouvert.annee, ouvert.numero));
   const lignes = $derived.by((): Ligne[] => {
     const l: Ligne[] = [], a = (t: string) => manque.some((m) => m.type === t);
     const presences = (detail: string, jour: DateIso | null = null) => l.push({ cle: "presences", ton: "manque", titre: "Présences", detail, bouton: "Ouvrir", aller: vers(jour) });
     for (const m of manque) {
-      if (m.type === "mois-en-cours") presences(aVenir(ouvert) ? "à valider une fois le mois commencé" : `dernier accueil prévu ${dateLongue(accueilsRestants(ouvert.mois, ouvert.ctx).at(-1) ?? ouvert.ctx.aujourdhui)}`, accueilsRestants(ouvert.mois, ouvert.ctx).at(-1) ?? null);
+      if (m.type === "mois-en-cours") presences(restants.length && !aVenir(ouvert) ? `dernier accueil prévu ${dateLongue(restants.at(-1)!)}` : aVenir(ouvert) ? "à valider une fois le mois commencé" : "à valider à la fin du mois", restants.at(-1) ?? null);
       else if (m.type === "aucune-saisie") presences("rien n'est encore noté");
       else if (m.type === "presences-a-valider") presences("à relire avec la fiche papier", ouvert.semaines.find((s) => !s.relue)?.dates[0] ?? null);
       else if (m.type === "a-completer") {
@@ -68,7 +69,7 @@
   </ul>
   {#if !manque.length}
     <div class="fin"><Bouton genre="principal" gros onclick={clore}>Clôturer {nomMois(ouvert.numero)}</Bouton><span class="petit doux">Le mois pourra être rouvert.</span></div>
-  {:else if enCours}<p class="doux">{aVenir(ouvert) ? "La clôture sera possible une fois le mois commencé." : "La clôture sera possible dès qu'il ne restera plus d'accueil prévu."}</p>{/if}
+  {:else if enCours}<p class="doux">{aVenir(ouvert) ? "La clôture sera possible une fois le mois commencé." : restants.length ? "La clôture sera possible dès qu'il ne restera plus d'accueil prévu." : "La clôture sera possible à la fin du mois."}</p>{/if}
 </Carte>
 <FenetreFiche {ouvert} ouverte={fiche} onfermer={() => { fiche = false; }} />
 

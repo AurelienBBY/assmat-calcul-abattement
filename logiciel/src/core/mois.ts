@@ -1,7 +1,7 @@
 import { ajouterJours, bornesMois, datesDuMois, estOuvre, ferieLe, semainesDuMois, type Ferie } from "./calendrier.ts";
 import { identique, jourDu, ModificationRefusee, verrou, vivants, type Contexte, type Verrou } from "./contexte.ts";
 import { horairesARevoir, type PointHoraire } from "./controles.ts";
-import { absenceLe, estHabituelle, jourSansAccueil, presencesHabituelles } from "./horaires.ts";
+import { absenceLe, estHabituelle, horaireHabituel, jourSansAccueil, presencesHabituelles } from "./horaires.ts";
 import type { AbsencePrevue, Enfant, Jour, Mois, MotifSansAccueil } from "./modele.ts";
 import type { Centimes, DateIso } from "./types.ts";
 
@@ -64,8 +64,20 @@ export const accueilsRestants = (mois: Mois, ctx: Reperes, depuis: DateIso = ctx
 const commencee = (mois: Pick<Mois, "annee" | "mois">, aujourdhui: DateIso): boolean => bornesMois(mois.annee, mois.mois).premier <= aujourdhui;
 /** Un mois commencé peut être validé et clôturé dès qu'il ne reste plus d'accueil (congés de fin de mois, par exemple). Mois vide ou accueils restants : à partir de trois jours avant sa fin. */
 export const moisEnCours = (mois: Mois, ctx: Reperes): boolean => ajouterJours(ctx.aujourdhui, 3) < bornesMois(mois.annee, mois.mois).dernier && (!mois.jours.length || !commencee(mois, ctx.aujourdhui) || accueilsRestants(mois, ctx).length > 0);
-/** À proposer dès maintenant, sans attendre la fin du mois. La journée en cours doit être finie, ou sans accueil. */
-export const validableEnAvance = (mois: Mois, ctx: Reperes): boolean => mois.jours.length > 0 && !mois.cloture && !mois.presencesValidees && commencee(mois, ctx.aujourdhui) && !accueilsRestants(mois, ctx, ajouterJours(ctx.aujourdhui, -1)).length;
+/**
+ * À proposer à l'accueil sans attendre la fin du mois : présences à valider, ou mois validé dont le salaire est saisi.
+ * Un jour dont rien n'est dit ne compte comme « sans accueil » que si tous les enfants présents ont des horaires habituels :
+ * avec un enfant sans horaires réguliers, ou un relais seul, il peut encore se remplir.
+ */
+export function aFinirEnAvance(mois: Mois, ctx: Reperes): boolean {
+  if (mois.cloture || !mois.jours.length || !commencee(mois, ctx.aujourdhui)) return false;
+  if (mois.presencesValidees) return salaireSaisi(mois) && !moisEnCours(mois, ctx);
+  if (accueilsRestants(mois, ctx, ajouterJours(ctx.aujourdhui, -1)).length) return false;
+  const dates = datesDuMois(mois.annee, mois.mois), restants = dates.filter((d) => d >= ctx.aujourdhui && estOuvre(d));
+  const presents = vivants(ctx.enfants).filter((e) => restants.some((d) => (e.premierJour === null || e.premierJour <= d) && (e.dernierJour === null || d <= e.dernierJour)));
+  const previsibles = presents.length > 0 && presents.every((e) => dates.some((d) => horaireHabituel(e, d) !== null));
+  return previsibles || restants.every((d) => jourDu(mois, d) !== null);
+}
 
 // --- Relecture, semaine par semaine
 export interface EtatSemaine { readonly lundi: DateIso; readonly dates: readonly DateIso[]; readonly relue: boolean; /** Pas encore relisible : elle n'est pas finie et un accueil y reste prévu. */ readonly aVenir: boolean; readonly points: readonly Point[] }

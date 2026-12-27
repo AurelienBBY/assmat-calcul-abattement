@@ -57,7 +57,7 @@
       {#if points.facultatifs.length}
         <div class="facultatif"><h3>Facultatif</h3><Points points={points.facultatifs} /></div>
       {/if}
-      {#if tache.type !== "rien" && tache.type !== "enfants"}
+      {#if tache.type !== "rien" && tache.type !== "enfants" && !(tache.type === "mois" && tache.mois.annee === an && tache.mois.mois === ici)}
         <div class="courant"><p class="petit doux">{majuscule(nomMois(ici))} est en cours{courant.jours.length && !courant.presencesValidees ? ", prérempli avec les horaires habituels" : ""}.</p>
           <Bouton genre="discret" onclick={() => etat.versMois(an, ici)}>Ouvrir {nomMois(ici)}</Bouton></div>
       {/if}

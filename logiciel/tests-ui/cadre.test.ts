@@ -28,3 +28,9 @@ test("l'en-tête sert à déplacer la fenêtre ; sur Mac, la place des pastilles
   assert.ok(await p.evaluate(() => document.querySelector("header .marque")!.getBoundingClientRect().left >= 90)); await p.close();
   const q = await ouvrir(""); assert.equal(await q.locator("[aria-label=Fenêtre]").count(), 0); assert.equal(await q.evaluate(() => document.documentElement.dataset["cadre"] ?? null), null); await q.close();
 });
+test("logiciel qui ne démarre pas : un message et un bouton pour fermer", async () => {
+  const { readFileSync } = await import("node:fs"); const p = await a.ouvrir({ chemin: "/?date=2027-01-05" });
+  const lancer = (contenu: string): Promise<string> => p.evaluate(([code, html]) => { document.body.innerHTML = `<div id="app">${html}</div>`; const w = window as unknown as Record<string, unknown>, appels: string[] = []; w["__TAURI_INTERNALS__"] = { invoke: (c: string) => { appels.push(c); return Promise.resolve(); } };
+    const vrai = window.setTimeout; w["setTimeout"] = (f: () => void) => { f(); return 0; }; new Function(code!)(); w["setTimeout"] = vrai; const b = document.querySelector<HTMLButtonElement>("#app button"); b?.click(); delete w["__TAURI_INTERNALS__"]; return `${document.querySelector("#app")!.textContent}|${appels.join()}`; }, [readFileSync(new URL("../public/secours.js", import.meta.url), "utf8"), contenu] as const);
+  assert.match(await lancer(""), /n'a pas pu démarrer.*Fermer\|plugin:window\|destroy$/); assert.equal(await lancer("<main>prêt</main>"), "prêt|"); await p.close();
+});

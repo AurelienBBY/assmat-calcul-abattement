@@ -7,7 +7,7 @@ import { bilanMois } from "../src/core/bilan.ts";
 import { reglagesAnnee, type Contexte } from "../src/core/contexte.ts";
 import { noterAbsent, noterSansAccueil } from "../src/core/jour.ts";
 import type { Mois } from "../src/core/modele.ts";
-import { accueilsRestants, cloturer, etatSemaines, manquePourCloturer, preremplir, relireSemaine, saisirSalaire, validableEnAvance, validerPresences } from "../src/core/mois.ts";
+import { accueilsRestants, cloturer, etatSemaines, manquePourCloturer, preremplir, relireSemaine, saisirSalaire, aFinirEnAvance, validerPresences } from "../src/core/mois.ts";
 import { bareme } from "../src/core/smic.ts";
 import { centimes } from "../src/core/types.ts";
 import { contexte, D, enfant, ID, mois } from "./maquette.ts";
@@ -27,10 +27,10 @@ test("congés jusqu'au 31 : validé et clôturé le 26, même abattement que le 
 });
 test("un seul accueil encore prévu : pas encore", () => {
   const ctx = au("2026-12-22"), m = conges(preremplir(mois(2026, 12), ctx), ctx, ["2026-12-23", "2026-12-24", "2026-12-28", "2026-12-29", "2026-12-31"]);
-  assert.deepEqual(accueilsRestants(m, ctx), ["2026-12-30"]); assert.ok(types(m, ctx).includes("mois-en-cours")); assert.equal(validableEnAvance(m, ctx), false);
+  assert.deepEqual(accueilsRestants(m, ctx), ["2026-12-30"]); assert.ok(types(m, ctx).includes("mois-en-cours")); assert.equal(aFinirEnAvance(m, ctx), false);
   // Le jour du dernier accueil : validable, mais pas encore proposé à l'accueil.
-  const le30 = { ...ctx, aujourdhui: D("2026-12-30") }; assert.equal(validableEnAvance(m, le30), false); assert.equal(validerPresences(m, le30).etat, "validees");
-  const libre = conges(m, ctx, ["2026-12-30"]); assert.equal(validableEnAvance(libre, { ...ctx, aujourdhui: D("2026-12-23") }), true); assert.equal(validerPresences(libre, ctx).etat, "validees");
+  const le30 = { ...ctx, aujourdhui: D("2026-12-30") }; assert.equal(aFinirEnAvance(m, le30), false); assert.equal(validerPresences(m, le30).etat, "validees");
+  const libre = conges(m, ctx, ["2026-12-30"]); assert.equal(aFinirEnAvance(libre, { ...ctx, aujourdhui: D("2026-12-23") }), true); assert.equal(validerPresences(libre, ctx).etat, "validees");
 });
 test("tous les enfants notés absents compte comme fini, un seul ne suffit pas", () => {
   const ctx = au("2026-12-22"); let m = conges(preremplir(mois(2026, 12), ctx), ctx, ["2026-12-23", "2026-12-24", "2026-12-28", "2026-12-29", "2026-12-31"]);
@@ -39,7 +39,7 @@ test("tous les enfants notés absents compte comme fini, un seul ne suffit pas",
 });
 test("un mois pas commencé n'est jamais validable, même tout en congés", () => {
   const ctx = au("2026-11-20"), plein = preremplir(mois(2026, 12), ctx), m = conges(plein, ctx, plein.jours.map((j) => j.date));
-  assert.deepEqual(accueilsRestants(m, ctx), []); assert.ok(types(m, ctx).includes("mois-en-cours")); assert.equal(validableEnAvance(m, ctx), false); assert.ok(etatSemaines(m, ctx).every((s) => s.aVenir));
+  assert.deepEqual(accueilsRestants(m, ctx), []); assert.ok(types(m, ctx).includes("mois-en-cours")); assert.equal(aFinirEnAvance(m, ctx), false); assert.ok(etatSemaines(m, ctx).every((s) => s.aVenir));
 });
 test("semaine par semaine, jusqu'au bout ; l'accueil le propose, puis se tait une fois validé", () => {
   const ctx = au("2026-12-26"); let m = conges(preremplir(mois(2026, 12), ctx), ctx, FIN);
@@ -51,4 +51,14 @@ test("semaine par semaine, jusqu'au bout ; l'accueil le propose, puis se tait un
 test("changer un jour de congés validé retire la validation", () => {
   const ctx = au("2026-12-26"), v = validerPresences(conges(preremplir(mois(2026, 12), ctx), ctx, FIN), ctx); assert.ok(v.etat === "validees");
   assert.equal(noterSansAccueil(v.mois, ctx, D("2026-12-30"), "arret").presencesValidees, false);
+});
+test("enfant sans horaires habituels, ou relais seul : le 10 décembre, rien n'est proposé ; en fin de mois, oui", () => {
+  const libre = (d: string): Contexte => contexte({ enfants: [enfant("c1", { horaires: [] })] }, d), jour9 = (m: Mois): Mois => ({ ...m, jours: [{ date: D("2026-12-09"), sansAccueil: null, confirme: false, presences: [{ qui: { type: "enfant", enfant: ID("c1") }, absent: false, creneaux: [] }], reunions: [] }] });
+  const m = jour9(mois(2026, 12)); assert.equal(aFinirEnAvance(m, libre("2026-12-10")), false); assert.equal(aFinirEnAvance(m, contexte({ enfants: [] }, "2026-12-10")), false);
+  assert.equal(aFinirEnAvance(mois(2026, 1, { jours: m.jours }), libre("2026-01-31")), true);
+});
+test("validé et salaire saisi avant la fin du mois : l'accueil propose de clôturer", () => {
+  const ctx = au("2026-12-26"), v = validerPresences(conges(preremplir(mois(2026, 12), ctx), ctx, FIN), ctx); assert.ok(v.etat === "validees"); assert.equal(aFinirEnAvance(v.mois, ctx), false);
+  const s = saisirSalaire(v.mois, ctx, { netImposable: centimes(120000), indemnites: centimes(0) }); assert.equal(aFinirEnAvance(s, ctx), true);
+  const c = cloturer(s, ctx); assert.ok(c.etat === "cloture"); assert.equal(aFinirEnAvance(c.mois, ctx), false);
 });
