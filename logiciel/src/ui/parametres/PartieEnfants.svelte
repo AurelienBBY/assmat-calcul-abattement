@@ -6,6 +6,7 @@
   import type { Etat } from "../etat.svelte.ts";
   import CarteEnfant from "./CarteEnfant.svelte";
   import type { Demande } from "./demande.svelte.ts";
+  import ForfaitRepas from "./ForfaitRepas.svelte";
   import FenetreEnfant, { type Action } from "./FenetreEnfant.svelte";
   import FenetrePeriodes, { type Genre } from "./FenetrePeriodes.svelte";
   const { etat, demande }: { etat: Etat; demande: Demande } = $props();
@@ -26,6 +27,7 @@
     <div class="grille">{#each partis as e (e.id)}<CarteEnfant {etat} enfant={e} onaction={(a) => { action = a; }} onperiodes={(genre) => { periodes = { id: e.id, genre }; }} />{/each}</div>
   </details>
 {/if}
+<ForfaitRepas {etat} {demande} />
 <FenetreEnfant {etat} {action} onaction={(a) => { action = a; }} />
 <FenetrePeriodes {etat} {demande} enfant={enfants.find((e) => e.id === periodes?.id) ?? null} genre={periodes?.genre ?? "repasFournis"} onfermer={() => { periodes = null; }} />
 

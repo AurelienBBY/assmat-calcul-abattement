@@ -4,10 +4,9 @@
   import { estProvisoire } from "../../core/bilan.ts";
   import { tarifRepas } from "../../core/repas.ts";
   import { Bouton, Carte, Etiquette } from "../composants/index.ts";
-  import type { DateIso } from "../../core/types.ts";
   import type { Etat } from "../etat.svelte.ts";
   import { duree, majuscule, montant, nomMois, pluriel } from "../formats.ts";
-  import { bilanDe, etapeUtile, etiquette, lignes, type LigneMois } from "./lecture.ts";
+  import { bilanDe, etapeUtile, etiquette, lignes, reglages, type LigneMois } from "./lecture.ts";
 
   const { etat, annee }: { etat: Etat; annee: number } = $props();
   const l = $derived(lignes(etat, annee)), clos = $derived(bilanDe(etat, annee, true)), n = $derived(clos.clotures.length);
@@ -56,7 +55,8 @@
   </table>
   <p class="petit doux">Reçu : net imposable et indemnités{clos.repas.nombre ? ", avec la valeur des repas fournis par les parents" : ""}. Reste : ce qui compte pour l'impôt. Un mois négatif se déduit des autres.</p>
   {#if clos.smicAVerifier && smic}<p class="petit">Provisoire : le SMIC {annee} est à vérifier dans les Paramètres.</p>{/if}
-  {#if repas}<p class="petit">Provisoire : le forfait repas {annee} n'est pas connu, celui de {montant(tarifRepas(`${annee}-01-01` as DateIso).montant)} sert en attendant.</p>{/if}
+  {#if repas}<p class="petit">Provisoire : le forfait repas {annee} n'est pas connu, celui de {montant(tarifRepas(reglages(etat, annee)).montant)} sert en attendant.</p>
+    <div><Bouton onclick={() => etat.versParametres("repas")}>Vérifier le forfait repas</Bouton></div>{/if}
   {#if clos.choix === "sans" && n === 12}<p class="petit">{clos.declaree ? "L'année a été déclarée sans abattement : le salaire seul, sans les indemnités. Le détail par mois reste avec l'abattement, pour information." : `Cette année, déclarer sans l'abattement donne un montant imposable plus bas : ${montant(clos.netImposable)}.`}</p>{/if}
   {#if clos.recalcul}<p class="petit">Le détail par mois est recalculé aujourd'hui : il ne tombe pas juste avec les montants déclarés. L'explication est dans la partie Déclaration.</p>{/if}
 </Carte>

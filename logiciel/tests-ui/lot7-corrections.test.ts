@@ -47,8 +47,8 @@ test("SMIC non confirmé : provisoire partout, et rien à préparer", async () =
 });
 test("forfait repas inconnu : dit à l'accueil, dans les mois et avant de déclarer, sans bloquer", async () => {
   const p = await venir(DOUTEUX); await essai(p, `(${SMIC27}, null)`);
-  await p.getByRole("heading", { name: "Année 2027 complète" }).waitFor(); assert.match(await page(p), /Abattement [\d ,]+ €/); await bouton(p, /^Forfait repas 2027 à vérifier/).click();
-  await p.getByRole("heading", { name: "Déclaration 2028, revenus de 2027" }).waitFor(); let t = await texte(p, "Déclaration 2028, revenus de 2027"); assert.match(t, /Forfait repas 2027 à vérifier\. .*5,50 €/); assert.match(t, /Reçu, provisoire/); assert.match(t, /Imposable, provisoire/);
+  await p.getByRole("heading", { name: "Année 2027 complète" }).waitFor(); assert.match(await page(p), /Abattement [\d ,]+ €/); await bouton(p, /^Forfait repas 2027 à vérifier/).click(); await p.getByRole("button", { name: "Indiquer le forfait repas 2027" }).waitFor();
+  await versAnnee(p, 2027, "declaration"); let t = await texte(p, "Déclaration 2028, revenus de 2027"); assert.match(t, /Forfait repas 2027 à vérifier\. .*5,50 €/); assert.match(t, /Reçu, provisoire/); assert.match(t, /Imposable, provisoire/);
   await bouton(p, "J'ai fait ma déclaration").click(); assert.match(await dialogue(p), /Forfait repas 2027 à vérifier/); await bouton(p, "Pas encore").click();
   await versAnnee(p, 2027, "mois"); t = await texte(p, "Les mois de 2027"); assert.match(t, /Reçu provisoire/); assert.match(t, /Total provisoire/);
   await versAnnee(p, 2027, "declaration"); await p.getByText("Sur papier", { exact: true }).click(); assert.match(await texte(p, "Déclaration 2028, revenus de 2027"), /Il comprend [\d ,]+ € de repas fournis par les parents/); await p.close();

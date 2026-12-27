@@ -18,7 +18,7 @@
   const d = $derived(etat.dossier), aujourdhui = $derived(etat.contexte.aujourdhui), annee = $derived(Number(aujourdhui.slice(0, 4)));
   const demande = untrack(() => new Demande(etat));
 
-  const hote = (p: PartieParametres | null): "personne" | "enfants" | "smic" | "logiciel" | null => (p === "absences" ? "personne" : p);
+  const hote = (p: PartieParametres | null): "personne" | "enfants" | "smic" | "logiciel" | null => (p === "absences" ? "personne" : p === "repas" ? "enfants" : p);
   const voulue = untrack(() => hote(etat.partieParametres));
   let ouvertes = $state({ personne: voulue === "personne", enfants: voulue === "enfants", smic: voulue === "smic", logiciel: voulue === "logiciel" }), zone: HTMLElement | undefined = $state();
   $effect(() => {
@@ -28,7 +28,7 @@
   /** Après le changement de page, qui remonte en haut : la partie demandée est amenée sous l'en-tête, avec le clavier. */
   async function montrer(p: PartieParametres): Promise<void> {
     await tick(); await new Promise((r) => { requestAnimationFrame(r); });
-    const bloc = zone?.querySelector<HTMLElement>(`[data-partie="${p}"]`); if (!bloc) return;
+    const bloc = zone?.querySelector<HTMLElement>(`[data-partie="${p}"]`) ?? zone?.querySelector<HTMLElement>(`[data-partie="${hote(p)}"]`); if (!bloc) return;
     // Hauteur réelle de l'en-tête : elle dépend de la taille du texte et de la largeur.
     bloc.style.setProperty("scroll-margin-top", `${(document.querySelector<HTMLElement>("header")?.offsetHeight ?? 0) + 14}px`);
     bloc.scrollIntoView({ block: "start" }); bloc.querySelector<HTMLElement>("summary, h3")?.focus({ preventScroll: true });

@@ -69,7 +69,7 @@ export function pointsDe(etat: Etat, a: Accueil, tache: Tache): { readonly aFair
   const b = bareme(etat), an = anneeEnCours(etat), manquant = a.resume.smicManquant ? [a.resume.annee] : [];
   for (const x of new Set([...manquant, ...(a.resume.smicAVerifier ? [a.resume.annee] : []), ...(smicAVerifier(reglages(etat, an), b) && !estDeclaree(etat.dossier.annees, an) ? [an] : [])]))
     aFaire.push({ cle: `smic-${x}`, titre: `SMIC ${x} ${manquant.includes(x) ? "à ajouter" : "à vérifier"}`, detail: manquant.includes(x) ? "Il manque : l'abattement n'est pas calculé" : "Le dernier montant connu sert en attendant", bouton: "Vérifier", aller: () => etat.versParametres("smic") });
-  if (a.resume.repasAVerifier) { const x = a.resume.annee; aFaire.push({ cle: `repas-${x}`, titre: `Forfait repas ${x} à vérifier`, detail: "Le dernier forfait connu sert en attendant", bouton: "Voir", aller: () => etat.versAnnee(x, "declaration") }); }
+  if (a.resume.repasAVerifier) { const x = a.resume.annee; aFaire.push({ cle: `repas-${x}`, titre: `Forfait repas ${x} à vérifier`, detail: "Le dernier forfait connu sert en attendant", bouton: "Vérifier", aller: () => etat.versParametres("repas") }); }
   // Les plus récentes d'abord : ce sont les plus faciles à retrouver.
   const recentes = [...fiches].reverse(), autres = recentes[FICHES_MAX];
   for (const p of recentes.slice(0, autres && recentes.length === FICHES_MAX + 1 ? FICHES_MAX + 1 : FICHES_MAX)) facultatifs.push({ cle: `fiche-${cleMois(p.annee, p.mois)}`, titre: nom(p), detail: `Photo de la fiche de présence${p.faces.length === 1 ? `, ${p.faces[0]}` : ""}`, bouton: "Ajouter", aller: () => etat.versAnnee(p.annee, "justificatifs") });

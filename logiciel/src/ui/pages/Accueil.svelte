@@ -6,6 +6,7 @@
   import { de, duree, majuscule, moisAnnee, montant, nomMois, pluriel } from "../formats.ts";
   import type { CopieFaite } from "../../stockage/copies.ts";
   import { rappelCopie } from "../../stockage/rappel.ts";
+  import EnAttente from "../ouverture/EnAttente.svelte";
   import Points from "../accueil/Points.svelte";
   import { phraseDe, pointsDe, tacheDe } from "../accueil/lecture.ts";
   import { accueilDe, anneeEnCours, barre, lignes, moisDe } from "../annees/lecture.ts";
@@ -52,6 +53,7 @@
 </TitrePage>
 
 <div class="contenu">
+  <EnAttente {etat} />
   <div class="deux">
     <Carte titre="Points à traiter">
       {#if aFaire.length}<Points points={aFaire} />{:else}<p class="doux">Aucun point en attente.</p>{/if}

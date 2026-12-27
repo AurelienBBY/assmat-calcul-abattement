@@ -3,7 +3,7 @@
   import { tick, untrack } from "svelte";
   import type { Dossier, Enfant } from "../../core/modele.ts";
   import { tarifRepas } from "../../core/repas.ts";
-  import { identique } from "../../core/contexte.ts";
+  import { identique, reglagesAnnee } from "../../core/contexte.ts";
   import { Bouton, Fenetre } from "../composants/index.ts";
   import { de, montant } from "../formats.ts";
   import ChampDate from "../saisie/absences/ChampDate.svelte";
@@ -16,7 +16,7 @@
 
   export type Genre = "repasFournis" | "salaireMajore";
   const { etat, demande, enfant, genre, onfermer }: { etat: Etat; demande: Demande; enfant: Enfant | null; genre: Genre; onfermer: () => void } = $props();
-  const repas = $derived(genre === "repasFournis"), tarif = $derived(tarifRepas(etat.contexte.aujourdhui));
+  const repas = $derived(genre === "repasFournis"), tarif = $derived(tarifRepas(reglagesAnnee(etat.dossier.annees, Number(etat.contexte.aujourdhui.slice(0, 4)), "")));
   let lignes = $state.raw<readonly (SaisiePeriode & { readonly cle: number })[]>([]), faute = $state.raw<Faute | null>(null), zone: HTMLElement | undefined = $state(), suite = 0;
   $effect.pre(() => { const e = enfant, g = genre; if (e) untrack(() => { retirerAnnulation(etat); const l = e[g].map((p) => ({ ...p, cle: suite++ })); lignes = l.length ? l : [{ du: null, au: null, cle: suite++ }]; faute = null; }); });
   const poser = (i: number, x: Partial<SaisiePeriode>): void => { lignes = lignes.map((l, k) => (k === i ? { ...l, ...x } : l)); faute = null; };
