@@ -36,7 +36,7 @@ test("brouillon sans prénom, repris plus loin : ramené au prénom", async () =
 
 test("des données sans prénom : jamais de première ouverture", async () => {
   for (const x of ["enfants: [{ ...etat.dossier.enfants[0], id: 'e1' }]", "mois: etat.dossier.mois.slice(0, 1).map((m) => ({ ...m, jours: [] }))", "employeur: 'CCAS'", "smicAjoutes: [{ du: '2027-01-01', montant: 1260 }]", "absences: etat.dossier.absences.slice(0, 1)"]) {
-    const p = await parametres(a, "personne"); await etat(p, `etat.remplacer({ ...etat.dossier, prenom: '', nom: '', employeur: '', enfants: [], absences: [], annees: [], mois: [], smicAjoutes: [], ${x} })`); await etat(p, "(etat.aller('accueil'), null)"); await nav(p).waitFor(); await titre(p, ""); assert.equal(await p.getByText("Bienvenue dans").count(), 0, x); await p.close();
+    const p = await parametres(a, "personne"); await etat(p, `etat.remplacer({ ...etat.dossier, prenom: '', nom: '', employeur: '', enfants: [], absences: [], annees: [], mois: [], smicAjoutes: [], ${x} })`); await etat(p, "(etat.aller('accueil'), null)"); await nav(p).waitFor(); await titre(p, ""); assert.equal(await p.getByText("Bienvenue dans").count(), 0, x); assert.equal(await bandeau(p).count(), 0); await etat(p, "(etat.versParametres('logiciel'), null)"); await p.getByRole("button", { name: "Reprendre l'ancien outil" }).waitFor(); await p.close();
   }
 });
 
