@@ -31,7 +31,7 @@ function verifierEnfant(e: Enfant): void {
 }
 const verifierAbsence = (a: AbsencePrevue) => { identifiant(a.id); date(a.du); date(a.au); parmi(a.motif, ["conges", "arret", "formation", "rtt", "autre"]); suivi(a); };
 function verifierAnnee(a: Annee): void {
-  entier(a.annee, BORNES.annee); parmi(a.regleSmic, ["janvier", "jour"]); siDonne(a.smicImpose, montantSmic); suivi(a);
+  entier(a.annee, BORNES.annee); parmi(a.regleSmic, ["janvier", "jour"]); siDonne(a.smicImpose, montantSmic); siDonne(a.forfaitRepas, montantSmic); suivi(a);
   siDonne(a.rtt, (r) => { siDonne(r.jours, (n) => exiger(n >= BORNES.rttJours[0] && n <= BORNES.rttJours[1])); date(r.du); date(r.au); });
   siDonne(a.montantsDeclares, (m) => { montant(m.recu); montant(m.abattement); montant(m.resteImposable); });
 }

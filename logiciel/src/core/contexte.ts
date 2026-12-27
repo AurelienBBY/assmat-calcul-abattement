@@ -26,7 +26,7 @@ export function reglagesAnnee(annees: readonly Annee[], annee: number, maintenan
   const modele = l.filter((a) => a.annee < annee && a.rtt !== null).sort((a, b) => b.annee - a.annee)[0], r = modele?.rtt;
   const rtt = modele && r ? { ...r, du: decaler(r.du, annee - modele.annee), au: decaler(r.au, annee - modele.annee) } : null;
   if (connue) return rtt ? { ...connue, rtt } : connue;
-  return { annee, declaree: false, regleSmic: "jour", smicImpose: null, rtt, montantsDeclares: null, modifieLe: maintenant, supprimeLe: null };
+  return { annee, declaree: false, regleSmic: "jour", smicImpose: null, forfaitRepas: null, rtt, montantsDeclares: null, modifieLe: maintenant, supprimeLe: null };
 }
 export const estDeclaree = (annees: readonly Annee[], annee: number): boolean => vivants(annees).some((a) => a.annee === annee && a.declaree);
 

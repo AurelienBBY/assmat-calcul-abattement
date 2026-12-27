@@ -87,7 +87,7 @@ test("dossier préparé : pas encore rempli, puis rempli ; une année sans photo
 
 test("première reprise dans un logiciel vide : tout vient, les réglages d'ici restent", () => {
   vider(); profil(); mois(2025, 1, 1500); mois(2026, 7, 1600);
-  const ici: Dossier = { ...dossierVide(), nom: "Durand", reglages: { ...dossierVide().reglages, tailleTexte: "grande" }, annees: [{ annee: 2025, declaree: false, regleSmic: "jour", smicImpose: null, rtt: { actif: true, jours: 9, du: "2025-01-01" as DateIso, au: "2025-12-31" as DateIso }, montantsDeclares: null, modifieLe: LE, supprimeLe: null }] };
+  const ici: Dossier = { ...dossierVide(), nom: "Durand", reglages: { ...dossierVide().reglages, tailleTexte: "grande" }, annees: [{ annee: 2025, declaree: false, regleSmic: "jour", smicImpose: null, forfaitRepas: null, rtt: { actif: true, jours: 9, du: "2025-01-01" as DateIso, au: "2025-12-31" as DateIso }, montantsDeclares: null, modifieLe: LE, supprimeLe: null }] };
   const t = trier([fichier(2025), fichier(2026)]); assert.deepEqual(anneesADemander(t.annees, ici), [2025, 2026]);
   const p = plan(ici, null, [2025, 2026], [2025]), d = appliquer(p, [], ctx);
   assert.deepEqual(p.ecarts.map((e) => (e.type === "identite" ? [e.champ, e.ici, e.ancien] : e)), [["nom", "Durand", "Martin"]]); assert.equal(d.prenom, "Sylvie"); assert.equal(d.reglages.tailleTexte, "grande");

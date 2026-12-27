@@ -25,7 +25,7 @@ export function dossierExemple(aujourdhui: DateIso): Dossier {
   const absences = [absence(1, "conges", dateDe(base - 1, 8, 4), dateDe(base - 1, 8, 22)), absence(2, "arret", dateDe(base, 2, 10), dateDe(base, 2, 12)), absence(3, "conges", dateDe(base, 8, 3), dateDe(base, 8, 21)), absence(4, "conges", dateDe(base, 12, 28), dateDe(base, 12, 31))]
     // Le mois à finir doit garder assez de jours pour ses écarts et ses oublis.
     .filter((x) => x.motif === "conges" && moisDe(x.du) === 12 ? true : !x.du.startsWith(`${aFinir.annee}-${String(aFinir.mois).padStart(2, "0")}`));
-  const annee = (a: number): Annee => ({ annee: a, declaree: false, regleSmic: "jour", smicImpose: null, rtt: { actif: true, jours: 10, du: dateDe(a, 1, 1), au: dateDe(a, 12, 31) }, montantsDeclares: null, ...suivi });
+  const annee = (a: number): Annee => ({ annee: a, declaree: false, regleSmic: "jour", smicImpose: null, forfaitRepas: null, rtt: { actif: true, jours: 10, du: dateDe(a, 1, 1), au: dateDe(a, 12, 31) }, montantsDeclares: null, ...suivi });
   let annees = [annee(base - 1), annee(base), ...(an > base ? [annee(an)] : [])];
   const ctx = () => ({ enfants, absences, annees, aujourdhui, maintenant }), cible = (e: Enfant) => ({ type: "enfant", enfant: e.id }) as const;
 

@@ -12,7 +12,7 @@ import { alertes, horairesARevoir, presentsEnMemeTemps } from "../src/core/contr
 import { changerDates, changerHoraires, controlerSemaine, horaireHabituel, moisVerrouillesApres, reporterEnfant, supprimerEnfant } from "../src/core/horaires.ts";
 import { heuresSup } from "../src/core/heures-sup.ts";
 import { ajouterCreneau, ajouterEnfant, ajouterRelais, ajouterReunion, changerHeure, changerReunion, journeeHabituelle, nommerRelais, noterAbsent, noterPresent, noterSansAccueil, retirerCreneau, retirerPresence, retirerReunion, type Cible } from "../src/core/jour.ts";
-import type { Dossier, Mois } from "../src/core/modele.ts";
+import { dossierVide, type Dossier, type Mois } from "../src/core/modele.ts";
 import { cloturer, etapeMois, etatJour, etatSemaines, manquePourCloturer, preremplir, pointsACompleter, relireSemaine, rouvrir, saisirSalaire, validerPresences } from "../src/core/mois.ts";
 import { repasDuMois, tarifRepas } from "../src/core/repas.ts";
 import { bareme, smicLe, smicPour } from "../src/core/smic.ts";
@@ -193,10 +193,20 @@ test("périodes : enfant malade, accueil relais", () => {
 });
 
 // --- Repas, bilan, année
+test("forfait repas saisi : gagne sur la table, lève « à vérifier », se reprend de lui-même nulle part", () => {
+  const e = [enfant("c1", { repasFournis: [{ du: D("2026-01-01"), au: null }] })], jours = (a: number) => mois(a, 3, { cloture: true, netImposable: centimes(100000), indemnites: centimes(0), jours: [10, 11].map((n) => jour(`${a}-03-${n}`, [present("c1", c("08:00", "17:00"))])) });
+  const saisi = annee(2027, { forfaitRepas: centimes(560) }); assert.deepEqual(tarifRepas(saisi), { montant: 560, aVerifier: false }); assert.deepEqual(repasDuMois(jours(2027), saisi, e), { nombre: 2, montant: 1120, aVerifier: false }); assert.equal(bilanMois(jours(2027), saisi, e, B).recu, 101120);
+  assert.deepEqual(tarifRepas(annee(2026, { forfaitRepas: centimes(700) })), { montant: 700, aVerifier: false }, "aussi pour une année connue");
+  assert.equal(reglagesAnnee([saisi], 2028, "t").forfaitRepas, null); assert.equal(reglagesAnnee([saisi], 2027, "t").forfaitRepas, 560);
+  // Même montant que celui qui servait : rien ne change, mais le doute est levé.
+  const d = { ...dossierVide(), enfants: e, mois: [jours(2027)] }, avec = (f: number | null) => ({ ...d, annees: [reglerAnnee(annee(2027), { forfaitRepas: f === null ? null : centimes(f) }, "t")] });
+  assert.deepEqual(effetReglage(d, avec(550), "t"), { etat: "libre" }); const x = effetReglage(d, avec(560), "t"); assert.ok(x.etat === "a-confirmer"); assert.deepEqual([x.avant.repas, x.apres.repas], [1100, 1120]);
+  const declaree = { ...d, annees: [annee(2027, { declaree: true })] }; assert.deepEqual(effetReglage(declaree, { ...declaree, annees: [annee(2027, { declaree: true, forfaitRepas: centimes(560) })] }, "t"), { etat: "refuse", annees: [2027] }); refuse("annee-declaree", () => reglerAnnee(annee(2027, { declaree: true }), { forfaitRepas: centimes(560) }, "t"));
+});
 test("repas fournis par les parents : ajoutés au reçu ; forfait le plus proche, à vérifier, pour une année inconnue", () => {
   const e = [enfant("c1", { repasFournis: [{ du: D("2026-03-10"), au: D("2026-03-12") }] })], m = mois(2026, 3, { netImposable: centimes(100000), indemnites: centimes(0), jours: [jour("2026-03-09", [present("c1", c("08:00", "17:00"))]), jour("2026-03-10", [present("c1", c("08:00", "17:00")), relais("Nino", c("08:00", "17:00"))]), jour("2026-03-11", [present("c1", c("08:00", ""))]), jour("2026-03-12", [present("c1", c("08:00", "09:00"))])] });
-  assert.deepEqual(repasDuMois(m, e), { nombre: 2, montant: 1100, aVerifier: false }); assert.equal(bilanMois(m, annee(2026), e, B).recu, 101100); assert.deepEqual([tarifRepas(D("2024-05-01")), tarifRepas(D("2027-01-01")), tarifRepas(D("2025-12-31")), tarifRepas(D("2019-12-31"))].map((t) => [t.montant, t.aVerifier]), [[535, false], [550, true], [545, false], [495, true]]);
-  assert.deepEqual(repasDuMois(mois(2027, 3, { jours: [jour("2027-03-10", [present("c1", c("08:00", "17:00"))])] }), [enfant("c1", { repasFournis: [{ du: D("2026-01-01"), au: null }] })]), { nombre: 1, montant: 550, aVerifier: true }); assert.deepEqual(repasDuMois(mois(2027, 3), []), { nombre: 0, montant: 0, aVerifier: false });
+  assert.deepEqual(repasDuMois(m, annee(2026), e), { nombre: 2, montant: 1100, aVerifier: false }); assert.equal(bilanMois(m, annee(2026), e, B).recu, 101100); assert.deepEqual([2024, 2027, 2025, 2019].map((a) => tarifRepas(annee(a))).map((t) => [t.montant, t.aVerifier]), [[535, false], [550, true], [545, false], [495, true]]);
+  assert.deepEqual(repasDuMois(mois(2027, 3, { jours: [jour("2027-03-10", [present("c1", c("08:00", "17:00"))])] }), annee(2027), [enfant("c1", { repasFournis: [{ du: D("2026-01-01"), au: null }] })]), { nombre: 1, montant: 550, aVerifier: true }); assert.deepEqual(repasDuMois(mois(2027, 3), annee(2027), []), { nombre: 0, montant: 0, aVerifier: false });
 });
 test("bilan : mois négatif déduit des autres, plancher sur l'année, détail par enfant, arrondi à l'euro, cases", () => {
   const e = [enfant("c1", { salaireMajore: [{ du: D("2026-01-06"), au: D("2026-01-06") }] })], a = annee(2026), un = mois(2026, 1, { cloture: true, netImposable: centimes(5000), indemnites: centimes(1000), jours: [jour("2026-01-05", [present("c1", c("08:00", "17:00")), relais("Nino", c("08:00", "12:00"))]), jour("2026-01-06", [present("c1", c("08:00", "16:00")), relais("Nino ", c("08:00", "12:00"))]), jour("2026-01-07", [present("c1", c("08:00", ""))])] });

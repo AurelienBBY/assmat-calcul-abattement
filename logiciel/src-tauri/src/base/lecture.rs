@@ -154,7 +154,8 @@ fn annees(cx: &Connection) -> Resultat<Vec<Annee>> {
     liste(
         cx,
         "SELECT annee, declaree, regle_smic, smic_impose_centimes, rtt_jours, rtt_du, rtt_au, modifie_le, supprime_le,
-                rtt_actif, declare_recu_centimes, declare_abattement_centimes, declare_reste_imposable_centimes
+                rtt_actif, declare_recu_centimes, declare_abattement_centimes, declare_reste_imposable_centimes,
+                forfait_repas_centimes
          FROM annee ORDER BY rang",
         |l| {
             let rtt = match (l.get(9)?, l.get(5)?, l.get(6)?) {
@@ -172,6 +173,7 @@ fn annees(cx: &Connection) -> Resultat<Vec<Annee>> {
                 declaree: l.get(1)?,
                 regle_smic: l.get(2)?,
                 smic_impose: l.get(3)?,
+                forfait_repas: l.get(13)?,
                 rtt,
                 montants_declares,
                 modifie_le: l.get(7)?,

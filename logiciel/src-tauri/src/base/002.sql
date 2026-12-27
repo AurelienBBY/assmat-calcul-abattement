@@ -1,4 +1,7 @@
--- Version 2 des données : dernière reprise de l'ancien outil, et repères propres à cet ordinateur.
+-- Version 2 des données : forfait repas saisi, dernière reprise de l'ancien outil, et repères propres à cet ordinateur.
+
+-- Forfait d'un repas fourni par les parents, saisi à la main. NULL : celui du logiciel.
+ALTER TABLE annee ADD COLUMN forfait_repas_centimes INTEGER CHECK (forfait_repas_centimes > 0);
 
 -- Dossier rendu par la dernière reprise, gardé tel quel (forme de src/core/modele.ts, avec son numéro de version).
 CREATE TABLE reprise (

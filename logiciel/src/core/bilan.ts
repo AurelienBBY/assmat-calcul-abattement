@@ -85,7 +85,7 @@ export function bilanMois(mois: Mois, annee: Annee, enfants: readonly Enfant[], 
       details.push({ qui, joursPleins: plein ? 1 : 0, joursPartiels: plein ? 0 : 1, minutesPartielles: plein ? 0 : a.minutes, majore: a.majore, montant: a.montant });
     }
   }
-  const netImposable = mois.netImposable ?? centimes(0), indemnites = mois.indemnites ?? centimes(0), repas = repasDuMois(mois, enfants), recu = somme([netImposable, indemnites, repas.montant]), abattement = somme(details.map((d) => d.montant));
+  const netImposable = mois.netImposable ?? centimes(0), indemnites = mois.indemnites ?? centimes(0), repas = repasDuMois(mois, annee, enfants), recu = somme([netImposable, indemnites, repas.montant]), abattement = somme(details.map((d) => d.montant));
   return { annee: mois.annee, mois: mois.mois, netImposable, indemnites, recu, abattement, resteImposable: centimes(recu - abattement), salaireSaisi: mois.netImposable !== null && mois.indemnites !== null, parEnfant: reunir(details), joursAccueil, horairesIncomplets, smicManquant, repas };
 }
 
@@ -161,7 +161,7 @@ export function manqueAuBilan(b: BilanAnnee): ManqueAnnee[] {
 }
 /** Seule réponse à « l'année est-elle prête ? » : partout où une déclaration est proposée. */
 export const estPrete = (b: BilanAnnee): boolean => b.declaree || manqueAuBilan(b).length === 0;
-/** Les montants peuvent encore changer. Le forfait repas inconnu n'empêche pas de déclarer : il ne se saisit nulle part. */
+/** Les montants peuvent encore changer. Un forfait repas à vérifier n'empêche pas de déclarer. */
 export const estProvisoire = (b: BilanAnnee): boolean => !b.declaree && (!estPrete(b) || b.repas.aVerifier);
 /** Ce qui sera gardé dans `montantsDeclares`. */
 export const montantsAGarder = (b: BilanAnnee): Montants => montantsDuChoix(b.calcul, b.netImposable, b.choix);
