@@ -16,8 +16,9 @@
       <p>Une copie sur une clé USB protège des pannes et permet de changer d'ordinateur.</p>
       <div class="rangee">
         <Bouton icone="disquette" onclick={() => { etat.fenetre = "sauvegarde"; }}>Faire ou ouvrir une copie</Bouton>
-        <Bouton icone="recevoir" onclick={() => { etat.fenetre = "reprise"; }}>Reprendre l'ancien outil</Bouton>
+        {#if !etat.exemple}<Bouton icone="recevoir" onclick={() => { etat.fenetre = "reprise"; }}>Reprendre l'ancien outil</Bouton>{/if}
       </div>
+      {#if etat.exemple}<p class="petit doux">Quitter d'abord l'exemple pour reprendre les données de l'ancien outil.</p>{/if}
     </section>
     <!-- Emplacement du lot 12 : recherche et installation des mises à jour. -->
     <section aria-labelledby="titre-version"><h3 id="titre-version">Mises à jour</h3><p>Version installée : <b class="nombre">{version}</b></p></section>

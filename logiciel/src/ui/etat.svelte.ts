@@ -1,6 +1,7 @@
 /** Ce que les écrans partagent : les données lues, la page ouverte, le message du bas. Les écritures passent toutes par `enregistrer`. */
 import { dossierVide, type Dossier } from "../core/modele.ts";
 import { lireDate, type DateIso } from "../core/types.ts";
+import { estExemple } from "../exemple/exemple.ts";
 import type { Contexte } from "../core/contexte.ts";
 import { ErreurStockage, type Face, type InfoPhoto, type Stockage } from "../stockage/contrat.ts";
 import type { Copies } from "../stockage/copies.ts";
@@ -47,14 +48,15 @@ export class Etat {
   partieParametres = $state<PartieParametres | null>(null);
   /** Saisie ouverte depuis une autre page : le bouton de retour y ramène. */
   retour = $state<"annees" | "accueil" | null>(null);
-  /** Première ouverture : terminée ou passée pendant cette séance. */
-  ouverturePassee = $state(false);
   /** Fenêtres ouvertes depuis plusieurs pages. */
   fenetre = $state<"sauvegarde" | "reprise" | "affichage" | "aide" | null>(null);
 
   // --- Navigation. Une fois `peutQuitter()` demandé, seuls moyens de changer de page depuis un écran.
-  aller(page: Page): void { this.retour = null; if (page === "saisie") this.saisie.ouvrirParDefaut(); this.page = page; }
+  // Tant que rien n'est saisi, seule la première ouverture s'affiche : aucun détour n'ouvre une page.
+  #fermee(): boolean { if (this.vide) { this.retour = null; this.page = "accueil"; } return this.vide; }
+  aller(page: Page): void { if (this.#fermee()) return; this.retour = null; if (page === "saisie") this.saisie.ouvrirParDefaut(); this.page = page; }
   versMois(annee: number, mois: number, etape: CleEtape = "presences", jour: DateIso | null = null): void {
+    if (this.#fermee()) return;
     this.retour = this.page === "annees" || this.page === "accueil" ? this.page : this.retour;
     this.saisie.ouvrir(annee, mois, etape, jour); this.page = "saisie";
   }
@@ -69,16 +71,20 @@ export class Etat {
     return fini;
   }
 
-  /** Tout, photos comprises, une fois finis les gestes en cours : une photo encore en préparation s'enregistrerait après. */
-  async toutEffacer(): Promise<boolean> {
+  /**
+   * Tout, photos comprises, une fois finis les gestes en cours : une photo encore en préparation s'enregistrerait après. L'écran ne
+   * change qu'une fois l'effacement fait ; `effacees` : juste avant, pour ce qui est gardé ailleurs que dans les données.
+   */
+  async toutEffacer(effacees: () => void = () => {}): Promise<boolean> {
     await this.terminer();
-    const fait = await this.enregistrer({ ...dossierVide(), reglages: this.dossier.reglages }, (s) => s.toutEffacer());
-    if (fait) { this.photos = []; this.#echecsPhoto.clear(); this.saisie.oublier(); }
+    const reglages = this.dossier.reglages, fait = await this.enregistrer(this.dossier, (s) => s.toutEffacer());
+    if (fait) { effacees(); this.dossier = { ...dossierVide(), reglages }; this.photos = []; this.#echecsPhoto.clear(); this.saisie.oublier(); this.page = "accueil"; }
     return fait;
   }
 
-  /** Rien n'a encore été saisi. */
-  get vide(): boolean { const d = this.dossier; return !d.prenom && !d.nom && !d.enfants.length && !d.mois.length; }
+  /** Rien n'a encore été saisi, à part l'affichage : première ouverture. La moindre donnée, même sans prénom, l'exclut. */
+  get vide(): boolean { const d = this.dossier; return !d.prenom && !d.nom && !d.employeur && ![d.enfants, d.absences, d.smicAjoutes, d.annees, d.mois, this.photos].some((l) => l.length); }
+  get exemple(): boolean { return estExemple(this.dossier); }
 
   relireHeure(): void { this.instant = this.#horloge(); }
 

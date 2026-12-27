@@ -62,3 +62,9 @@ export function dossierExemple(aujourdhui: DateIso): Dossier {
   annees = annees.map((a) => (a.annee === base - 1 ? declaree.annee : a));
   return { ...dossierVide(), prenom: "Sylvie", nom: "Martin", employeur: "CCAS", enfants, absences, annees, mois };
 }
+
+/**
+ * Seul l'exemple a des enfants nommés « exemple-… » : ailleurs, les identifiants sont tirés au hasard. Un enfant retiré reste dans le dossier,
+ * l'exemple est donc reconnu quoi qu'on y change. Si des données de l'ancien outil s'y sont mêlées, ce n'en est plus un : rien ne propose de les effacer.
+ */
+export const estExemple = (d: Dossier): boolean => d.enfants.some((e) => e.id.startsWith("exemple-")) && !d.enfants.some((e) => e.ancienId !== null);

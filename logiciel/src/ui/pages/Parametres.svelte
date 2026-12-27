@@ -28,8 +28,8 @@
   async function montrer(p: PartieParametres): Promise<void> {
     await tick(); await new Promise((r) => { requestAnimationFrame(r); });
     const bloc = zone?.querySelector<HTMLElement>(`[data-partie="${p}"]`) ?? zone?.querySelector<HTMLElement>(`[data-partie="${hote(p)}"]`); if (!bloc) return;
-    // Hauteur réelle de l'en-tête : elle dépend de la taille du texte et de la largeur.
-    bloc.style.setProperty("scroll-margin-top", `${(document.querySelector<HTMLElement>("header")?.offsetHeight ?? 0) + 14}px`);
+    // Hauteur réelle de l'en-tête et du bandeau de l'exemple : elle dépend de la taille du texte et de la largeur.
+    bloc.style.setProperty("scroll-margin-top", `${[...document.querySelectorAll<HTMLElement>("header, .exemple")].reduce((t, e) => t + e.offsetHeight, 14)}px`);
     bloc.scrollIntoView({ block: "start" }); bloc.querySelector<HTMLElement>("summary, h3")?.focus({ preventScroll: true });
   }
   // Le bouton pressé peut disparaître avec sa ligne (montant supprimé, enfant parti) : le clavier revient au titre de la partie.
