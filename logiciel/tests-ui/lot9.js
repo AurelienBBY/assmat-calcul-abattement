@@ -6,7 +6,6 @@ import { copiesMemoire } from "../src/stockage/copies-memoire.ts";
 import { stockageMemoire } from "../src/stockage/memoire.ts";
 import App from "../src/ui/App.svelte";
 import { suivreDemandes } from "../src/ui/copies/demande.svelte.ts";
-import OuvrirCopie from "../src/ui/copies/OuvrirCopie.svelte";
 import { Etat } from "../src/ui/etat.svelte.ts";
 import "../src/ui/styles/index.css";
 
@@ -30,4 +29,3 @@ suivreDemandes(etat);
 window.essai = essai;
 mount(App, { target: document.getElementById("app"), props: { etat } });
 // Le bouton que l'écran d'arrêt recevra dans App.svelte.
-if (q.get("lecture")) mount(OuvrirCopie, { target: document.body, props: { etat } });

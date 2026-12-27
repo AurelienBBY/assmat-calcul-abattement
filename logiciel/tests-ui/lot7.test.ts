@@ -15,6 +15,11 @@ const message = (p: Page, t: string | RegExp) => p.getByText(t).first().waitFor(
 const saisie = (p: Page) => essai<string>(p, "[etat.page, etat.saisie.cle, etat.saisie.etape].join(' ')");
 
 // --- Accueil
+/** La bonne partie des Paramètres est dépliée, et elle seule. */
+const partieOuverte = async (p: Page, partie: string): Promise<void> => {
+  await p.locator(`[data-partie="${partie}"] details[open]`).first().waitFor();
+  assert.deepEqual(await p.locator(".contenu > [data-partie]:has(> details[open])").evaluateAll((l) => l.map((x) => (x as HTMLElement).dataset["partie"])), [partie]);
+};
 test("accueil : mois à finir, ses étapes, ses points, le résumé de src/core", async () => {
   const p = await venir(), r = await essai<{ abattement: number; heuresSupMinutes: number }>(p, "essai.accueil().resume");
   assert.equal(await bandeau(p), "Bonjour Sylvie, et bonne année Plus que décembre, et l'année 2026 sera complète. Décembre 2026 Présences 2 jours à compléter Salaire deux montants à saisir Bilan mois à clôturer Saisir décembre");
@@ -23,7 +28,7 @@ test("accueil : mois à finir, ses étapes, ses points, le résumé de src/core"
   const points = await texte(p, "Points à traiter"); assert.match(points, /SMIC 2027 à vérifier/); assert.match(points, /Facultatif Novembre 2026 Photo de la fiche de présence Ajouter/); assert.match(points, /9 autres mois/);
   await bouton(p, "Salaire deux montants à saisir").click(); assert.equal(await saisie(p), "saisie 2026-12 salaire");
   await p.getByRole("button", { name: "Accueil", exact: true }).last().click(); await bouton(p, "Saisir décembre").click(); assert.equal(await saisie(p), "saisie 2026-12 presences");
-  await aller(p, "Accueil"); await bouton(p, /SMIC 2027/).click(); assert.equal(await essai(p, "etat.page + etat.partieParametres"), "parametressmic");
+  await aller(p, "Accueil"); await bouton(p, /SMIC 2027/).click(); await partieOuverte(p, "smic");
   await aller(p, "Accueil"); await bouton(p, /Novembre 2026/).click(); assert.equal(await essai(p, "JSON.stringify(etat.annees)"), '{"annee":2026,"partie":"justificatifs"}');
   await p.close();
 });
@@ -49,7 +54,7 @@ test("accueil : plusieurs mois à finir, année à trous, à jour, sans enfant",
   await bouton(p, /^Juillet 2026/).click(); assert.equal(await saisie(p), "saisie 2026-07 presences"); await p.close();
   p = await venir({ cas: "debut" }); assert.match(await bandeau(p), /Année 2026 à compléter/); await bouton(p, "Voir ce qui manque").click(); await bouton(p, "Clôturer ces 8 mois").waitFor(); await p.close();
   p = await venir({ cas: "enfants" }); assert.match(await bandeau(p), /Rien à faire pour le moment\. Saisie à jour Prochaine saisie : fin janvier\./); await bouton(p, "Ouvrir janvier").click(); assert.equal(await saisie(p), "saisie 2027-01 presences"); await p.close();
-  p = await venir({ cas: "vide" }); await bouton(p, "Ajouter les enfants").click(); assert.equal(await essai(p, "etat.page + etat.partieParametres"), "parametresenfants"); await p.close();
+  p = await venir({ cas: "vide" }); await bouton(p, "Ajouter les enfants").click(); await partieOuverte(p, "enfants"); await p.close();
 });
 
 // --- Années
@@ -171,13 +176,13 @@ test("activité commencée en septembre : les mois d'avant se clôturent en une 
   await bouton(p, "J'ai fait ma déclaration").waitFor(); await p.close();
   // Sans premier jour indiqué, les enfants étaient attendus : jamais clôturé à 0 € d'un geste.
   p = await venir({ cas: "attendus", annee: 2026, partie: "declaration" }); assert.equal(await bouton(p, /Clôturer/).count(), 0); assert.match(await texte(p, "Ce qui manque"), /Janvier à août Rien n'est noté, alors que des enfants étaient attendus/);
-  await bouton(p, "Remplir janvier").click(); assert.equal(await saisie(p), "saisie 2026-01 presences"); await versAnnee(p, 2026, "declaration"); await bouton(p, "Voir les enfants").click(); assert.equal(await essai(p, "etat.page + etat.partieParametres"), "parametresenfants"); await p.close();
+  await bouton(p, "Remplir janvier").click(); assert.equal(await saisie(p), "saisie 2026-01 presences"); await versAnnee(p, 2026, "declaration"); await bouton(p, "Voir les enfants").click(); await partieOuverte(p, "enfants"); await p.close();
 });
 test("ce qui manque : année en cours, SMIC, montant absent d'un mois clôturé", async () => {
   let p = await venir({ date: "2026-10-05", annee: 2026, partie: "declaration" }), t = await texte(p, "Ce qui manque"); assert.match(t, /Septembre .*Terminer Octobre à décembre À clôturer à la fin de chaque mois/); assert.match(await texte(p, "Déclaration 2027, revenus de 2026"), /8 mois clôturés sur 12\. Rien à déclarer pour l'instant : .* au printemps 2027/); await p.close();
   p = await venir({ cas: "complete", annee: 2026, partie: "declaration" });
   await essai(p, "(etat.dossier = { ...etat.dossier, mois: etat.dossier.mois.map((m) => m.annee === 2026 && m.mois === 4 ? { ...m, indemnites: null } : m) }, null)"); t = await texte(p, "Ce qui manque"); assert.match(t, /Avril Un montant de la fiche de paie n'est pas saisi/); await bouton(p, "Ouvrir avril").click(); assert.equal(await saisie(p), "saisie 2026-04 bilan");
-  await versAnnee(p, 2027, "declaration"); await bouton(p, "Ouvrir les Paramètres, SMIC").click(); assert.equal(await essai(p, "etat.page + etat.partieParametres"), "parametressmic"); await p.close();
+  await versAnnee(p, 2027, "declaration"); await bouton(p, "Ouvrir les Paramètres, SMIC").click(); await partieOuverte(p, "smic"); await p.close();
   p = await venir({ cas: "dix", annee: 2018, partie: "declaration" }); await essai(p, "(etat.dossier = { ...etat.dossier, smicAjoutes: [] }, null)"); await p.getByText("Aucun montant ne peut être donné : un SMIC manque.").waitFor(); assert.match(await texte(p, "Ce qui manque"), /SMIC 2018 Non connu/); assert.equal((await casesAffichees(p)).length, 0);
   await versAnnee(p, 2018, "mois"); assert.equal(net(await p.locator("#app tfoot .nombre").nth(1).innerText()), "non calculé"); await p.close();
 });
@@ -190,7 +195,7 @@ test("justificatifs : photos par mois, bonne fenêtre, détail de l'année de sr
   const lignes = p.locator("#app .fiches li"); assert.equal(net(await lignes.nth(4).innerText()), "Mai Recto Verso Voir"); assert.equal(net(await lignes.nth(5).innerText()), "Juin Recto Verso : pas de photo Ajouter"); assert.match(await texte(p, "Photos des fiches de présence"), /pour 11 mois/);
   await bouton(p, "Voir : fiche de présence, mars 2026").count().then((n) => assert.equal(n, 0)); await bouton(p, "Ajouter : fiche de présence, juin 2026").click(); await p.getByRole("heading", { name: "Fiche de présence, juin 2026" }).waitFor(); await p.getByText("Recto enregistré. Il reste le verso.").waitFor(); await p.keyboard.press("Escape");
   assert.equal(await essai(p, "etat.saisie.cle"), avant, "le mois ouvert dans la page Saisie ne change pas"); assert.equal(await auFoyer(p), "Ajouter : fiche de présence, juin 2026");
-  await p.locator("summary").click(); const b = await essai<{ parEnfant: { joursPleins: number; joursPartiels: number; montant: number }[]; abattement: number }>(p, "essai.annee(2026)"), l = (await p.locator("#app details table").first().locator("tbody tr").allInnerTexts()).map(net);
+  await p.locator("summary").click(); await p.locator("#app details table").first().waitFor(); await repos(p); const b = await essai<{ parEnfant: { joursPleins: number; joursPartiels: number; montant: number }[]; abattement: number }>(p, "essai.annee(2026)"), l = (await p.locator("#app details table").first().locator("tbody tr").allInnerTexts()).map(net);
   assert.equal(l.length, b.parEnfant.length); b.parEnfant.forEach((d, i) => { const x = l[i] ?? ""; assert.ok(x.includes(` ${d.joursPleins} ${d.joursPartiels}`) && x.endsWith(euros(d.montant)), x); });
   assert.ok(net(await p.locator("#app details tfoot").innerText()).endsWith(euros(b.abattement)));
   assert.deepEqual((await p.locator("#app details table").nth(1).locator("tbody tr").allInnerTexts()).map(net), ["1er janvier 2026 12,02 € 36,06 €", "1er juin 2026 12,31 € 36,93 €", "1er décembre 2026 12,51 € 37,53 €"]);
