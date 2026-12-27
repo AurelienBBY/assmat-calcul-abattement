@@ -21,13 +21,15 @@ async function pilote(methode: string, chemin: string, corps?: unknown): Promise
 async function avecFenetre<T>(donnees: string, faire: (js: (code: string) => Promise<unknown>, photo: (f: string) => Promise<void>) => Promise<T>, args: readonly string[] = []): Promise<T> {
   const p: ChildProcess = spawn("WebKitWebDriver", [`--port=${PORT}`], { env: { ...process.env, XDG_DATA_HOME: donnees, WEBKIT_DISABLE_COMPOSITING_MODE: "1", TAURI_AUTOMATION: "true", TAURI_WEBVIEW_AUTOMATION: "true" }, stdio: "ignore" });
   try {
-    await attendre(700);
+    // Machine chargée : le pilote met parfois plusieurs secondes à répondre.
+    for (let i = 0; i < 60 && !(await fetch(`${base}/status`).then((r) => r.ok, () => false)); i++) await attendre(250);
     const s = (await pilote("POST", "/session", { capabilities: { alwaysMatch: { "webkitgtk:browserOptions": { binary: binaire, args } } } })) as { sessionId: string };
     const js = (code: string) => pilote("POST", `/session/${s.sessionId}/execute/sync`, { script: code, args: [] });
     try { return await faire(js, async (f) => writeFileSync(f, Buffer.from((await pilote("GET", `/session/${s.sessionId}/screenshot`)) as string, "base64"))); }
     finally { await pilote("DELETE", `/session/${s.sessionId}`).catch(() => undefined); }
   } finally {
-    p.kill();
+    // Attendre vraiment sa fin : le pilote suivant prend le même port.
+    if (p.exitCode === null) await new Promise((r) => { p.once("exit", r); p.kill(); });
     // Sur une machine chargée, le logiciel met un moment à s'arrêter et garde ses données ouvertes.
     for (let i = 0; i < 100 && spawnSync("pgrep", ["-f", binaire]).status === 0; i++) await attendre(100);
   }
@@ -129,6 +131,13 @@ test("copie, restauration, base abîmée, double-clic : dans la vraie fenêtre",
       await cliquer(js, "Ouvrir cette copie"); await jusqua(js, prenom("La copie est ouverte.")); await cliquer(js, "Terminer"); await jusqua(js, prenom("Sylvie"));
     }, [copie]);
     assert.ok(readdirSync(ici).some((n) => /^donnees-abimees-\d+\.sqlite$/.test(n) && readFileSync(join(ici, n)).equals(o)), "le fichier abîmé est gardé de côté");
-    await avecFenetre(donnees, async (js) => { await jusqua(js, prenom("Sylvie")); });
+    await avecFenetre(donnees, async (js) => {
+      await jusqua(js, prenom("Sylvie")); await js(`(${sauvegarde}).click()`); await cliquer(js, "Faire une copie"); await jusqua(js, prenom("Copie faite et vérifiée."));
+      // Tout effacer : plus rien de lisible dans le dossier du logiciel, et il sert aussitôt.
+      const lisibles = () => readdirSync(ici, { recursive: true, withFileTypes: true }).filter((f) => f.isFile() && f.name !== "essai-choix.txt" && readFileSync(join(f.parentPath, f.name)).includes("Sylvie")).map((f) => f.name);
+      assert.ok(lisibles().length > 0); await js(`window.fait=''; ${invoquer}('tout_effacer').then(()=>{window.fait='oui'},(e)=>{window.fait=JSON.stringify(e)})`); await jusqua(js, "window.fait"); assert.equal(await js("return window.fait"), "oui"); assert.deepEqual(lisibles(), []);
+      assert.ok(!readdirSync(ici).some((n) => /avant|abimees|copies/.test(n)));
+    });
+    await avecFenetre(donnees, async (js) => { await jusqua(js, prenom("Bienvenue")); });
   } finally { rmSync(donnees, { recursive: true, force: true }); }
 });

@@ -497,7 +497,8 @@ fn noms_longs() {
     let permis = format!("{}é.abbmat", "n".repeat(243));
     assert_eq!(a.copier(&permis).unwrap().nom_fichier, permis);
     let e = a.copier(&format!("{}.abbmat", "n".repeat(300))).unwrap_err();
-    assert!(e.message.contains("trop long"), "{} ({})", e.message, e.cause);
+    // Windows ne donne pas toujours la même raison ; le refus, lui, est net.
+    assert!(cfg!(windows) || e.message.contains("trop long"), "{} ({})", e.message, e.cause);
 }
 
 #[test]
@@ -703,7 +704,7 @@ fn coupure_pendant_l_effacement() {
         let mut fils = lancer("effacer", a.lieu.path());
         attendre_pret(&mut fils);
         std::thread::sleep(Duration::from_millis(essai * 6));
-        fils.kill().unwrap();
+        let _ = fils.kill(); // peut-être déjà fini
         fils.wait().unwrap();
         if a.etat() == avant {
             pleins += 1;
