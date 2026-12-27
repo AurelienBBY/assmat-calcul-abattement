@@ -14,7 +14,6 @@ export function copiesTauri(): Copies {
     annulerRestauration: () => demander<boolean>("copie_annuler_restauration"),
     etats: () => demander<EtatGarde[]>("copie_etats"),
     remettreEtat: (ref) => demander("copie_remettre_etat", { reference: ref }),
-    oublierEtat: (ref) => demander("copie_oublier_etat", { reference: ref }),
-    preparerDossierAncien: (annees) => demanderAPart("copie_preparer_dossier", { annees })
+    oublierEtat: (ref) => demander("copie_oublier_etat", { reference: ref })
   };
 }

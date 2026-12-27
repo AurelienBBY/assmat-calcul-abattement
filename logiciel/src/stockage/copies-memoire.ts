@@ -77,7 +77,6 @@ export function copiesMemoire(s: Stockage, horloge: () => Date = () => new Date(
     etats: async () => [...gardes].reverse().map(([ref, c]): EtatGarde => ({ ref, gardeLe: c.faiteLe, octets: 1, dernier: ref === avant, resume: resumer(c) })),
     remettreEtat: async (ref) => { const c = gardes.get(ref); if (!c) throw new ErreurStockage("introuvable", "Ces données gardées n'existent plus."); await remplacer(c); },
     oublierEtat: async (ref) => { if (!gardes.delete(ref)) throw new ErreurStockage("introuvable", "Ces données gardées n'existent plus."); if (avant === ref) avant = null; },
-    preparerDossierAncien: async (annees) => (choix === null ? null : { nom: choix, crees: annees.length * 2, dejaLa: [], aRetirer: [], aTelecharger: [] }),
     gestes: {
       choisir: async (nom) => { choix = nom; },
       doubleCliquer: async (nom) => { attendues.push(nom); for (const f of ecoutes) f(); },

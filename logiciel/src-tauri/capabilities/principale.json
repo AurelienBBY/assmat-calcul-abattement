@@ -31,7 +31,6 @@
     "allow-lire-photos-reprises",
     "allow-copie-etats",
     "allow-copie-remettre-etat",
-    "allow-copie-oublier-etat",
-    "allow-copie-preparer-dossier"
+    "allow-copie-oublier-etat"
   ]
 }

@@ -9,8 +9,8 @@ export type FichierTrie = { readonly nom: string } & (
   | { readonly genre: "photos"; readonly annee: number; readonly photos: number; readonly faitLe: string | null; readonly reuni: boolean }
   /** Année sans aucune saisie dans l'ancien outil. */
   | { readonly genre: "vide"; readonly annee: number }
-  /** Posé par « Préparer le dossier », et pas encore rempli par l'ancien outil. */
-  | { readonly genre: "attente"; readonly annee: number; readonly quoi: "annee" | "photos" }
+  /** Fichier vide et marqué, posé par une ancienne version d'essai : rien n'y est à reprendre. */
+  | { readonly genre: "ignore"; readonly annee: number }
   | { readonly genre: "refuse"; readonly raison: string }
 );
 export interface AnneeTrouvee { readonly annee: number; /** `null` : le fichier n'a pas été choisi. */ readonly mois: number | null; readonly photos: number | null }
@@ -25,13 +25,6 @@ export interface Tri {
   readonly annees: readonly AnneeTrouvee[];
   /** Années sans fichier entre la première et la dernière. */
   readonly manquantes: readonly number[];
-  /** Années préparées que l'ancien outil n'a pas encore écrites : continuer perdrait ces années, ou celles qu'il n'a pas relues. */
-  readonly enAttente: readonly number[];
-  /**
-   * Années de présences dont les photos n'ont pas été données : il faut toujours demander s'il y en a. Un fichier de photos resté vide
-   * ne prouve rien : l'ancien outil réécrit une année dès qu'un montant change, et met plusieurs secondes à écrire ses photos.
-   */
-  readonly sansPhotos: readonly number[];
   /** Versions laissées de côté, à redire avant de confirmer. */
   readonly ecartes: readonly Avertissement[];
 }
@@ -72,7 +65,7 @@ function lire({ nom, texte: brut }: FichierChoisi): Lu {
   if (o["monthIndex"] !== undefined && o["format"] === undefined) return refuser("Copie d'un seul mois : la reprendre d'abord dans l'ancien outil, puis y faire la copie de l'année.");
   if ((!deAnnee && o["format"] !== "abmat-fiches") || !Number.isInteger(annee) || annee < BORNES.annee[0] || annee > BORNES.annee[1]) return refuser("Ce n'est pas une copie de l'ancien outil.");
   if (Number(o["version"] ?? 1) > (deAnnee ? 2 : 1)) return refuser("Copie d'une version plus récente, non prise en charge.");
-  if (o["demande"] === true) return { o, trie: { nom, genre: "attente", annee, quoi: deAnnee ? "annee" : "photos" } };
+  if (o["demande"] === true && !Object.keys(objet(o[deAnnee ? "months" : "photos"]) ?? {}).length) return { o, trie: { nom, genre: "ignore", annee } };
   if (!deAnnee) return { o, trie: { nom, genre: "photos", annee, faitLe, reuni: false, photos: Object.values(objet(o["photos"]) ?? {}).filter((p) => objet(p)?.["data"] !== null).length } };
   const mois = Object.keys(objet(o["months"]) ?? {}).length;
   return { o, trie: mois || o["settings"] ? { nom, genre: "annee", annee, faitLe, reuni: false, mois } : { nom, genre: "vide", annee } };
@@ -83,7 +76,7 @@ export function trier(fichiers: readonly FichierChoisi[]): Tri {
   const deux = (ou: string, quoi: string, gardee: Objet, autre: Objet): void => { ecartes.push({ ou, message: `Deux versions ${quoi} dans les fichiers : celle du ${jour(date(gardee))} est reprise, celle du ${jour(date(autre))} ne l'est pas.` }); };
   // Le plus récent en premier : à dates égales, c'est lui qui gagne.
   const du = (genre: "annee" | "photos" | "vide", annee: number): Lu[] => lus.filter((l) => l.trie.genre === genre && l.trie.annee === annee).sort((a, b) => texte(b.o["exportedAt"]).localeCompare(texte(a.o["exportedAt"])));
-  const nombres = [...new Set(lus.flatMap((l) => (l.trie.genre === "refuse" || l.trie.genre === "attente" ? [] : [l.trie.annee])))].sort((a, b) => a - b), rien = !lus.some((l) => l.trie.genre === "annee");
+  const nombres = [...new Set(lus.flatMap((l) => (l.trie.genre === "refuse" || l.trie.genre === "ignore" ? [] : [l.trie.annee])))].sort((a, b) => a - b), rien = !lus.some((l) => l.trie.genre === "annee");
   for (const annee of nombres) {
     // Un profil peut n'être que dans une copie vide.
     const deAnnee = [...du("annee", annee), ...(rien ? du("vide", annee) : [])], dePhotos = du("photos", annee), premier = deAnnee[0];
@@ -111,8 +104,6 @@ export function trier(fichiers: readonly FichierChoisi[]): Tri {
     fichiers: lus.map(({ trie: t }) => (t.genre === "annee" || t.genre === "photos" ? { ...t, reuni: plusieurs(t) } : t)),
     copies, photos, supprimees, annees: liste,
     manquantes: Array.from({ length: Math.max(0, derniere - premiere) }, (_, n) => premiere + n).filter((a) => !annees.has(a) && !nombres.includes(a)),
-    sansPhotos: liste.filter((a) => a.mois && a.photos === null).map((a) => a.annee),
-    enAttente: lus.flatMap(({ trie: t }) => (t.genre === "attente" && t.quoi === "annee" ? [t.annee] : [])).sort((a, b) => a - b),
     ecartes: [...ecartes, ...lus.flatMap(({ trie: t }) => (t.genre === "refuse" ? [{ ou: t.nom, message: `Fichier non repris. ${t.raison}` }] : []))]
   };
 }

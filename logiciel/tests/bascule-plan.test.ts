@@ -46,8 +46,8 @@ test("tri : reconnus, doubles, refusés, ce qui manque", () => {
   assert.deepEqual(t.fichiers.map((f) => f.genre), ["annee", "refuse", "annee", "photos", "annee", "refuse", "refuse", "refuse", "refuse"]);
   assert.deepEqual(t.fichiers.flatMap((f) => (f.genre === "refuse" ? [f.raison.slice(0, 22)] : [])), ["Ce n'est pas une copie", "Fichier incomplet : le", "Copie d'un seul mois :", "Copie d'une version pl", "Ce n'est pas une copie"]);
   assert.deepEqual(t.annees, [{ annee: 2024, mois: 1, photos: null }, { annee: 2026, mois: 2, photos: 1 }]); assert.deepEqual(t.manquantes, [2025]); assert.equal(t.photos.length, 1); assert.equal(t.copies.length, 2);
-  assert.equal(t.ecartes.filter((e) => /^Fichier non repris/.test(e.message)).length, 5, "les refus sont redits à la vérification"); assert.deepEqual(t.sansPhotos, [2024]);
-  assert.deepEqual(trier([]), { fichiers: [], copies: [], photos: [], supprimees: [], annees: [], manquantes: [], enAttente: [], sansPhotos: [], ecartes: [] });
+  assert.equal(t.ecartes.filter((e) => /^Fichier non repris/.test(e.message)).length, 5, "les refus sont redits à la vérification");
+  assert.deepEqual(trier([]), { fichiers: [], copies: [], photos: [], supprimees: [], annees: [], manquantes: [], ecartes: [] });
 });
 test("photos : décodées à l'octet près, les mauvaises sont signalées une à une", () => {
   const o = jpeg(7, 5_000_000), p = (annee: number, cle: string, data: unknown, updatedAt: unknown = "2026-02-01T00:00:00.000Z") => ({ annee, cle, contenu: { data, updatedAt } });
@@ -77,13 +77,12 @@ test("deux fichiers de la même année : réunis mois par mois et photo par phot
     assert.deepEqual(t.ecartes.map((e) => e.ou).sort(), ["01/2026", "Photo 01/2026, recto", "Photo 03/2026, recto"]); assert.match(t.ecartes.find((e) => e.ou === "01/2026")!.message, /celle du 01\/06\/2026 est reprise, celle du 01\/05\/2026 ne l'est pas/); assert.deepEqual(p.avertissements, []);
   }
 });
-test("dossier préparé : une année pas encore écrite bloque ; des photos absentes sont toujours demandées", () => {
-  vider(); profil(["Léa"]); mois(2025, 1, 1000); mois(2026, 1, 1000); const d = (a: number, f: string, x: object) => ({ nom: `${a}-${f}`, texte: json({ format: f, version: 1, year: a, demande: true, ...x }) }), ph25 = d(2025, "abmat-fiches", { photos: {} }), an24 = d(2024, "abmat-year", { months: {} });
-  const attente = trier([an24, ph25]); assert.deepEqual([attente.fichiers.map((f) => f.genre), attente.copies.length, attente.annees, attente.enAttente], [["attente", "attente"], 0, [], [2024]]);
-  // Étape sautée, puis usage normal : 2025 et 2026 ont été réécrites, avec les photos de 2026. Rien ne dit que 2025 n'a pas de photos.
-  const plein = { nom: "p", texte: json({ format: "abmat-fiches", version: 1, year: 2026, exportedAt: "2026-12-30T00:00:00.000Z", photos: { "2026-01:recto": { updatedAt: "2026-02", type: "", data: url(jpeg(1)) } } }) };
-  const t = trier([an24, fichier(2025), fichier(2026), ph25, plein]); assert.deepEqual([t.enAttente, t.sansPhotos], [[2024], [2025]]);
-  const rust = readFileSync(new URL("../src-tauri/src/copies.rs", import.meta.url), "utf8"); for (const m of ['"format":"abmat-year","version":2,"year":{a},"months":{{}},"demande":true}}', '"format":"abmat-fiches","version":1,"year":{a},"photos":{{}},"demande":true}}']) assert.ok(rust.includes(m));
+test("fichiers vides et marqués d'un essai précédent : reconnus, ignorés, et le vrai fichier de la même année est repris", () => {
+  vider(); profil(["Léa"]); mois(2025, 1, 1000); mois(2026, 1, 1000); const d = (a: number, photos: boolean, x: object = {}) => ({ nom: `${a}-${photos}`, texte: json({ format: photos ? "abmat-fiches" : "abmat-year", version: 1, year: a, [photos ? "photos" : "months"]: {}, demande: true, ...x }) });
+  const seuls = trier([d(2024, false), d(2025, true)]); assert.deepEqual([seuls.fichiers.map((f) => f.genre), seuls.copies, seuls.annees, seuls.ecartes], [["ignore", "ignore"], [], [], []]);
+  const vrais = trier([fichier(2025), fichier(2026)]), t = trier([d(2023, false), d(2025, false), fichier(2025), d(2026, true), fichier(2026), d(2027, false)]); assert.deepEqual([t.copies.map((c) => (JSON.parse(c.texte) as { months: unknown }).months), t.annees, t.manquantes, t.ecartes], [vrais.copies.map((c) => (JSON.parse(c.texte) as { months: unknown }).months), vrais.annees, [], []]);
+  assert.deepEqual(trier([fichier(2025), d(2026, false), { ...fichier(2025), texte: fichier(2025).texte.replaceAll("2025", "2027") }]).manquantes, [2026], "une année du milieu sans vrai fichier reste signalée");
+  assert.equal(trier([d(2025, false, { months: { 0: { netImposable: 5 } } })]).fichiers[0]?.genre, "annee", "jamais ignoré s'il contient quelque chose");
 });
 test("photos : une suppression interrompue est redemandée ; une photo que l'ancien outil n'a plus n'est plus attendue", async () => {
   const info: InfoPhoto = { annee: 2026, mois: 1, face: "recto", type: "image/jpeg", octets: 60, modifieLe: "2026-01" }, vues: PhotoReprise[] = [{ annee: 2026, mois: 1, face: "recto", modifieLe: "2026-01", etat: "reprise" }, { annee: 2026, mois: 2, face: "recto", modifieLe: "2026-01", etat: "attendue" }], sup = [{ annee: 2026, cle: "2026-01:recto", modifieLe: "2026-05" }, { annee: 2026, cle: "2026-02:recto", modifieLe: "2026-05" }];
