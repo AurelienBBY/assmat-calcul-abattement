@@ -336,7 +336,7 @@ fn dossier_de_l_ancien_outil_prepare_sans_rien_remplacer() {
     let (lieu, donnees, copies) = dossier_ancien();
     let logiciel = Logiciel::demarrer(donnees.clone());
     std::fs::write(copies.join("photo.jpg"), "autre chose").unwrap();
-    assert_eq!(preparer(&logiciel, json!([2026, 2025])).unwrap(), json!({ "nom": "Copie de secours", "crees": 3, "dejaLa": [2025], "aRetirer": [] }));
+    assert_eq!(preparer(&logiciel, json!([2026, 2025])).unwrap(), json!({ "nom": "Copie de secours", "crees": 3, "dejaLa": [2025], "aRetirer": [], "aTelecharger": [] }));
     assert_eq!(preparer(&logiciel, json!([2026, 2025])).unwrap()["crees"], 0);
     assert_eq!(noms(&copies), ["abattement-assmat-2025-fiches.json", "abattement-assmat-2025.json", "abattement-assmat-2026-fiches.json", "abattement-assmat-2026.json", "photo.jpg"]);
     assert_eq!(std::fs::read_to_string(copies.join("abattement-assmat-2025.json")).unwrap(), VRAIE);
@@ -368,6 +368,39 @@ fn fichiers_qui_generaient_l_ancien_outil_nommes_avant() {
     let r = preparer(&logiciel, json!([2026, 2025])).unwrap();
     assert_eq!((r["crees"].clone(), r["aRetirer"].clone()), (json!(0), json!(["abattement-assmat-2021.json", "abc.json", "coupé.json", "mois.json"])));
     assert_eq!(noms(&copies), avant, "rien n'est posé tant qu'ils sont là");
+}
+
+/// Dossier iCloud ou OneDrive : ce qui n'est pas encore sur l'ordinateur est nommé, jamais ouvert, et rien n'est posé.
+#[test]
+fn fichiers_pas_encore_telecharges_nommes_avant() {
+    let (_lieu, donnees, copies) = dossier_ancien();
+    let logiciel = Logiciel::demarrer(donnees);
+    std::fs::write(copies.join(".abattement-assmat-2024.json.icloud"), "bplist").unwrap();
+    std::fs::write(copies.join(".Vacances.jpg.icloud"), "bplist").unwrap();
+    let avant = noms(&copies);
+    let r = preparer(&logiciel, json!([2026, 2025, 2024])).unwrap();
+    assert_eq!((r["crees"].clone(), r["aTelecharger"].clone()), (json!(0), json!(["abattement-assmat-2024.json"])));
+    assert_eq!(noms(&copies), avant);
+    // Aucun autre fichier : c'est peut-être le bon dossier, rien ne permet encore de le refuser.
+    std::fs::remove_file(copies.join("abattement-assmat-2025.json")).unwrap();
+    assert_eq!(preparer(&logiciel, json!([2026])).unwrap()["aTelecharger"], json!(["abattement-assmat-2024.json"]));
+    std::fs::rename(copies.join(".abattement-assmat-2024.json.icloud"), copies.join("abattement-assmat-2024.json")).unwrap();
+    std::fs::write(copies.join("abattement-assmat-2024.json"), VRAIE).unwrap();
+    assert_eq!(preparer(&logiciel, json!([2026])).unwrap()["crees"], 2);
+}
+
+/// Sous Windows, un fichier resté en ligne garde son nom : seul un attribut le dit.
+#[cfg(windows)]
+#[test]
+fn fichier_en_ligne_sous_windows() {
+    use std::os::windows::fs::OpenOptionsExt;
+    const HORS_LIGNE: u32 = 0x1000;
+    let (_lieu, donnees, copies) = dossier_ancien();
+    let mut f = std::fs::File::options().write(true).create_new(true).attributes(HORS_LIGNE).open(copies.join("abattement-assmat-2024.json")).unwrap();
+    std::io::Write::write_all(&mut f, VRAIE.as_bytes()).unwrap();
+    drop(f);
+    let r = preparer(&Logiciel::demarrer(donnees), json!([2026])).unwrap();
+    assert_eq!((r["crees"].clone(), r["aTelecharger"].clone()), (json!(0), json!(["abattement-assmat-2024.json"])));
 }
 
 #[cfg(target_os = "linux")]

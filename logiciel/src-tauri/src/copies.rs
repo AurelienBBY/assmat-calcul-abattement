@@ -273,6 +273,8 @@ pub struct DossierPrepare {
     deja_la: Vec<i64>,
     /// Fichiers qui feraient échouer l'ancien outil, ou lui feraient reprendre un mois plus ancien : rien n'est posé.
     a_retirer: Vec<String>,
+    /// Fichiers restés en ligne (iCloud, OneDrive) : les lire les ferait venir, sans fin si la connexion manque. Rien n'est posé.
+    a_telecharger: Vec<String>,
 }
 
 fn dossier_refuse(e: &std::io::Error) -> Erreur {
@@ -294,6 +296,33 @@ fn copie_ancienne(texte: &[u8]) -> Option<(i64, bool)> {
         "abmat-fiches" if v["photos"].is_object() => Some((annee, false)),
         _ => None,
     }
+}
+
+/// Nom du fichier s'il n'est pas encore sur l'ordinateur. Regardé sans l'ouvrir.
+fn reste_en_ligne(nom: &str, infos: &fs::Metadata) -> Option<String> {
+    if let Some(vrai) = nom.strip_prefix('.').and_then(|n| n.strip_suffix(".icloud")) {
+        return Some(vrai.to_owned());
+    }
+    en_ligne(infos).then(|| nom.to_owned())
+}
+#[cfg(windows)]
+fn en_ligne(infos: &fs::Metadata) -> bool {
+    use std::os::windows::fs::MetadataExt;
+    // OFFLINE, RECALL_ON_OPEN, RECALL_ON_DATA_ACCESS.
+    infos.file_attributes() & (0x1000 | 0x4_0000 | 0x40_0000) != 0
+}
+/// Les Mac récents gardent le vrai nom, avec la marque SF_DATALESS.
+#[cfg(target_os = "macos")]
+fn en_ligne(infos: &fs::Metadata) -> bool {
+    use std::os::macos::fs::MetadataExt;
+    infos.st_flags() & 0x4000_0000 != 0
+}
+#[cfg(not(any(windows, target_os = "macos")))]
+fn en_ligne(_: &fs::Metadata) -> bool {
+    false
+}
+fn est_json(nom: &str) -> bool {
+    Path::new(nom).extension().is_some_and(|e| e.eq_ignore_ascii_case("json"))
 }
 
 /// Le fichier n'apparaît sous son nom que complet, et jamais à la place d'un autre.
@@ -330,11 +359,15 @@ pub fn copie_preparer_dossier<R: Runtime>(fenetre: WebviewWindow<R>, etat: State
 }
 
 fn preparer_dossier(lieu: &Path, annees: &[NumeroAnnee]) -> Resultat<DossierPrepare> {
-    let (mut deja_la, mut a_retirer, mut reconnus) = (Vec::new(), Vec::new(), 0);
+    let (mut deja_la, mut a_retirer, mut a_telecharger, mut reconnus) = (Vec::new(), Vec::new(), Vec::new(), 0);
     for f in fs::read_dir(lieu).map_err(|e| dossier_refuse(&e))? {
         let f = f.map_err(|e| dossier_refuse(&e))?;
         let (chemin, nom) = (f.path(), f.file_name().to_string_lossy().into_owned());
-        if !chemin.extension().is_some_and(|e| e.eq_ignore_ascii_case("json")) || nom.starts_with('.') || chemin.is_dir() {
+        if let Some(vrai) = f.metadata().ok().and_then(|i| reste_en_ligne(&nom, &i)) {
+            a_telecharger.extend(est_json(&vrai).then_some(vrai));
+            continue;
+        }
+        if !est_json(&nom) || nom.starts_with('.') || chemin.is_dir() {
             continue;
         }
         match fs::read(&chemin).ok().as_deref().and_then(copie_ancienne) {
@@ -348,7 +381,8 @@ fn preparer_dossier(lieu: &Path, annees: &[NumeroAnnee]) -> Resultat<DossierPrep
     deja_la.sort_unstable();
     deja_la.dedup();
     a_retirer.sort();
-    if reconnus == 0 {
+    a_telecharger.sort();
+    if reconnus == 0 && a_telecharger.is_empty() {
         return Err(Erreur::nouvelle(
             Code::Introuvable,
             "Ce dossier ne contient aucun fichier de l'ancien outil. Choisissez celui où se trouvent les fichiers « abattement-assmat-… ».",
@@ -356,7 +390,7 @@ fn preparer_dossier(lieu: &Path, annees: &[NumeroAnnee]) -> Resultat<DossierPrep
         ));
     }
     let mut crees = 0;
-    if a_retirer.is_empty() {
+    if a_retirer.is_empty() && a_telecharger.is_empty() {
         for a in annees.iter().map(|a| a.valeur()) {
             for (nom, texte) in [
                 (format!("abattement-assmat-{a}.json"), format!(r#"{{"format":"abmat-year","version":2,"year":{a},"months":{{}},"demande":true}}"#)),
@@ -367,7 +401,7 @@ fn preparer_dossier(lieu: &Path, annees: &[NumeroAnnee]) -> Resultat<DossierPrep
         }
     }
     let nom = lieu.file_name().map(|n| n.to_string_lossy().into_owned()).unwrap_or_default();
-    Ok(DossierPrepare { nom, crees, deja_la, a_retirer })
+    Ok(DossierPrepare { nom, crees, deja_la, a_retirer, a_telecharger })
 }
 
 // --- Double-clic sur une copie. Rien n'est restauré ici : la fenêtre demande toujours confirmation.
