@@ -12,11 +12,13 @@
 
   // --- Absences : les fenêtres de la saisie, sur un mois à part pour ne pas changer celui qui est ouvert dans « Saisie ».
   const absences = untrack(() => { const o = new MoisOuvert(etat), t = etat.contexte.aujourdhui; o.annee = Number(t.slice(0, 4)); o.numero = Number(t.slice(5, 7)); return o; });
+  /** Sans prénom, un dossier encore vide ramènerait à la première ouverture. */
+  function changerPrenom(prenom: string): void { if (prenom) changerIdentite(etat, { prenom }); else etat.message = { texte: "Le prénom est nécessaire : il n'a pas changé." }; }
   let ajout = $state(false);
 </script>
 
 <div class="champs">
-  <ChampTexte etiquette="Prénom" valeur={d.prenom} onchange={(v) => changerIdentite(etat, { prenom: v })} longueurMax={100} />
+  <ChampTexte etiquette="Prénom" valeur={d.prenom} onchange={changerPrenom} longueurMax={100} />
   <ChampTexte etiquette="Nom" valeur={d.nom} onchange={(v) => changerIdentite(etat, { nom: v })} longueurMax={100} />
   <ChampTexte etiquette="Employeur" exemple="Exemple : CCAS" valeur={d.employeur} onchange={(v) => changerIdentite(etat, { employeur: v })} longueurMax={100} />
 </div>

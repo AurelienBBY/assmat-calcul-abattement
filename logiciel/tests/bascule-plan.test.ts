@@ -8,7 +8,6 @@ import { anneesADemander, appliquer, comparer, planifier, sansDouteDeclaree } fr
 import { changerHoraires } from "../src/core/horaires.ts";
 import { dossierVide, type Dossier } from "../src/core/modele.ts";
 import type { Centimes, DateIso, Id } from "../src/core/types.ts";
-import { dossierExemple } from "../src/exemple/exemple.ts";
 import type { CopieFaite } from "../src/stockage/copies.ts";
 import type { InfoPhoto, PhotoReprise } from "../src/stockage/contrat.ts";
 import { stockageMemoire } from "../src/stockage/memoire.ts";
@@ -100,10 +99,6 @@ test("première reprise dans un logiciel vide : tout vient, les réglages d'ici 
   assert.equal(d.mois.length, 2); const a = d.annees[0]!; assert.deepEqual([a.declaree, a.regleSmic, a.rtt?.jours, a.montantsDeclares?.recu], [true, "janvier", 9, 160000]);
   const c = comparer(p, d, LE); assert.deepEqual(c.map((x) => [x.annee, x.declaree, x.lignes.length, x.nouveau === x.ancien]), [[2025, true, 1, true], [2026, false, 1, false]]); assert.ok(c[1]!.nouveau > c[1]!.ancien);
   assert.equal(c[1]!.ancien, Math.round(Compute.computeYearRecap(2026).totals.abatt * 100)); assert.equal(c[0]!.ancien, Math.round(Compute.computeYearRecap(2025).totals.abatt * 100));
-});
-test("l'exemple des versions d'essai laisse toute la place", () => {
-  vider(); profil(["Léa"]); mois(2026, 12, 1600); const p = plan(dossierExemple("2027-01-05" as DateIso), null, [2026]);
-  assert.ok(p.remplaceExemple); assert.deepEqual([p.dossier.mois.length, p.dossier.enfants.map((e) => e.prenom), p.dossier.absences.length, p.ecarts.length], [1, ["Léa"], 0, 0]);
 });
 test("enfant déjà saisi ici à la main : le même, pas un double", () => {
   vider(); profil(["Léa", "Tom", "tom"]); mois(2026, 1, 1600, { enfants: 3 });

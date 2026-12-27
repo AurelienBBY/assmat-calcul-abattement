@@ -3,7 +3,7 @@
  * (un départ manque, un jour n'est pas noté, le salaire est à saisir), le précédent est clôturé, le mois en cours est prérempli.
  */
 import { anneeDe, bornesMois, dateDe, estOuvre, joursOuvres, moisDe } from "../core/calendrier.ts";
-import { moisVide } from "../core/contexte.ts";
+import { moisVide, vivants } from "../core/contexte.ts";
 import { bilanAnnee } from "../core/bilan.ts";
 import { declarerAnnee } from "../core/annee.ts";
 import { ajouterRelais, ajouterReunion, changerHeure, noterAbsent } from "../core/jour.ts";
@@ -64,7 +64,7 @@ export function dossierExemple(aujourdhui: DateIso): Dossier {
 }
 
 /**
- * Seul l'exemple a des enfants nommés « exemple-… » : ailleurs, les identifiants sont tirés au hasard. Un enfant retiré reste dans le dossier,
- * l'exemple est donc reconnu quoi qu'on y change. Si des données de l'ancien outil s'y sont mêlées, ce n'en est plus un : rien ne propose de les effacer.
+ * Seul l'exemple a des enfants nommés « exemple-… » : ailleurs, les identifiants sont tirés au hasard. Une fois tous ses enfants retirés, ou des
+ * données de l'ancien outil mêlées aux siennes, ce n'est plus l'exemple : rien ne propose de l'effacer.
  */
-export const estExemple = (d: Dossier): boolean => d.enfants.some((e) => e.id.startsWith("exemple-")) && !d.enfants.some((e) => e.ancienId !== null);
+export const estExemple = (d: Dossier): boolean => vivants(d.enfants).some((e) => e.id.startsWith("exemple-")) && !d.enfants.some((e) => e.ancienId !== null);

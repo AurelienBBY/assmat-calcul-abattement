@@ -58,7 +58,7 @@ Le travail peut s'arrêter à tout moment (limite du forfait). Pour ne rien perd
 | 2 | **5. Tableau et jour par jour** | Les deux autres vues, choix du mois, absences sur plusieurs jours | 1, 2, 3 |
 | 2 | **6. Salaire et bilan** | Deux montants, bilan, heures sup. pour information, clôture et réouverture | 1, 2, 3 |
 | 3 | **7. Accueil et années** | Bonjour, points à traiter, années, déclaration, comparaison, justificatifs | 2, 6 |
-| 3 | **8. Première ouverture et paramètres** | Assistante maternelle, enfants, RTT, SMIC, affichage | 1, 3 |
+| 3 | **8. Première ouverture et paramètres** | Assistante maternelle, enfants, SMIC, affichage | 1, 3 |
 | 3 | **9. Bascule et copies** | Reprise de l'ancien outil avec photos, copie `.abbmat`, double-clic, restauration | 1, 2 |
 | 4 | **10. PDF** | Mois, année, dossier de contrôle, économie d'encre | 7 |
 | 4 | **11. Aide** | Questions fréquentes, visite guidée sur un mois d'exercice | 4 à 8 |

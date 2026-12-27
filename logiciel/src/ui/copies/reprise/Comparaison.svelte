@@ -18,7 +18,6 @@
 {#if n.dejaIci.length}<p class="doux">{pluriel(n.dejaIci.length, "photo déjà ici", "photos déjà ici")}.</p>{/if}
 {#if n.dejaDecidees}<p class="doux">{pluriel(n.dejaDecidees, "photo laissée", "photos laissées")} comme décidé à la reprise précédente.</p>{/if}
 {#if n.plusRecentesIci}<p class="doux">{pluriel(n.plusRecentesIci, "photo plus récente ici, gardée", "photos plus récentes ici, gardées")}.</p>{/if}
-{#if r.plan?.remplaceExemple}<p>L'exemple de la version d'essai sera effacé.</p>{/if}
 
 {#if annees.length}
   <h3>Abattement, mois par mois</h3>

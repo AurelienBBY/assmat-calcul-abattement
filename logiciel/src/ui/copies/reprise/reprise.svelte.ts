@@ -60,8 +60,11 @@ export class RepriseEnCours {
   get photosASupprimer(): readonly EcartPhoto[] { return this.photosAChoisir.filter((e) => !e.photo && this.anciens.has(e)); }
   get moisRepris(): number { return (this.plan?.repris.length ?? 0) + this.ecarts.filter((e) => e.type === "mois" && this.anciens.has(e)).length; }
   /** Rien à confirmer. Un écart où l'on garde ce qui est ici se confirme : la réponse est retenue pour la fois suivante. */
-  get rienDeNouveau(): boolean { const p = this.plan; return !this.photos.aAjouter.length && !this.photosAChoisir.length && (!p || (!p.repris.length && !p.ecarts.length && !p.remplaceExemple && p.dossier.enfants.length === this.#etat.dossier.enfants.length && p.dossier.annees.length === this.#etat.dossier.annees.length)); }
+  get rienDeNouveau(): boolean { const p = this.plan; return !this.photos.aAjouter.length && !this.photosAChoisir.length && (!p || (!p.repris.length && !p.ecarts.length && p.dossier.enfants.length === this.#etat.dossier.enfants.length && p.dossier.annees.length === this.#etat.dossier.annees.length)); }
 
+  /** L'exemple et de vraies données ne se mêlent jamais. */
+  get exemple(): boolean { return this.#etat.exemple; }
+  #refuser(): boolean { if (this.exemple) this.erreur = "L'exemple est encore là : le quitter avant de reprendre de vraies données."; return this.exemple; }
   recommencer(): void {
     this.#tour++; this.#fichiers = []; this.#pretes = null; this.#vu = null;
     this.etape = "fichiers"; this.tri = VIDE; this.illisibles = []; this.declarees = new Set(); this.plan = null; this.photos = SANS_PHOTO; this.avertissementsPhotos = []; this.anciens = new Set(); this.travail = ""; this.erreur = ""; this.resultat = null; this.manquantes = 0;
@@ -75,7 +78,7 @@ export class RepriseEnCours {
 
   // --- Fichiers
   async ajouter(liste: readonly File[]): Promise<void> {
-    if (this.travail || !liste.length) return;
+    if (this.travail || !liste.length || this.#refuser()) return;
     const tour = this.#tour, neufs: FichierChoisi[] = [], rates: { nom: string; raison: string }[] = [];
     this.erreur = ""; this.travail = "Lecture des fichiers…";
     for (const f of liste) {
@@ -99,7 +102,7 @@ export class RepriseEnCours {
 
   // --- Étapes
   async suivante(): Promise<void> {
-    if (this.travail || (this.etape === "fichiers" && this.sansFichier)) return;
+    if (this.travail || this.#refuser() || (this.etape === "fichiers" && this.sansFichier)) return;
     if (this.etape === "fichiers") { if (this.aDemander.length) this.etape = "declarees"; else await this.#controler(); }
     else if (this.etape === "declarees") await this.#controler();
     else if (this.etape === "ecarts") this.etape = "comparaison";
@@ -121,7 +124,7 @@ export class RepriseEnCours {
       const plan = this.tri.copies.length ? planifier(this.tri.copies, ici, base, [...this.declarees], etat.contexte.maintenant) : null;
       const { bonnes, refus } = this.#pretes?.de === this.tri.photos ? this.#pretes : await this.#preparerPhotos(depasse);
       if (depasse()) return;
-      const tri = await classerPhotos(bonnes, this.tri.supprimees, plan?.remplaceExemple ? [] : etat.photos, vues, (a) => this.figee(a), (p) => lirePhoto(etat, p));
+      const tri = await classerPhotos(bonnes, this.tri.supprimees, etat.photos, vues, (a) => this.figee(a), (p) => lirePhoto(etat, p));
       if (depasse()) return;
       this.plan = plan; this.photos = tri; this.avertissementsPhotos = refus; this.anciens = new Set(); this.#vu = ici; this.#vues = vues;
       this.etape = this.ecarts.length || this.photosAChoisir.length ? "ecarts" : "comparaison";
@@ -152,15 +155,14 @@ export class RepriseEnCours {
 
   /** Les données d'abord, en une fois ; puis chaque photo. Une photo ratée est dite, et revient à la prochaine reprise. */
   async enregistrer(): Promise<void> {
-    if (this.travail || this.etape !== "comparaison") return;
+    if (this.travail || this.etape !== "comparaison" || this.#refuser()) return;
     const etat = this.#etat, tour = this.#tour;
     if (this.#vu !== etat.dossier) { await this.#controler(); if (!this.erreur) this.erreur = "Les données d'ici ont changé entre-temps. Vérifier de nouveau, puis confirmer."; return; }
-    const { plan, final, photosAPrendre: photos, photosASupprimer: supprimees, moisRepris: mois } = this, vues = photosVues(plan?.remplaceExemple ? [] : this.#vues, this.photos, this.anciens, (p) => this.#disparue(p)), echecs: string[] = [];
+    const { plan, final, photosAPrendre: photos, photosASupprimer: supprimees, moisRepris: mois } = this, vues = photosVues(this.#vues, this.photos, this.anciens, (p) => this.#disparue(p)), echecs: string[] = [];
     this.erreur = ""; this.travail = "Enregistrement…";
     const ok = await etat.enregistrer(final, async (s) => {
       await s.enregistrerReprise(final, plan?.base ?? null, vues);
       // À partir d'ici les données sont reprises : un échec se dit, il ne les remet pas en cause.
-      if (plan?.remplaceExemple) for (const p of etat.photos) try { await s.supprimerPhoto(p.annee, p.mois, p.face); } catch (e) { echecs.push(`${lieuPhoto(p)} : ${phraseErreur(e)}`); }
       for (const p of supprimees) try { await s.supprimerPhoto(p.annee, p.mois, p.face); } catch (e) { echecs.push(`${lieuPhoto(p)} : ${phraseErreur(e)}`); }
       for (const [i, p] of photos.entries()) {
         this.travail = `Enregistrement des photos : ${i + 1} sur ${photos.length}`;

@@ -28,7 +28,7 @@
   let total: HTMLElement | undefined = $state();
   let aEffacer = $state<string | null>(null);
 
-  const arret = $derived(etat.phase === "bloque"), copies = $derived(etat.copies);
+  const arret = $derived(etat.phase === "bloque"), /** Rien à copier ici : seulement ouvrir une copie. */ sansDonnees = $derived(arret || etat.vide), copies = $derived(etat.copies);
   const controle = $derived(travail === "choix" || demande.controle);
   const occupee = $derived(travail !== null || demande.controle);
   /** Tant que les données changent de place, la fenêtre reste : son résultat doit être vu. */
@@ -116,7 +116,7 @@
   {/if}
 {/snippet}
 
-<Fenetre {ouverte} pied={choisie ? pied : undefined} titre={choisie ? "Ouvrir cette copie ?" : liste ? "Données d'avant" : arret ? "Ouvrir une copie" : "Sauvegarde"} onfermer={fermer} onretour={(choisie || liste) && !occupee ? effacer : undefined}>
+<Fenetre {ouverte} pied={choisie ? pied : undefined} titre={choisie ? "Ouvrir cette copie ?" : liste ? "Données d'avant" : sansDonnees && !restauree ? "Ouvrir une copie" : "Sauvegarde"} onfermer={fermer} onretour={(choisie || liste) && !occupee ? effacer : undefined}>
   <p class="alerte" role="alert" bind:this={alerte}>{erreur}</p>
   {#if plein && etats.length && !liste}
     <p>Si c'est le disque de cet ordinateur qui est plein : effacer des données d'avant libère de la place ({place(etats.reduce((n, e) => n + e.octets, 0))} en tout).</p>
@@ -160,7 +160,7 @@
       {:else if controle}<p>Contrôle du fichier…</p>
       {:else if retenue}<p>Remplacement des données…</p>
       {:else if restauree}<p><b>{restauree === "copie" ? "La copie est ouverte." : "Les données d'avant sont remises."}</b></p>
-      {:else if !arret}
+      {:else if !sansDonnees}
         <p><b>Tout est enregistré sur cet ordinateur.</b></p>
         {#if faite}<p class="ok"><Icone nom="valide" /> Copie faite et vérifiée.</p>{/if}
         {#if derniere}<p class="doux">Dernière copie : {moment(derniere.le)}<br /><span class="nom">{derniere.nomFichier}</span></p>
@@ -175,8 +175,8 @@
         <Bouton disabled={occupee} onclick={() => { void revenir(); }}>{restauree === "copie" ? "Revenir aux données d'avant" : "Remettre la copie"}</Bouton>
         <Bouton genre="principal" disabled={occupee} onclick={fermer}>Terminer</Bouton>
       {:else}
-        {#if !arret}<Bouton genre="principal" disabled={occupee} onclick={() => { void faire(); }}>Faire une copie</Bouton>{/if}
-        <Bouton genre={arret ? "principal" : "simple"} disabled={occupee} onclick={() => { void choisir(); }}>Ouvrir une copie</Bouton>
+        {#if !sansDonnees}<Bouton genre="principal" disabled={occupee} onclick={() => { void faire(); }}>Faire une copie</Bouton>{/if}
+        <Bouton genre={sansDonnees ? "principal" : "simple"} disabled={occupee} onclick={() => { void choisir(); }}>Ouvrir une copie</Bouton>
         {#if etats.length}<Bouton genre="discret" disabled={occupee} onclick={() => { liste = true; }}>Revenir à des données d'avant</Bouton>{/if}
       {/if}
     </div>

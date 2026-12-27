@@ -2,7 +2,7 @@
 import { bilanMois } from "../core/bilan.ts";
 import { estDeclaree, reglagesAnnee, vivants, type Contexte } from "../core/contexte.ts";
 import { reporterEnfant } from "../core/horaires.ts";
-import { cleMois, dossierVide, type Annee, type Dossier, type Enfant, type Mois } from "../core/modele.ts";
+import { cleMois, type Annee, type Dossier, type Enfant, type Mois } from "../core/modele.ts";
 import { bareme } from "../core/smic.ts";
 import { somme, type Centimes } from "../core/types.ts";
 import { reprendre, type Avertissement, type Reprise } from "./ancien-outil.ts";
@@ -19,18 +19,11 @@ export interface Plan {
   readonly avertissements: readonly Avertissement[];
   /** À garder pour la prochaine reprise. */
   readonly base: Dossier;
-  /** Seul l'exemple des versions d'essai est ici : il laisse toute la place. */
-  readonly remplaceExemple: boolean;
 }
 
-export const estExemple = (d: Dossier): boolean => d.enfants.length > 0 && d.enfants.every((e) => e.id.startsWith("exemple-"));
-const auPropre = (d: Dossier): Dossier => (estExemple(d) ? { ...dossierVide(), reglages: d.reglages } : d);
-
 /** Années dont il faut demander si elles sont déjà déclarées : la copie ne le dit pas, et rien n'est encore saisi ici. */
-export const anneesADemander = (annees: readonly AnneeTrouvee[], brut: Dossier): number[] => {
-  const ici = auPropre(brut);
-  return annees.filter((a) => a.mois !== null && !estDeclaree(ici.annees, a.annee) && !vivants(ici.mois).some((m) => m.annee === a.annee)).map((a) => a.annee);
-};
+export const anneesADemander = (annees: readonly AnneeTrouvee[], ici: Dossier): number[] =>
+  annees.filter((a) => a.mois !== null && !estDeclaree(ici.annees, a.annee) && !vivants(ici.mois).some((m) => m.annee === a.annee)).map((a) => a.annee);
 /** Proposition : une année se déclare au printemps suivant. */
 export const sansDouteDeclaree = (annee: number, aujourdhui: string): boolean => `${annee + 1}-07-01` <= aujourdhui;
 
@@ -58,8 +51,7 @@ function nouvelleBase(avant: Dossier | null, repris: Dossier): Dossier {
   };
 }
 
-export function planifier(copies: readonly FichierChoisi[], brut: Dossier, baseAvant: Dossier | null, declarees: readonly number[], maintenant: string, nouvelId?: () => string): Plan {
-  const remplaceExemple = estExemple(brut), propre = auPropre(brut), avant = remplaceExemple ? null : baseAvant;
+export function planifier(copies: readonly FichierChoisi[], propre: Dossier, avant: Dossier | null, declarees: readonly number[], maintenant: string, nouvelId?: () => string): Plan {
   const options = { maintenant, anneesDeclarees: [...new Set([...declarees, ...vivants(propre.annees).filter((a) => a.declaree).map((a) => a.annee)])], ...(nouvelId ? { nouvelId } : {}) };
   // Un premier passage pour les prénoms, un second avec les enfants reconnus.
   const { ici, noms, doutes } = rapprocher(propre, reprendre(copies, options).dossier.enfants);
@@ -67,7 +59,7 @@ export function planifier(copies: readonly FichierChoisi[], brut: Dossier, baseA
   let dossier = f.dossier; const ecarts: Ecart[] = [];
   // Rien n'était écrit ici : il n'y a pas à choisir.
   for (const e of f.aDecider) if (e.type === "identite" && e.ici === "") dossier = prendreAncien(dossier, e, maintenant); else ecarts.push(e);
-  // Année réglée ici (RTT) mais sans aucun mois : la réponse « déjà déclarée » vaut pour elle.
+  // Année réglée ici mais sans aucun mois : la réponse « déjà déclarée » vaut pour elle.
   const annees = dossier.annees.map((a): Annee => {
     const n = reprise.dossier.annees.find((x) => x.annee === a.annee);
     return n?.declaree && !a.declaree && declarees.includes(a.annee) && !vivants(ici.mois).some((m) => m.annee === a.annee) ? { ...a, declaree: true, regleSmic: n.regleSmic, smicImpose: n.smicImpose, montantsDeclares: n.montantsDeclares, modifieLe: maintenant } : a;
@@ -75,7 +67,7 @@ export function planifier(copies: readonly FichierChoisi[], brut: Dossier, baseA
   return {
     reprise, dossier: { ...dossier, annees }, repris: f.repris, ecarts: ecarts.filter((e) => !(e.type === "annee" && annees.some((a) => a.annee === e.annee && a.declaree))),
     avertissements: [...noms.map((n) => ({ ou: "Enfants", message: `« ${n} » est déjà ici : c'est le même enfant, ses présences sont réunies.` })), ...doutes.map((n) => ({ ou: "Enfants", message: `Plusieurs enfants s'appellent « ${n} ». Rien n'a été réuni : l'enfant saisi ici et ceux de l'ancien outil sont séparés.` })), ...reprise.compteRendu.avertissements],
-    base: nouvelleBase(avant, reprise.dossier), remplaceExemple
+    base: nouvelleBase(avant, reprise.dossier)
   };
 }
 
