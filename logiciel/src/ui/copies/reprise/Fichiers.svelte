@@ -42,6 +42,7 @@
 </button>
 <input bind:this={entree} type="file" hidden multiple accept=".json,application/json" onchange={(e) => { void r.ajouter([...(e.currentTarget.files ?? [])]); }} />
 
+{#if r.empechement}<p class={{ refus: r.tri.enAttente.length > 0 }} role="status">{r.empechement}</p>{/if}
 {#if refus}<p class="refus" role="alert">{pluriel(refus, "fichier non reconnu", "fichiers non reconnus")} : à voir en haut de la liste.</p>{/if}
 {#if r.tri.fichiers.length || r.illisibles.length}
   <ul aria-label="Fichiers choisis">
@@ -57,7 +58,6 @@
 {#if manques.length}
   <div class="manques" role="status"><b>À vérifier</b><ul class="simple">{#each manques as m (m)}<li>{m}</li>{/each}</ul></div>
 {/if}
-{#if r.empechement}<p class={{ refus: r.tri.enAttente.length > 0 }} role="status">{r.empechement}</p>{/if}
 <AideCopie {annee} {r} />
 
 <style>

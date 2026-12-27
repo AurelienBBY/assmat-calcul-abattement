@@ -62,7 +62,7 @@ async function choisirFichiers(p: Page, bouton: RegExp, l: FichierChoisi[]): Pro
 
 const SAISIES = { 2024: { mois: [11, 12], photos: [] }, 2025: { mois: [1, 2, 3], photos: ["2025-01:recto", "2025-01:verso", "2025-02:recto"] }, 2026: { mois: [1, 2], photos: ["2026-02:recto"] } };
 const ANNEES = [2027, 2026, 2025, 2024, 2023];
-/** Étapes 2 à 8 de l'aide. */
+/** Étapes 2 à 10 de l'aide. */
 async function marche(p: Page): Promise<Tri> {
   await pastille(p); const choisir = p.getByRole("button", { name: "Choisir le dossier" }); if (await choisir.count()) { await choisir.click(); await p.waitForTimeout(1500); }
   assert.ok((await lireDossier(p)).some((f) => /^abattement-assmat-\d{4}\.json$/.test(f.nom)), "de quoi reconnaître le dossier");

@@ -30,6 +30,7 @@
     {#if appareil !== "ordinateur"}{@render envoyer()}{/if}
     {#if appareil !== "iphone"}
       <h4>{appareil === "deux" ? "Ensuite, sur l'ordinateur" : "Sur l'ordinateur"}</h4>
+      <p>Si deux appareils ont modifié le même mois, l'ancien outil gardera le plus récent.</p>
       <ol>
         <li>Ouvrir l'ancien outil dans Chrome ou Edge, comme d'habitude.</li>
         <li>Cliquer sur la pastille <b>Copie de secours</b>, en haut.</li>
@@ -48,11 +49,13 @@
             {/if}
           </div></li>
         <li>Retourner dans l'ancien outil. Cliquer sur la pastille, puis sur <b>Reprendre une copie (fichier)</b>.</li>
-        <li>Ouvrir ce dossier. Appuyer sur <b>Ctrl + A</b> (<b>Cmd + A</b> sur Mac) pour prendre tous les fichiers. Cliquer sur <b>Ouvrir</b>.</li>
+        <li>Ouvrir le même dossier.</li>
+        <li>Appuyer sur <b>Ctrl + A</b> (<b>Cmd + A</b> sur Mac) pour prendre tous les fichiers.</li>
+        <li>Cliquer sur <b>Ouvrir</b>.</li>
         <li>Attendre une minute, sans fermer l'ancien outil : il écrit les années et les photos.</li>
-        <li>Revenir ici. Cliquer sur <b>Choisir les fichiers</b> et prendre tous les fichiers du dossier.</li>
+        <li>Revenir ici. Cliquer sur <b>Choisir les fichiers</b>.</li>
+        <li>Prendre de nouveau tous les fichiers du dossier.</li>
       </ol>
-      <p class="petit doux">Si deux appareils ont modifié le même mois, l'ancien outil garde le plus récent.</p>
     {:else}
       <h4>Ensuite, sur l'ordinateur</h4>
       <ol>
