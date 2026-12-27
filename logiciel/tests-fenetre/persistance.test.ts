@@ -10,7 +10,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 
-const binaire = fileURLToPath(new URL("../src-tauri/target/debug/abassmat", import.meta.url)), PORT = 4457, base = `http://127.0.0.1:${PORT}`;
+const binaire = fileURLToPath(new URL("../src-tauri/target/debug/abassmat", import.meta.url)), PORT = Number(process.env["PORT_PILOTE"] ?? 4457), base = `http://127.0.0.1:${PORT}`;
 const attendre = (ms: number) => new Promise((r) => setTimeout(r, ms));
 
 async function pilote(methode: string, chemin: string, corps?: unknown): Promise<unknown> {
@@ -36,38 +36,33 @@ async function jusqua(js: (c: string) => Promise<unknown>, condition: string): P
   for (let i = 0; i < 60; i++) { if (await js(`return Boolean(${condition})`)) return; await attendre(150); }
   throw new Error(`Jamais vrai : ${condition}. Page : ${String(await js("return document.body.innerText"))}`);
 }
-const CHAMP = "document.querySelectorAll('main input')";
+const CHAMP = "document.querySelectorAll('main input')", IDENTITE = "document.querySelectorAll('main [data-partie=personne] .champs input')";
+const versPersonne = async (js: Js): Promise<void> => {
+  await cliquer(js, "Paramètres"); await jusqua(js, "document.querySelector('main [data-partie=personne] summary')");
+  await js("const d=document.querySelector('main [data-partie=personne] details'); if(!d.open) d.querySelector('summary').click()"); await jusqua(js, `${IDENTITE}.length===3`);
+};
 
-test("ce qui est saisi est retrouvé après fermeture", async () => {
+test("première ouverture reprise au milieu, puis identité retrouvée après fermeture", async () => {
   const donnees = mkdtempSync(join(tmpdir(), "abassmat-é ")), photos = process.env["PHOTOS"];
+  const fermer = async (js: Js): Promise<void> => { await js("setTimeout(()=>window.__TAURI_INTERNALS__.invoke('plugin:window|close',{label:'main'}),50)"); await attendre(1500); };
   try {
     await avecFenetre(donnees, async (js, photo) => {
-      await jusqua(js, "document.querySelector('nav button')");
-      if (photos) await photo(join(photos, "fenetre-1.png"));
-      await js("[...document.querySelectorAll('nav button')].find(b=>b.textContent.includes('Paramètres')).click()");
-      await jusqua(js, `${CHAMP}.length===3`);
-      await js(`const c=${CHAMP}[0]; c.focus(); c.value='Sylvie-Zoé'; c.dispatchEvent(new Event('input',{bubbles:true})); c.dispatchEvent(new Event('change',{bubbles:true})); c.blur();`);
-      await jusqua(js, "document.body.innerText.includes('Enregistré.')");
-      if (photos) await photo(join(photos, "fenetre-2.png"));
+      await cliquer(js, "Commencer"); await jusqua(js, `${CHAMP}.length===3`); if (photos) await photo(join(photos, "fenetre-1.png"));
+      await remplir(js, `${CHAMP}[0]`, "Sylvie-Zoé"); await cliquer(js, "Continuer"); await jusqua(js, `${TEXTE}.includes('Premier enfant')`); await attendre(400); await fermer(js);
     });
     await avecFenetre(donnees, async (js, photo) => {
-      await jusqua(js, "document.querySelector('nav button')");
-      assert.match(String(await js("return document.querySelector('main').innerText")), /(Bonjour|Bonsoir) Sylvie-Zoé/);
-      if (photos) await photo(join(photos, "fenetre-3.png"));
+      await jusqua(js, `${TEXTE}.includes('Étape 2 sur 5')`); if (photos) await photo(join(photos, "fenetre-2.png"));
+      await cliquer(js, "Retour"); await jusqua(js, `${CHAMP}[0]?.value==='Sylvie-Zoé'`);
+      for (let i = 2; i <= 5; i++) { await cliquer(js, i === 2 ? "Continuer" : "Passer cette étape"); await jusqua(js, `${TEXTE}.includes('Étape ${i} sur 5')`); }
+      await cliquer(js, "Terminer"); await jusqua(js, `${TEXTE}.includes('Il reste à ajouter les enfants')`);
+    });
+    await avecFenetre(donnees, async (js, photo) => {
+      await jusqua(js, "document.querySelector('nav button')"); await jusqua(js, `/(Bonjour|Bonsoir) Sylvie-Zoé/.test(${TEXTE})`); if (photos) await photo(join(photos, "fenetre-3.png"));
+      await js("window.reseau=null; fetch('https://example.com').then(()=>{window.reseau='ouvert'},()=>{window.reseau='fermé'})"); await jusqua(js, "window.reseau"); assert.equal(await js("return window.reseau"), "fermé", "aucun accès au réseau");
       // Fermer pendant la frappe : la valeur est gardée.
-      await js("[...document.querySelectorAll('nav button')].find(b=>b.textContent.includes('Paramètres')).click()");
-      await jusqua(js, `${CHAMP}.length===3`);
-      const refus = await js("return fetch('https://example.com').then(()=>'ouvert',()=>'fermé')");
-      assert.equal(refus, "fermé", "aucun accès au réseau");
-      await js(`const c=${CHAMP}[1]; c.focus(); c.value='Martin'; c.dispatchEvent(new Event('input',{bubbles:true})); setTimeout(()=>window.__TAURI_INTERNALS__.invoke('plugin:window|close',{label:'main'}),50);`);
-      await attendre(1500);
+      await versPersonne(js); await js(`const c=${IDENTITE}[1]; c.focus(); c.value='Martin'; c.dispatchEvent(new Event('input',{bubbles:true}));`); await fermer(js);
     });
-    await avecFenetre(donnees, async (js) => {
-      await jusqua(js, "document.querySelector('nav button')");
-      await js("[...document.querySelectorAll('nav button')].find(b=>b.textContent.includes('Paramètres')).click()");
-      await jusqua(js, `${CHAMP}.length===3`);
-      assert.deepEqual(await js(`return [...${CHAMP}].map(c=>c.value)`), ["Sylvie-Zoé", "Martin", ""]);
-    });
+    await avecFenetre(donnees, async (js) => { await versPersonne(js); assert.deepEqual(await js(`return [...${IDENTITE}].map(c=>c.value)`), ["Sylvie-Zoé", "Martin", ""]); });
   } finally { rmSync(donnees, { recursive: true, force: true }); }
 });
 
@@ -82,7 +77,7 @@ test("un mois entier : compléter, valider, salaire, clôture ; tout est là apr
   const equation = "document.querySelector('main').innerText.replace(/\\s+/g,' ').match(/Reçu.*?Reste imposable [^€]*€/)?.[0] ?? ''";
   try {
     await avecFenetre(donnees, async (js) => {
-      await cliquer(js, "Charger l'exemple"); await cliquer(js, "Ouvrir la saisie"); await jusqua(js, `${TEXTE}.includes('2 jours à compléter')`);
+      await cliquer(js, "Charger l'exemple"); await cliquer(js, "Saisie"); await jusqua(js, `${TEXTE}.includes('2 jours à compléter')`);
       await cliquer(js, "Tableau"); await cliquer(js, "Saisir l'heure"); await jusqua(js, "document.activeElement.matches('main input')");
       await remplir(js, "document.activeElement", "16h30"); await jusqua(js, `${TEXTE}.includes('1 jour à compléter')`);
       await cliquer(js, "Appliquer l'horaire habituel"); await cliquer(js, "Valider les présences"); await jusqua(js, `${TEXTE}.includes('validées')`);
@@ -91,7 +86,7 @@ test("un mois entier : compléter, valider, salaire, clôture ; tout est là apr
     });
     assert.match(bilan, /2 049,90 €/);
     await avecFenetre(donnees, async (js) => {
-      await cliquer(js, "Ouvrir la saisie"); await cliquer(js, "Mois précédent"); await jusqua(js, `${TEXTE}.includes('clôturé')`); await cliquer(js, "Bilan"); await jusqua(js, `${TEXTE}.includes('est clôturé')`);
+      await cliquer(js, "Saisie"); await cliquer(js, "Mois précédent"); await jusqua(js, `${TEXTE}.includes('clôturé')`); await cliquer(js, "Bilan"); await jusqua(js, `${TEXTE}.includes('est clôturé')`);
       assert.equal(String(await js(`return ${equation}`)), bilan);
     });
   } finally { rmSync(donnees, { recursive: true, force: true }); }
