@@ -27,7 +27,7 @@
   const premiers = $derived(b.enfants.length > 0 && b.enfants.every((e) => e.premierJour !== null && e.premierJour.slice(0, 7) > depart));
   const formulaire = $derived(b.enCours ?? (b.enfants.length ? null : { enfant: enfantNeuf(), rang: null }));
 
-  // Dernière chose gardée avant une fermeture : la frappe en cours est validée par `etat.terminer`.
+  /** À la fermeture, `etat.terminer` valide d'abord le champ en cours : il est donc gardé aussi. */
   function poser(x: Partial<Brouillon>): void { b = { ...b, ...x }; garderBrouillon(b); }
   function poserEnfant(enfant: SaisieEnfant): void { faute = null; poser({ enCours: { enfant, rang: b.enCours?.rang ?? null } }); }
 
@@ -88,7 +88,7 @@
     e.preventDefault(); if (etape === "enfants" && formulaire && commenceEnfant(formulaire.enfant)) void ajouter(); else continuer();
   }
   const identite = $derived([`${b.prenom} ${b.nom}`.trim(), b.employeur.trim()].filter(Boolean).join(", ") || "Non indiqué");
-  const TAILLES = { normale: "Normale", grande: "Grande", "tres-grande": "Très grande" } as const, VUES = { semaine: "semaine par semaine", tableau: "tableau", jour: "jour par jour" } as const;
+  const TAILLES = { normale: "normale", grande: "grande", "tres-grande": "très grande" } as const, VUES = { semaine: "semaine par semaine", tableau: "tableau", jour: "jour par jour" } as const;
 </script>
 
 {#snippet chemin(icone: NomIcone, titre: string, detail: string, action: () => void, premier = false)}
@@ -118,8 +118,9 @@
     <div class="avance" aria-hidden="true">{#each ETAPES as e, i (e)}<span class={{ faite: i <= rang }}></span>{/each}</div>
   </TitrePage>
   <!-- svelte-ignore a11y_no_static_element_interactions (Entrée dans un champ : comme « Continuer ») -->
-  <div class="contenu" bind:this={zone} onkeydown={clavier}>
-    <Carte>
+  <!-- L'erreur s'efface dès la frappe, jamais en quittant le champ : la page bougerait sous la souris et le clic serait perdu. -->
+  <div class="contenu" bind:this={zone} onkeydown={clavier} oninput={() => { faute = null; }}>
+    <div class="colonne"><Carte>
       {#if revenu}<p class="note" role="status">Reprise là où la première ouverture s'était arrêtée.</p>{/if}
       {#if etape === "identite"}
         <p>Ces informations apparaissent sur les documents imprimés.</p>
@@ -167,7 +168,7 @@
         {:else if !b.enfants.length}<p class="note">Sans enfant, il n'y a rien à saisir pour l'instant. Les enfants s'ajoutent ici ou plus tard, dans les Paramètres.</p>{/if}
         {@render ligne(b.enfants.length ? "Mois préremplis" : "Mois de départ", [duree > 1 ? `De ${nomDe(depart)} à ${nomDe(ceMois)} (${pluriel(duree, "mois", "mois")})` : majuscule(nomDe(depart))], "depart")}
         {#if premiers}<p class="note">Aucun enfant n'était encore accueilli en {nomDe(depart)} : les premiers mois resteront vides, jusqu'au {dateComplete(b.enfants.map((e) => e.premierJour).filter((x) => x !== null).sort()[0] ?? aujourdhui)}.</p>{/if}
-        {@render ligne("Affichage", [`Texte : ${TAILLES[etat.dossier.reglages.tailleTexte].toLowerCase()}, saisie ${VUES[etat.dossier.reglages.vueSaisie]}`], "affichage")}
+        {@render ligne("Affichage", [`Taille du texte ${TAILLES[etat.dossier.reglages.tailleTexte]}, saisie ${VUES[etat.dossier.reglages.vueSaisie]}`], "affichage")}
       {/if}
       <div class="pied">
         <Bouton onclick={reculer}>Retour</Bouton>
@@ -176,7 +177,7 @@
           <Bouton genre="principal" onclick={continuer}>{etape === "verification" ? "Terminer" : verifier ? "Revenir à la vérification" : "Continuer"}</Bouton>
         </span>
       </div>
-    </Carte>
+    </Carte></div>
   </div>
 {/if}
 

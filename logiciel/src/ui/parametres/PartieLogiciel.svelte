@@ -31,7 +31,7 @@
 <FenetreEffacer {etat} ouverte={effacer} onfermer={() => { effacer = false; }} />
 
 <style>
-  .deux{ display: grid; grid-template-columns: repeat(auto-fit, minmax(min(24rem, 100%), 1fr)); gap: 1.4rem 2.2rem; align-items: start; }
+  .deux{ display: grid; grid-template-columns: repeat(auto-fit, minmax(min(24rem, 100%), 1fr)); gap: 1.4rem 2.2rem; align-items: start; padding-top: .5rem; }
   .colonne, section{ display: grid; grid-template-columns: minmax(0, 1fr); gap: 1.4rem; min-width: 0; }
   section{ gap: .6rem; }
 </style>
