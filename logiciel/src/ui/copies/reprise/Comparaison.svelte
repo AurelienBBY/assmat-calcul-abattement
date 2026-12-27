@@ -4,6 +4,7 @@
   import type { RepriseEnCours } from "./reprise.svelte.ts";
   const { r }: { r: RepriseEnCours } = $props();
   const annees = $derived(r.comparaison), change = $derived(annees.some((a) => a.lignes.some((l) => l.nouveau !== null && l.nouveau !== l.ancien)));
+  const gardes = $derived(r.ecarts.some((e) => e.type === "mois" && !r.anciens.has(e)));
   const enfants = $derived(r.plan?.reprise.compteRendu.enfants ?? 0), avertissements = $derived(r.avertissements);
 </script>
 
@@ -15,7 +16,7 @@
 
 {#if annees.length}
   <h3>Abattement, mois par mois</h3>
-  {#if change}<p>Certains montants sont différents. L'ancien outil garde toute l'année le SMIC de janvier. Ce logiciel suit chaque hausse du SMIC, comme le prévoit l'administration fiscale : l'abattement est souvent plus élevé quand le SMIC a augmenté en cours d'année.</p>
+  {#if change}<p>Certains montants sont différents. L'ancien outil garde toute l'année le SMIC de janvier. Ce logiciel suit chaque hausse du SMIC, comme le prévoit l'administration fiscale : l'abattement est souvent plus élevé quand le SMIC a augmenté en cours d'année.{#if gardes} Les mois gardés d'ici peuvent aussi être différents.{/if}</p>
   {:else}<p>Les montants sont les mêmes dans les deux outils.</p>{/if}
   {#each annees as a (a.annee)}
     <Repliable titre={String(a.annee)} ouvert={annees.length === 1} resume={a.nouveau === a.ancien ? `Abattement : ${montant(a.nouveau)}, inchangé` : `Abattement : ${montant(a.ancien)} dans l'ancien outil, ${montant(a.nouveau)} ici`}>

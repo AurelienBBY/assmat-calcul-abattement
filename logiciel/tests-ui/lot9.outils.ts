@@ -15,7 +15,10 @@ export async function ouvrir(a: Atelier, { donnees, lecture, doubleClic, sansCop
 }
 export const fenetre = (p: Page) => p.locator("dialog[open]");
 export const bouton = (p: Page, nom: string | RegExp) => fenetre(p).getByRole("button", { name: nom, ...(typeof nom === "string" ? { exact: true } : {}) });
-export const montrer = async (p: Page, nom: "sauvegarde" | "reprise") => { await essai(p, `(etat.fenetre = "${nom}", null)`); await fenetre(p).waitFor(); };
+/** L'évènement de fermeture d'une fenêtre arrive un peu après sa disparition et la refermerait : personne ne rouvre aussi vite. */
+export async function montrer(p: Page, nom: "sauvegarde" | "reprise"): Promise<void> {
+  await bientot(async () => { await essai(p, `(etat.fenetre = "${nom}", null)`); await p.waitForTimeout(150); return (await fenetre(p).count()) === 1; }, `fenêtre « ${nom} »`);
+}
 export async function bientot(f: () => Promise<boolean>, quoi: string): Promise<void> { for (let i = 0; i < 100; i++) { if (await f()) return; await new Promise((r) => { setTimeout(r, 50); }); } assert.fail(quoi); }
 export const net = (t: string): string => t.replace(/[\u00a0\u202f\s]+/g, " ").trim();
 export const auFoyer = (p: Page) => p.evaluate(() => (document.activeElement?.getAttribute("aria-label") ?? document.activeElement?.textContent ?? "").replace(/\s+/g, " ").trim());

@@ -5,7 +5,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { spawn, spawnSync, type ChildProcess } from "node:child_process";
-import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { copyFileSync, existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -18,11 +18,11 @@ async function pilote(methode: string, chemin: string, corps?: unknown): Promise
   if (!r.ok) throw new Error(JSON.stringify(j.value));
   return j.value;
 }
-async function avecFenetre<T>(donnees: string, faire: (js: (code: string) => Promise<unknown>, photo: (f: string) => Promise<void>) => Promise<T>): Promise<T> {
+async function avecFenetre<T>(donnees: string, faire: (js: (code: string) => Promise<unknown>, photo: (f: string) => Promise<void>) => Promise<T>, args: readonly string[] = []): Promise<T> {
   const p: ChildProcess = spawn("WebKitWebDriver", [`--port=${PORT}`], { env: { ...process.env, XDG_DATA_HOME: donnees, WEBKIT_DISABLE_COMPOSITING_MODE: "1", TAURI_AUTOMATION: "true", TAURI_WEBVIEW_AUTOMATION: "true" }, stdio: "ignore" });
   try {
     await attendre(700);
-    const s = (await pilote("POST", "/session", { capabilities: { alwaysMatch: { "webkitgtk:browserOptions": { binary: binaire, args: [] } } } })) as { sessionId: string };
+    const s = (await pilote("POST", "/session", { capabilities: { alwaysMatch: { "webkitgtk:browserOptions": { binary: binaire, args } } } })) as { sessionId: string };
     const js = (code: string) => pilote("POST", `/session/${s.sessionId}/execute/sync`, { script: code, args: [] });
     try { return await faire(js, async (f) => writeFileSync(f, Buffer.from((await pilote("GET", `/session/${s.sessionId}/screenshot`)) as string, "base64"))); }
     finally { await pilote("DELETE", `/session/${s.sessionId}`).catch(() => undefined); }
@@ -94,5 +94,44 @@ test("un mois entier : compléter, valider, salaire, clôture ; tout est là apr
       await cliquer(js, "Ouvrir la saisie"); await cliquer(js, "Mois précédent"); await jusqua(js, `${TEXTE}.includes('clôturé')`); await cliquer(js, "Bilan"); await jusqua(js, `${TEXTE}.includes('est clôturé')`);
       assert.equal(String(await js(`return ${equation}`)), bilan);
     });
+  } finally { rmSync(donnees, { recursive: true, force: true }); }
+});
+
+/**
+ * Lot 9. En mise au point seulement, « essai-choix.txt » répond à la place de la boîte de dialogue.
+ * Le double-clic pendant que le logiciel est ouvert demande une session D-Bus : dbus-run-session -- xvfb-run -a npm run test:fenetre
+ */
+test("copie, restauration, base abîmée, double-clic : dans la vraie fenêtre", async () => {
+  const donnees = mkdtempSync(join(tmpdir(), "abassmat-copie é ")), ici = join(donnees, "fr.abassmat.logiciel"), cle = join(donnees, "clé"), copie = join(cle, "Ma copie.abbmat"), photos = process.env["PHOTOS"];
+  const invoquer = "window.__TAURI_INTERNALS__.invoke", prenom = (n: string) => `${TEXTE}.includes(${JSON.stringify(n)})`, sauvegarde = "document.querySelector('header button[aria-label*=\"Sauvegarde\"], header button[title*=\"Sauvegarde\"]') ?? [...document.querySelectorAll('button')].find(b=>/sauvegarde/i.test(b.getAttribute('aria-label')||b.textContent))";
+  mkdirSync(ici); mkdirSync(cle);
+  try {
+    await avecFenetre(donnees, async (js, photo) => {
+      await cliquer(js, "Charger l'exemple"); await jusqua(js, prenom("Sylvie"));
+      // Une vraie photo de fiche, posée par la commande du logiciel.
+      await js(`window.fait=0; const o=new Uint8Array(400000).fill(7); o.set([255,216,255]); ${invoquer}('ecrire_photo', o, {headers:{'x-photo':JSON.stringify({annee:2026,mois:1,face:'recto',modifieLe:'2026-02-01T00:00:00.000Z'})}}).then(()=>{window.fait=1})`); await jusqua(js, "window.fait");
+      writeFileSync(join(ici, "essai-choix.txt"), cle); await js(`(${sauvegarde}).click()`); await cliquer(js, "Faire une copie"); await jusqua(js, prenom("Copie faite et vérifiée."));
+      const [nom] = readdirSync(cle); assert.match(nom ?? "", /^AB'assmat Sylvie \d{4}-\d\d-\d\d\.abbmat$/); assert.equal(readdirSync(cle).length, 1); copyFileSync(join(cle, nom ?? ""), copie); if (photos) await photo(join(photos, "fenetre-copie.png"));
+      assert.ok(!String(await js(`return ${TEXTE}`)).includes(donnees), "aucun chemin à l'écran");
+      // Tout change, puis la copie revient.
+      await js(`window.fait=0; ${invoquer}('ecrire_identite',{identite:{prenom:'Autre',nom:'',employeur:''}}).then(()=>${invoquer}('supprimer_photo',{annee:2026,mois:1,face:'recto'})).then(()=>{window.fait=1})`); await jusqua(js, "window.fait");
+      writeFileSync(join(ici, "essai-choix.txt"), copie); await cliquer(js, "Ouvrir une copie"); await jusqua(js, prenom("Ouvrir cette copie ?")); if (photos) await photo(join(photos, "fenetre-ouvrir.png")); await cliquer(js, "Remplacer par cette copie"); await jusqua(js, prenom("La copie est ouverte."));
+      await js(`window.n=-1; ${invoquer}('lister_photos').then((l)=>{window.n=l.length})`); await jusqua(js, "window.n===1");
+      await cliquer(js, "Revenir aux données d'avant"); await jusqua(js, prenom("Les données d'avant sont remises.")); await jusqua(js, prenom("Autre")); await cliquer(js, "Remettre la copie"); await jusqua(js, prenom("La copie est ouverte.")); await cliquer(js, "Terminer");
+      for (const c of ["plugin:dialog|open", "plugin:dialog|save", "plugin:fs|read_file"]) { await js(`window.refus=null; ${invoquer}(${JSON.stringify(c)},{options:{}}).then(()=>{window.refus='ouvert'},()=>{window.refus='fermé'})`); await jusqua(js, "window.refus"); assert.equal(await js("return window.refus"), "fermé", c); }
+      if (process.env["DBUS_SESSION_BUS_ADDRESS"]) {
+        const second = spawnSync(binaire, [copie], { env: { ...process.env, XDG_DATA_HOME: donnees }, timeout: 20_000 }); assert.equal(second.status, 0, "le second logiciel rend la main");
+        await jusqua(js, prenom("Ouvrir cette copie ?")); assert.ok(await js(`return ${TEXTE}.includes('Ma copie.abbmat')`)); await cliquer(js, "Annuler"); await js("document.querySelector('dialog[open] [aria-label=Fermer]')?.click()"); console.log("double-clic, logiciel ouvert : fait");
+      } else console.log("pas de session D-Bus : double-clic, logiciel ouvert, non essayé");
+    });
+    assert.ok(!existsSync(join(ici, "provisoire")), "fichiers de travail effacés à la fermeture");
+    // Logiciel fermé : le fichier arrive en argument, et rien n'est remplacé sans confirmation. Ici la base est abîmée.
+    const base = join(ici, "donnees.sqlite"), o = readFileSync(base); o.fill(0xa5, 4096, 40_960); writeFileSync(base, o);
+    await avecFenetre(donnees, async (js, photo) => {
+      await jusqua(js, prenom("Ouvrir cette copie ?")); await jusqua(js, prenom("Les données n'ont pas pu être ouvertes")); if (photos) await photo(join(photos, "fenetre-arret.png")); assert.ok(readFileSync(base).equals(o), "base abîmée intacte");
+      await cliquer(js, "Ouvrir cette copie"); await jusqua(js, prenom("La copie est ouverte.")); await cliquer(js, "Terminer"); await jusqua(js, prenom("Sylvie"));
+    }, [copie]);
+    assert.ok(readdirSync(ici).some((n) => /^donnees-abimees-\d+\.sqlite$/.test(n) && readFileSync(join(ici, n)).equals(o)), "le fichier abîmé est gardé de côté");
+    await avecFenetre(donnees, async (js) => { await jusqua(js, prenom("Sylvie")); });
   } finally { rmSync(donnees, { recursive: true, force: true }); }
 });
