@@ -1,10 +1,12 @@
 <script lang="ts">
   import { Etiquette, Repliable } from "../../composants/index.ts";
   import { majuscule, montant, nomMois, pluriel } from "../../formats.ts";
+  import PhotosLaissees from "./PhotosLaissees.svelte";
   import type { RepriseEnCours } from "./reprise.svelte.ts";
   const { r }: { r: RepriseEnCours } = $props();
   const annees = $derived(r.comparaison), change = $derived(annees.some((a) => a.lignes.some((l) => l.nouveau !== null && l.nouveau !== l.ancien)));
   const gardes = $derived(r.ecarts.some((e) => e.type === "mois" && !r.anciens.has(e)));
+  const aucune = $derived(r.sansPhotos("aucune"));
   const n = $derived(r.photos), retirees = $derived(r.photosASupprimer.length);
   const enfants = $derived(r.plan?.reprise.compteRendu.enfants ?? 0), avertissements = $derived(r.avertissements);
 </script>
@@ -15,7 +17,8 @@
   <p><b>{pluriel(n.figees.length, "photo différente", "photos différentes")} sur une année déclarée ici : rien n'y change.</b> {n.figees.map((p) => `${majuscule(nomMois(p.mois))} ${p.annee}, ${p.face}`).join(" ; ")}.</p>
 {/if}
 {#if retirees}<p>{pluriel(retirees, "photo sera supprimée", "photos seront supprimées")} ici, comme dans l'ancien outil.</p>{/if}
-{#if r.sansPhotosDit}<p>Aucune photo pour {r.tri.sansPhotos.join(", ")} : réponse donnée, il n'y en a pas dans l'ancien outil.</p>{/if}
+{#if aucune.length}<p>Aucune photo pour {aucune.join(", ")} : réponse donnée, il n'y en a pas dans l'ancien outil.</p>{/if}
+<PhotosLaissees {r} />
 {#if n.dejaIci.length}<p class="doux">{pluriel(n.dejaIci.length, "photo déjà ici", "photos déjà ici")}.</p>{/if}
 {#if n.dejaDecidees}<p class="doux">{pluriel(n.dejaDecidees, "photo laissée", "photos laissées")} comme décidé à la reprise précédente.</p>{/if}
 {#if n.plusRecentesIci}<p class="doux">{pluriel(n.plusRecentesIci, "photo plus récente ici, gardée", "photos plus récentes ici, gardées")}.</p>{/if}
