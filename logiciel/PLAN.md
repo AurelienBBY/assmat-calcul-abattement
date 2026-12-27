@@ -108,17 +108,20 @@ Les lots 4 et 5 se ressemblent : la fiche du jour appartient au lot 4, le lot 5 
 | 4. Saisie semaine | Fait, contrôlé, corrigé |
 | 5. Tableau, jour par jour, absences | Fait, contrôlé, corrigé |
 | 6. Salaire, bilan, photos | Fait, contrôlé, corrigé |
-| 7. Accueil, années, déclaration | Fait, contrôlé ; corrections en cours |
-| 8. Première ouverture, paramètres | Fait, contrôlé ; corrections en cours |
-| 9. Reprise de l'ancien outil, copies | Fait, contrôlé ; corrections en cours |
+| 7. Accueil, années, déclaration | Fait, contrôlé, corrigé |
+| 8. Première ouverture, paramètres | Fait, contrôlé, corrigé |
+| 9. Reprise de l'ancien outil, copies | Fait, contrôlé, corrigé |
 | 10 à 12 (PDF, aide, installation) | À faire |
 
-**Prochaine action** : assembler les corrections de la vague 3 (branches `logiciel-lot-7`, `-8`, `-9`), refaire tous les essais, puis point d'arrêt C : essai de la reprise par le propriétaire, avec ses vraies copies, sur son ordinateur.
+**Prochaine action** : point d'arrêt C, essai par le propriétaire, sur son ordinateur, avec ses vraies copies. Avant : garder une copie du dossier de l'ancien outil. Après : comparer années, mois et photos. Puis vague 4 (lots 10, 11, 12), sur accord.
 
 ### À ne pas oublier
-- **Photos de l'ancien outil** : « Choisir le dossier » n'écrit que les années. Le fichier de photos n'est écrit que si une photo change ensuite. Le jour du passage, vérifier que toutes les photos sont là avant d'abandonner l'ancien outil.
+- **Structure de la base gelée** : 001.sql et 002.sql ne changent plus jamais. Tout ajout passe par 003.sql.
+- **Règle absolue de la reprise** : aucune consigne, aucun fichier posé ne doit pouvoir supprimer ou remplacer par plus ancien quoi que ce soit dans l'ancien outil.
+- **iPhone** : une photo qui n'est que sur le téléphone ne peut pas être reprise sans risque ; elle s'ajoute à la main.
+- **Déclarant 1 ou 2** : le choix n'est gardé que pour la séance.
 - **SMIC du jour : confirmé** (BOFiP BOI-RSA-CHAMP-10-20-10, remarque après le § 490). L'ancien outil garde celui de janvier : abattement trop bas quand le SMIC monte en cours d'année.
-- **Repas fournis par les parents : imposables**, compris dans le « reçu » (même texte, § 460). 5,45 € par jour en 2025 (dépliant DGFiP GP 176). 2026 : 5,50 €, à confirmer sur une source officielle.
+- **Repas fournis par les parents : imposables**, compris dans le « reçu » (même texte, § 460). 5,45 € par jour en 2025 (dépliant DGFiP GP 176). 2026 : 5,50 €. Se saisit par année dans les Paramètres.
 - **Au printemps** : revérifier les cases de la déclaration (1AJ/1BJ, 1GA/1HA) et la marche à suivre en ligne et sur papier, dans la brochure de l'année.
 - **Heures supplémentaires exonérées** (1GH/1HH) : vérifier sur une vraie fiche si le net imposable les exclut déjà.
 - **Lot 12** : essayer sur de vraies machines le double-clic sur une copie, les fenêtres de choix de fichier, l'antivirus et une clé USB.
