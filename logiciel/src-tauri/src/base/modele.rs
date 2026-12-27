@@ -136,7 +136,7 @@ impl FromSql for DateIso {
     }
 }
 
-/// Nombre de jours de RTT ; les demi-journées sont possibles.
+/// Ancien réglage des RTT, seulement conservé ; les demi-journées étaient possibles.
 #[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize)]
 #[serde(try_from = "f64")]
 pub struct NombreJours(f64);

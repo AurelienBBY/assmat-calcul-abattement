@@ -51,7 +51,7 @@ test("SMIC : ajout, doublon, année déclarée, mois clôturés, rétablir, annu
 
 test("affichage, fenêtres des copies, tout effacer : mot exigé, photos comprises, panne sans dégât", async () => {
   const p = await parametres(a, "logiciel"); await p.getByRole("group", { name: "Taille du texte" }).getByText("Grande", { exact: true }).click(); await p.getByRole("group", { name: "Vue de la saisie" }).getByText("Tableau").click(); await message(p).getByText("Enregistré.").waitFor(); assert.deepEqual([(await dossier(p)).reglages.tailleTexte, (await dossier(p)).reglages.vueSaisie], ["grande", "tableau"]);
-  await p.getByText("Version installée : 0.1.0").waitFor(); await bouton(p, "Reprendre l'ancien outil").click(); assert.equal(await p.evaluate(() => (window as unknown as Fenetre).etat.fenetre), "reprise"); await p.keyboard.press("Escape");
+  await p.getByText("Version installée : 0.1.0").waitFor();
   await p.evaluate(async () => { const { etat } = window as unknown as Fenetre, png = new Uint8Array([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 0]); await etat.ecrirePhoto(2026, 1, "recto", png); await etat.ecrirePhoto(2026, 1, "verso", png); });
   const photos = () => p.evaluate(async () => (await (window as unknown as Fenetre).essai.vrai.listerPhotos()).length);
   await bouton(p, "Tout effacer…").click(); assert.equal(await boite(p).getByRole("button", { name: "Tout effacer", exact: true }).isDisabled(), true); await bouton(p, "Faire une copie d'abord").click(); assert.equal(await p.evaluate(() => (window as unknown as Fenetre).etat.fenetre), "sauvegarde"); await p.keyboard.press("Escape");

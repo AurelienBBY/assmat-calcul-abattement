@@ -7,7 +7,8 @@ const accueil = async (derniere: string) => {
   const p = await a.ouvrir();
   return p.evaluate(`(async () => {
     const [{ mount }, App, { Etat }, { stockageMemoire }, { dossierExemple }] = await Promise.all(["/node_modules/svelte/src/index-client.js","/src/ui/App.svelte","/src/ui/etat.svelte.ts","/src/stockage/memoire.ts","/src/exemple/exemple.ts"].map((f) => import(f)));
-    const d = dossierExemple("2027-01-05"), etat = new Etat(stockageMemoire(d), () => new Date("2027-01-05T10:12:00"), { derniere: async () => (${derniere}), demandee: async () => null, surDemande: () => () => {} });
+    // De vraies données : l'exemple, lui, n'a pas de rappel.
+    const d = JSON.parse(JSON.stringify(dossierExemple("2027-01-05")).replaceAll("exemple-", "enfant-")), etat = new Etat(stockageMemoire(d), () => new Date("2027-01-05T10:12:00"), { derniere: async () => (${derniere}), demandee: async () => null, surDemande: () => () => {} });
     document.body.innerHTML = "<div id=x></div>"; mount(App.default, { target: document.getElementById("x"), props: { etat } });
     await new Promise((r) => setTimeout(r, 900));
     const e = new DragEvent("drop", { cancelable: true, bubbles: true }); document.body.dispatchEvent(e);

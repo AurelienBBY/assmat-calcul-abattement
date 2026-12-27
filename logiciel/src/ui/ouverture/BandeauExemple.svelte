@@ -1,13 +1,11 @@
 <script lang="ts">
   /** Sous l'en-tête de toutes les pages tant que les données sont celles de l'exemple. */
-  import { vivants } from "../../core/contexte.ts";
   import { dossierVide } from "../../core/modele.ts";
   import { Bouton, Fenetre, peutQuitter } from "../composants/index.ts";
   import type { Etat } from "../etat.svelte.ts";
-  import { enumerer } from "../parametres/enfant.ts";
+  import { changements } from "./changements.ts";
   const { etat }: { etat: Etat } = $props();
-  let demande = $state(false), enCours = $state(false), bande: HTMLElement | undefined = $state();
-  const ajoutes = $derived(vivants(etat.dossier.enfants).filter((e) => !e.id.startsWith("exemple-")).map((e) => e.prenom));
+  let demande = $state.raw<readonly string[] | null>(null), enCours = $state(false), bande: HTMLElement | undefined = $state();
 
   // Collé sous l'en-tête, dont la hauteur change avec la taille du texte et la largeur ; une fenêtre basse les laisse défiler tous les deux.
   $effect(() => {
@@ -17,13 +15,18 @@
     return () => { garde.disconnect(); window.removeEventListener("resize", caler); };
   });
 
+  /** Intact, il se quitte tout de suite. Modifié, il peut contenir de vraies saisies : rien ne permettrait de les retrouver. */
+  function demander(): void {
+    if (!peutQuitter()) return;
+    const l = changements(etat.dossier, etat.photos.length); if (l.length) demande = l; else void quitter();
+  }
   async function quitter(): Promise<void> {
     if (enCours) return;
     enCours = true;
     try {
       await etat.terminer();
-      for (const p of etat.photos) if (!(await etat.supprimerPhoto(p.annee, p.mois, p.face))) { demande = false; return; }
-      demande = false; // `toutEffacer` ne convient pas : il détruirait aussi de vraies données mises de côté avant l'exemple
+      for (const p of etat.photos) if (!(await etat.supprimerPhoto(p.annee, p.mois, p.face))) { demande = null; return; }
+      demande = null; // `toutEffacer` ne convient pas : il détruirait aussi de vraies données mises de côté avant l'exemple
       if (await etat.remplacer({ ...dossierVide(), reglages: etat.dossier.reglages })) etat.aller("accueil");
     } finally { enCours = false; }
   }
@@ -31,18 +34,21 @@
 
 <section class="exemple" aria-label="Exemple" bind:this={bande}>
   <span><b>Exemple :</b> données inventées</span>
-  <button type="button" aria-haspopup="dialog" onclick={() => { if (peutQuitter()) demande = true; }}>Quitter l'exemple</button>
+  <button type="button" onclick={demander}>Quitter l'exemple</button>
 </section>
-<Fenetre ouverte={demande} titre="Quitter l'exemple ?" onfermer={() => { if (!enCours) demande = false; }}>
-  <p>L'exemple est effacé, avec tout ce qui y a été changé ou ajouté. La première ouverture revient, avec ce qui y était déjà tapé.</p>
-  {#if ajoutes.length}<p><b>{enumerer(ajoutes)}</b> {ajoutes.length > 1 ? "ont été ajoutés" : "a été ajouté"} pendant l'essai : {ajoutes.length > 1 ? "leurs jours seront effacés" : "ses jours seront effacés"} aussi.</p>{/if}
+<Fenetre ouverte={demande !== null} titre="L'exemple a été modifié" onfermer={() => { if (!enCours) demande = null; }}>
+  <p>Quitter l'exemple efface aussi ce qui y a été ajouté ou changé :</p>
+  <ul>{#each demande ?? [] as l (l)}<li>{l}</li>{/each}</ul>
+  <p><b>Ces données ne pourront pas être retrouvées.</b> Si certaines sont vraies, faire une copie d'abord.</p>
   {#snippet pied()}
-    <Bouton disabled={enCours} onclick={() => { demande = false; }}>Rester dans l'exemple</Bouton>
-    <Bouton genre="principal" disabled={enCours} onclick={() => { void quitter(); }}>Quitter l'exemple</Bouton>
+    <Bouton icone="disquette" disabled={enCours} onclick={() => { demande = null; etat.fenetre = "sauvegarde"; }}>Faire une copie d'abord</Bouton>
+    <Bouton disabled={enCours} onclick={() => { demande = null; }}>Annuler</Bouton>
+    <Bouton disabled={enCours} onclick={() => { void quitter(); }}>Tout effacer et quitter</Bouton>
   {/snippet}
 </Fenetre>
 
 <style>
+  ul{ margin: 0; padding-left: 1.2rem; }
   .exemple{ position: sticky; top: 0; z-index: 19; display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 0 1rem; padding: 0 1.2rem; background: var(--plein); color: var(--sur-plein); font-size: var(--t-petit); }
   button{ min-height: 44px; padding: 0 .6rem; border: 0; border-radius: var(--r-petit); background: transparent; color: inherit; font-weight: 700; text-decoration: underline; text-underline-offset: .2em; }
   button:hover{ background: rgb(255 255 255 / .16); }

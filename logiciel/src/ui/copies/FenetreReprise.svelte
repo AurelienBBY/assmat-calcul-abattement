@@ -29,7 +29,8 @@
 </script>
 
 {#snippet pied()}
-  {#if r.etape === "resultat"}
+  {#if r.exemple}<Bouton genre="principal" onclick={fermer}>Fermer</Bouton>
+  {:else if r.etape === "resultat"}
     <Bouton onclick={() => { etat.fenetre = "sauvegarde"; }}>Faire une copie</Bouton>
     <Bouton genre="principal" onclick={fermer}>Terminer</Bouton>
   {:else}
@@ -47,7 +48,10 @@
   <h3 class="lecteur" tabindex="-1" bind:this={titre}>{TITRES[r.etape]}</h3>
   <p class="travail" role="status">{r.travail}</p>
   <p class="alerte" role="alert">{r.erreur}</p>
-  {#if r.etape === "fichiers"}<Fichiers {r} />
+  {#if r.exemple}
+    <p><b>L'exemple est encore là.</b> Ses données inventées ne doivent pas se mêler aux vraies.</p>
+    <p>Fermer cette fenêtre, puis choisir « Quitter l'exemple », en haut de l'écran. La reprise est proposée juste après.</p>
+  {:else if r.etape === "fichiers"}<Fichiers {r} />
   {:else if r.etape === "declarees"}
     <p>L'ancien outil ne dit pas dans sa copie quelles années sont déjà déclarées aux impôts. Cocher celles qui le sont : leurs montants ne changeront pas.</p>
     <div>{#each r.aDemander as a (a)}<Case texte={`${a} : déjà déclarée`} cochee={r.declarees.has(a)} desactive={occupee} onchange={(v) => { r.declarer(a, v); }} />{/each}</div>

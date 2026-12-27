@@ -12,7 +12,8 @@
   import { viser } from "../parametres/viser.ts";
   import { bouleverser } from "../saisie/jour/clics.ts";
   import { brouillonVide, ETAPES, garderBrouillon, lireBrouillon, moisPossibles, oublierBrouillon, type Brouillon, type EtapeOuverture } from "./brouillon.ts";
-  import { aReprendre, departDe, dossierOuvert } from "./terminer.ts";
+  import { signalerBrouillon } from "./signaler.svelte.ts";
+  import { departDe, dossierOuvert } from "./terminer.ts";
 
   const { etat }: { etat: Etat } = $props();
   const TITRES: Record<EtapeOuverture, string> = { identite: "Assistante maternelle", enfants: "Enfants accueillis", depart: "Mois de départ", affichage: "Affichage", verification: "Vérification" };
@@ -83,9 +84,9 @@
   }
   /** Le brouillon reste de côté : il revient quand on quitte l'exemple. */
   function essayer(): void { bouleverser(); encours = true; void etat.remplacer({ ...dossierExemple(aujourdhui), reglages: etat.dossier.reglages }); etat.aller("accueil"); }
-  // Une reprise ou une copie a rempli le logiciel : ce qui était tapé attend dans les Paramètres (`EnAttente`).
-  // Après coup seulement : pendant le démontage, Svelte rend encore les valeurs d'avant.
-  $effect(() => () => { const b0 = untrack(() => b); if (!encours) void tick().then(() => { if (!etat.vide && !etat.message && aReprendre(b0, etat.dossier, etat.contexte, () => crypto.randomUUID() as Id)) etat.message = { texte: "La première ouverture commencée se retrouve dans les Paramètres." }; }); });
+  // Après une reprise ou une copie, ce qui était tapé attend dans les Paramètres (`EnAttente`). `etat` pris à part : une fois l'écran démonté, ses propriétés ne se lisent plus.
+  const e = untrack(() => etat);
+  $effect(() => () => { if (!encours) signalerBrouillon(e); });
   function clavier(e: KeyboardEvent): void {
     if (e.key !== "Enter" || e.defaultPrevented || !(e.target instanceof HTMLInputElement) || e.target.type !== "text") return;
     e.preventDefault(); if (etape === "enfants" && formulaire && commenceEnfant(formulaire.enfant)) void ajouter(); else continuer();
