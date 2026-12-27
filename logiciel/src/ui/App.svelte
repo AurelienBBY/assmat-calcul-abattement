@@ -8,6 +8,7 @@
   import Parametres from "./pages/Parametres.svelte";
   import Saisie from "./pages/Saisie.svelte";
   import Annees from "./pages/Annees.svelte";
+  import OuvrirCopie from "./copies/OuvrirCopie.svelte";
   import FenetreReprise from "./copies/FenetreReprise.svelte";
   import FenetreSauvegarde from "./copies/FenetreSauvegarde.svelte";
   import PremiereOuverture from "./ouverture/PremiereOuverture.svelte";
@@ -24,7 +25,10 @@
   onMount(() => {
     void etat.ouvrir();
     const minute = setInterval(() => { etat.relireHeure(); }, 60_000);
-    return () => clearInterval(minute);
+    // Un fichier lâché à côté d'une zone prévue remplacerait la page.
+    const bloquer = (e: DragEvent): void => { if (!e.defaultPrevented) { e.preventDefault(); if (e.dataTransfer) e.dataTransfer.dropEffect = "none"; } };
+    window.addEventListener("dragover", bloquer); window.addEventListener("drop", bloquer);
+    return () => { clearInterval(minute); window.removeEventListener("dragover", bloquer); window.removeEventListener("drop", bloquer); };
   });
 
   // Écran d'arrêt, puis retour : le bouton pressé a disparu, le clavier et la lecture repartent du titre.
@@ -57,6 +61,7 @@
       <div class="choix">
         <Bouton genre="principal" onclick={() => { void etat.ouvrir(); }}>Réessayer</Bouton>
         {#if etat.blocage.code === "donnees-disparues"}<Bouton onclick={() => { zero = true; }}>Repartir de zéro</Bouton>{/if}
+        <OuvrirCopie {etat} />
       </div>
     </Carte>
   </main>

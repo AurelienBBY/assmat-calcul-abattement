@@ -4,6 +4,8 @@
   import CarteEssai from "../CarteEssai.svelte";
   import type { Etat } from "../etat.svelte.ts";
   import { de, duree, majuscule, moisAnnee, montant, nomMois, pluriel } from "../formats.ts";
+  import type { CopieFaite } from "../../stockage/copies.ts";
+  import { rappelCopie } from "../../stockage/rappel.ts";
   import Points from "../accueil/Points.svelte";
   import { phraseDe, pointsDe, tacheDe } from "../accueil/lecture.ts";
   import { accueilDe, anneeEnCours, barre, lignes, moisDe } from "../annees/lecture.ts";
@@ -13,7 +15,11 @@
   const prenom = $derived(etat.dossier.prenom.trim()), voeux = $derived(etat.instant.getMonth() === 0 && etat.instant.getDate() <= 15);
   const salut = $derived(`${soir ? "Bonsoir" : "Bonjour"}${prenom ? ` ${prenom}` : ""}${voeux ? `${prenom ? "," : ""} et bonne année` : ""}`);
 
-  const a = $derived(accueilDe(etat)), tache = $derived(tacheDe(etat, a)), points = $derived(pointsDe(etat, a, tache)), r = $derived(a.resume);
+  /** Dernière copie, relue quand la fenêtre Sauvegarde se ferme ; undefined : pas encore connue, aucun rappel. */
+  let derniere = $state.raw<CopieFaite | null | undefined>(undefined);
+  $effect(() => { if (etat.fenetre === null) etat.copies?.derniere().then((c) => { derniere = c; }, () => { derniere = undefined; }); });
+  const a = $derived(accueilDe(etat)), tache = $derived(tacheDe(etat, a)), points = $derived(pointsDe(etat, a, tache)), rappel = $derived(derniere === undefined ? null : rappelCopie(etat.dossier, etat.photos, derniere, etat.contexte.maintenant)), r = $derived(a.resume);
+  const aFaire = $derived(rappel ? [...points.aFaire, { cle: "copie", titre: "Copie de sauvegarde", detail: rappel.genre === "jamais" ? "Aucune copie pour l'instant" : `La dernière date de ${rappel.jours} jours`, bouton: "Faire une copie", aller: () => { etat.fenetre = "sauvegarde"; } }] : points.aFaire);
   const titre = $derived(tache.type === "mois" ? majuscule(moisAnnee(tache.mois.annee, tache.mois.mois)) : tache.type === "declarer" ? `Année ${tache.annee} complète` : tache.type === "completer" ? `Année ${tache.annee} à compléter` : tache.type === "enfants" ? "Bienvenue" : "Saisie à jour");
   const suite = $derived(tache.type === "mois" ? tache.etapes.find((e) => !e.faite) : undefined);
   const an = $derived(anneeEnCours(etat)), ici = $derived(Number(etat.contexte.aujourdhui.slice(5, 7))), courant = $derived(moisDe(etat, an, ici));
@@ -45,7 +51,7 @@
 <div class="contenu">
   <div class="deux">
     <Carte titre="Points à traiter">
-      {#if points.aFaire.length}<Points points={points.aFaire} />{:else}<p class="doux">Aucun point en attente.</p>{/if}
+      {#if aFaire.length}<Points points={aFaire} />{:else}<p class="doux">Aucun point en attente.</p>{/if}
       {#if points.facultatifs.length}
         <div class="facultatif"><h3>Facultatif</h3><Points points={points.facultatifs} /></div>
       {/if}
