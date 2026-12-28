@@ -5,13 +5,14 @@ import type { Atelier, Options } from "./atelier.ts";
 import { repos } from "./atelier.ts";
 
 export interface Fenetre {
-  etat: { dossier: Dossier; page: string; fenetre: string | null; vide: boolean; photos: readonly unknown[]; saisie: { annee: number; numero: number }; versParametres(p: string): void; aller(p: string): void; enregistre(): Promise<void>; terminer(): Promise<void>; remplacer(d: Dossier): Promise<boolean>; ecrirePhoto(a: number, m: number, f: string, c: Uint8Array): Promise<boolean> };
+  etat: { dossier: Dossier; page: string; fenetre: string | null; vide: boolean; photos: readonly unknown[]; saisie: { annee: number; numero: number }; versParametres(p: string): void; aller(p: string): void; enregistre(): Promise<void>; enregistrer(d: Dossier, f: (s: { ecrireModules(l: Dossier["modules"]): Promise<void> }) => Promise<void>): Promise<boolean>; terminer(): Promise<void>; remplacer(d: Dossier): Promise<boolean>; ecrirePhoto(a: number, m: number, f: string, c: Uint8Array): Promise<boolean> };
   essai: { pannes: string[]; vrai: { lireDossier(): Promise<Dossier>; listerPhotos(): Promise<readonly unknown[]> }; abattement(a: number, m: number): number; core: Record<string, (...a: never[]) => unknown> };
 }
 export type Partie = "personne" | "enfants" | "absences" | "smic" | "logiciel";
 export async function parametres(a: Atelier, partie: Partie, o: Options = {}): Promise<Page> {
   const p = await a.ouvrir({ reduit: true, ...o, taille: "normale", chemin: "/tests-ui/lot8.html" });
-  await p.evaluate(([x, t]) => { const e = (window as unknown as Fenetre).etat; e.dossier = { ...e.dossier, reglages: { ...e.dossier.reglages, tailleTexte: t } }; e.versParametres(x); }, [partie, o.taille ?? "normale"] as const);
+  // Repas et salaire majoré : montrés seulement avec leur module, essayé dans lot13.test.ts.
+  await p.evaluate(async ([x, t]) => { const e = (window as unknown as Fenetre).etat, modules = [...e.dossier.modules, ...["salaire-majore", "repas-fournis"].map((id) => ({ id, actif: true, reglages: null }))]; await e.enregistrer({ ...e.dossier, modules }, (s) => s.ecrireModules(modules)); e.dossier = { ...e.dossier, reglages: { ...e.dossier.reglages, tailleTexte: t } }; e.versParametres(x); }, [partie, o.taille ?? "normale"] as const);
   await p.getByRole("heading", { level: 1, name: "Paramètres" }).waitFor(); await repos(p); return p;
 }
 export const premiere = (a: Atelier, o: Options = {}): Promise<Page> => a.ouvrir({ reduit: true, ...o, chemin: "/tests-ui/lot8.html?vide" });
