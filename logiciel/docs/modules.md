@@ -36,4 +36,4 @@ Une seule personne utilise l'ancien outil et les versions 1 et 2. Elle garde tou
 
 Une nouvelle règle d'heures supplémentaires n'est pas un module : un élément de plus dans `src/modules/heures-sup/regles.ts`.
 
-Les écrans de `semaine`, `jour` et `ancien-outil` sont encore dans `src/ui` ; leur dossier de module les importe. Un essai vérifie que la base ne s'en sert pas.
+Une situation garde ses écrans dans la base, car ils servent au calcul : son `ecrans.ts` dit seulement lesquels elle ouvre (`permet`).
