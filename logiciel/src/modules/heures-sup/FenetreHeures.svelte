@@ -4,7 +4,7 @@
   import { Fenetre } from "../../ui/composants/index.ts";
   import { dateLongue, duree, majuscule, moisAnnee, pluriel } from "../../ui/formats.ts";
   import type { MoisOuvert } from "../../ui/saisie/ouvert.svelte.ts";
-  import { semaineReportee, type Ligne, type Regle } from "./calcul.ts";
+  import { semaineCoupee, type Ligne, type Regle } from "./calcul.ts";
   import { heuresDe, regle } from "./lecture.ts";
   import { enPhrases } from "./regles.ts";
 
@@ -16,7 +16,7 @@
 
 <Fenetre ouverte={ouverte && r !== null} titre={`Heures supplémentaires, ${moisAnnee(ouvert.annee, ouvert.numero)}`} {onfermer}>
   {#if r}
-    {const h = $derived(heuresDe(ouvert, r))} {const reportee = $derived(r.seuilSemaine === null ? null : semaineReportee(ouvert.annee, ouvert.numero))}
+    {const h = $derived(heuresDe(ouvert, r))} {const coupee = $derived(r.seuilSemaine === null ? null : semaineCoupee(ouvert.etat.dossier.mois, ouvert.annee, ouvert.numero))}
     <p><b class="nombre total">{duree(h.duesMinutes)}</b> pour information. {enPhrases(r, duree)}</p>
     {#if h.lignes.length}
       <ul>
@@ -25,7 +25,7 @@
         {/each}
       </ul>
     {:else}<p class="doux">Rien au-delà du seuil.</p>{/if}
-    {#if reportee}<p class="petit doux">La semaine du {dateLongue(reportee)} au {dateLongue(ajouterJours(reportee, 6))} finit le mois suivant : elle y est comptée en entier.</p>{/if}
+    {#if coupee}<p class="petit doux">La semaine du {dateLongue(coupee.lundi)} au {dateLongue(ajouterJours(coupee.lundi, 6))} finit le mois suivant{coupee.ici ? ", où rien n'est encore saisi : elle est comptée ici. Elle passera dans le mois suivant dès qu'il sera commencé." : " : elle y est comptée en entier."}</p>{/if}
     {#if h.incomplets.length}<p class="alerte">{pluriel(h.incomplets.length, "journée")} à l'horaire incomplet, pas encore {h.incomplets.length > 1 ? "comptées" : "comptée"}.</p>{/if}
   {/if}
 </Fenetre>

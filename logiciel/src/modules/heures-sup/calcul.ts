@@ -76,7 +76,8 @@ export interface HeuresSup {
 
 /**
  * Les heures d'un mois. `avant` : seulement les jours strictement avant cette date, sauf dans un mois clôturé ; null : tout.
- * Une semaine à cheval sur deux mois compte en entier dans le mois où elle finit (son dimanche) : aucun texte officiel trouvé ne le précise.
+ * Une semaine à cheval sur deux mois compte en entier dans le mois où elle finit (son dimanche), ou dans celui où elle commence tant que rien
+ * n'est saisi le mois suivant : aucun texte officiel trouvé ne le précise.
  * Avec les deux seuils, une heure déjà comptée dans sa journée ne l'est pas une seconde fois dans la semaine.
  */
 export function heuresDuMois(mois: readonly Mois[], annee: number, numero: number, r: Regle, avant: DateIso | null): HeuresSup {
@@ -92,7 +93,7 @@ export function heuresDuMois(mois: readonly Mois[], annee: number, numero: numbe
     if (duesMinutes) lignes.push({ date: j.date, semaine: null, totalMinutes: Math.max(...comptes.map((c) => c.minutes)), duesMinutes, reunionSeule: comptes.some((c) => c.reunionSeule) });
   }
   const { seuilSemaine } = r;
-  if (seuilSemaine !== null) for (let lundi = lundiDe(premier); ajouterJours(lundi, 6) <= dernier; lundi = ajouterJours(lundi, 7)) {
+  if (seuilSemaine !== null) for (let lundi = lundiDe(premier); ajouterJours(lundi, 6) <= dernier || (lundi <= dernier && semaineCoupee(mois, annee, numero)?.ici); lundi = ajouterJours(lundi, 7)) {
     const siens = lus.filter((j) => lundiDe(j.date) === lundi), totaux = new Map<string, { minutes: number; deja: number }>();
     let date: DateIso | null = null;
     for (const j of siens) {
@@ -111,5 +112,9 @@ export function heuresDuMois(mois: readonly Mois[], annee: number, numero: numbe
 export function heuresDeLAnnee(mois: readonly Mois[], annee: number, r: Regle, avant: DateIso | null, seulementClotures: boolean): number {
   return vivants(mois).filter((m) => m.annee === annee && (m.cloture || (!seulementClotures && commence(m)))).reduce((t, m) => t + heuresDuMois(mois, annee, m.mois, r, m.cloture ? null : avant).duesMinutes, 0);
 }
-/** Dernière semaine du mois, si elle finit le mois suivant : elle n'est pas comptée ici. */
-export function semaineReportee(annee: number, numero: number): DateIso | null { const { dernier } = bornesMois(annee, numero); return jourSemaine(dernier) === 6 ? null : lundiDe(dernier); }
+/** Dernière semaine du mois, si elle finit le mois suivant. `ici` : rien n'est saisi le mois suivant, elle est donc comptée dans celui-ci. */
+export function semaineCoupee(mois: readonly Mois[], annee: number, numero: number): { readonly lundi: DateIso; readonly ici: boolean } | null {
+  const { dernier } = bornesMois(annee, numero); if (jourSemaine(dernier) === 6) return null;
+  const [a, n] = numero === 12 ? [annee + 1, 1] : [annee, numero + 1];
+  return { lundi: lundiDe(dernier), ici: !vivants(mois).some((m) => m.annee === a && m.mois === n && (m.cloture || commence(m))) };
+}

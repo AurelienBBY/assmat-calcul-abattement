@@ -1,5 +1,5 @@
 /** Déclarer, rouvrir, clôturer des mois sans activité. Rien n'est annoncé avant d'être sur l'ordinateur. */
-import { declarerAnnee, rouvrirAnnee } from "../../core/annee.ts";
+import { declarerAnnee, preciserAnnee, rouvrirAnnee } from "../../core/annee.ts";
 import type { Annee, Mois } from "../../core/modele.ts";
 import { tableau, type MessageBref } from "../composants/messages.svelte.ts";
 import type { Etat } from "../etat.svelte.ts";
@@ -27,6 +27,9 @@ export async function declarer(etat: Etat, annee: number): Promise<boolean> {
   return garder(etat, r.annee);
 }
 export const rouvrir = (etat: Etat, annee: number): Promise<boolean> => garder(etat, rouvrirAnnee(reglages(etat, annee), etat.contexte.maintenant));
+
+/** Employeur ou déclarant de cette année-là, quand ils ne sont pas ceux d'aujourd'hui. */
+export const preciser = (etat: Etat, annee: number, r: Parameters<typeof preciserAnnee>[1]): Promise<boolean> => garder(etat, preciserAnnee(reglages(etat, annee), r, etat.contexte.maintenant));
 
 export async function cloturerSansActivite(etat: Etat, annee: number): Promise<number> {
   const neufs = moisSansActivite(etat, annee), d = etat.dossier, cles = new Set(neufs.map((m) => m.mois));

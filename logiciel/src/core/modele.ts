@@ -71,9 +71,9 @@ export interface Annee extends Suivi {
   readonly rtt: { readonly actif: boolean; readonly jours: number | null; readonly du: DateIso; readonly au: DateIso } | null;
   /** Montants au moment de la déclaration : ils font foi, même si le barème ou les calculs changent plus tard. null si l'année n'est pas déclarée. */
   readonly montantsDeclares: { readonly recu: Centimes; readonly abattement: Centimes; readonly resteImposable: Centimes } | null;
-  /** Employeur au moment de la déclaration : la case reportée ne change plus si l'employeur change ensuite. null si l'année n'est pas déclarée. */
+  /** Employeur de cette année-là : noté à la déclaration, gardé si l'année est rouverte, ou noté quand l'employeur change ensuite. null : celui d'aujourd'hui. */
   readonly employeurDeclare: NonNullable<Employeur["type"]> | null;
-  /** De même, la place sur la déclaration ce jour-là. */
+  /** De même, la place sur la déclaration cette année-là. */
   readonly declarantDeclare: Reglages["declarant"] | null;
 }
 

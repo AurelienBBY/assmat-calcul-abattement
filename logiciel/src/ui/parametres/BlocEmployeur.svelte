@@ -11,7 +11,8 @@
   import { pageModule } from "../bibliotheque/page.svelte.ts";
   import ChoixEmployeur from "./ChoixEmployeur.svelte";
   import type { Demande } from "./demande.svelte.ts";
-  import { changerEmployeur, phrasesEmployeur } from "./employeur.ts";
+  import { changerEmployeur } from "./employeur.ts";
+  import { phrasesEmployeur } from "./phrases-employeur.ts";
   import { retirerAnnulation } from "./regler.ts";
   const { etat, demande }: { etat: Etat; demande: Demande } = $props();
   const e = $derived(etat.dossier.ficheEmployeur), fiche = $derived(ficheDe(e.fiche)), choisi = $derived(e.fiche !== null || e.type !== null);

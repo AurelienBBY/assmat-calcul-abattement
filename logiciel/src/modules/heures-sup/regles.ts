@@ -22,7 +22,7 @@ export const REGLES: readonly ReglePrete[] = [
   {
     id: "semaine-45", nom: "Au-delà de 45 h par semaine",
     regle: { seuilJour: null, seuilSemaine: 2700, arrondi: { minutes: 1, sens: "plein" }, reunions: false, duree: "amplitude", par: "enfant" },
-    aVerifier: "Le seuil de 45 h est vérifié. Aucun texte officiel trouvé ne dit comment compter une semaine à cheval sur deux mois : elle est comptée ici en entier dans le mois où elle finit. Le compte est fait enfant par enfant, un contrat par enfant : à comparer avec chaque contrat.",
+    aVerifier: "Le seuil de 45 h est vérifié. Aucun texte officiel trouvé ne dit comment compter une semaine à cheval sur deux mois : elle est comptée ici en entier dans le mois où elle finit, ou dans celui où elle commence si rien n'est saisi le mois suivant. Le compte est fait enfant par enfant, un contrat par enfant : à comparer avec chaque contrat.",
     source: { texte: "Service-public : temps de travail d'une assistante maternelle employée par un particulier", adresse: "https://www.service-public.gouv.fr/particuliers/vosdroits/F838", verifieLe: "2026-12-28" }
   }
 ];

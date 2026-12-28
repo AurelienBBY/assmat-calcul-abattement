@@ -2,7 +2,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
-import { absencesDeLAnnee, poserAbsence, poserAbsenceEnfant, poserRelais, retirerAbsences } from "../src/core/absences.ts";
+import { absencesDeLAnnee, feriesTravailles, poserAbsence, poserAbsenceEnfant, poserRelais, retirerAbsences } from "../src/core/absences.ts";
 import { bilanMois } from "../src/core/bilan.ts";
 import { datesDuMois, estWeekend } from "../src/core/calendrier.ts";
 import { jourDu, type Contexte } from "../src/core/contexte.ts";
@@ -11,6 +11,7 @@ import { accueilsRestants, aFinirEnAvance, cloturer, etatJour, etatSemaines, jou
 import type { Dossier, Enfant, Mois, Semaine } from "../src/core/modele.ts";
 import { bareme } from "../src/core/smic.ts";
 import { absence, annee, c, contexte, D, enfant, geler, ID, jour, mois, present, semaine } from "./maquette.ts";
+import { hasard } from "./ancien.ts";
 import { empreinte, GRAINES, regles } from "./sept-jours.ts";
 
 test("sans horaire de week-end, soixante dossiers au hasard donnent exactement ce qu'ils donnaient avant", async () => {
@@ -83,4 +84,26 @@ test("un samedi ajouté aux horaires : les mois ouverts suivent, un mois clôtur
 test("sept jours sur sept : tous les jours du mois hors fériés", () => {
   const tous = enfant("t", { horaires: [{ du: null, semaine: [H, H, H, H, H, H, H] }] }), ctx = faire([tous], "2026-06-01"), m = preremplir(mois(2026, 5), ctx);
   assert.equal(m.jours.length, datesDuMois(2026, 5).length - 4, "1er, 8, 14 et 25 mai"); assert.ok(etatSemaines(m, ctx).every((s) => s.dates.length <= 7)); assert.deepEqual(manquePourCloturer(m, ctx).map((x) => x.type), ["presences-a-valider", "net-imposable", "indemnites"]);
+});
+
+test("férié travaillé pendant des congés : la présence reste, et elle est signalée", () => {
+  // Le 14 juillet 2026 est un mardi, le 15 août 2026 un samedi, le 1er novembre 2026 un dimanche.
+  const ctx = faire([samedi, lundi], "2026-12-01"), l = ([[7, 14], [8, 15], [11, 1]] as const).map(([n, j]) => { const m = preremplir(mois(2026, n), ctx), date = D(`2026-${String(n).padStart(2, "0")}-${String(j).padStart(2, "0")}`); return { ...m, jours: [...m.jours.filter((x) => x.date !== date), jour(date, [present("lun", H)])].sort((a, b) => (a.date < b.date ? -1 : 1)) }; });
+  assert.deepEqual(feriesTravailles(l, D("2026-07-01"), D("2026-11-30")), ["2026-07-14", "2026-08-15", "2026-11-01"]); assert.deepEqual(feriesTravailles(l, D("2026-07-15"), D("2026-08-14")), []);
+  assert.deepEqual(feriesTravailles(l, D("2026-07-01"), D("2026-07-31"), samedi.id), [], "cet enfant-là n'y était pas"); assert.deepEqual(feriesTravailles(l, D("2026-07-01"), D("2026-07-31"), lundi.id), ["2026-07-14"]);
+  const r = poserAbsence(l, ctx, absence("x", "2026-07-13", "2026-07-17")); assert.ok(r.etat === "posee"); assert.ok(!r.dates.includes(D("2026-07-14"))); assert.equal(jourDu(r.mois[0] as Mois, D("2026-07-14"))?.presences.length, 1);
+});
+
+/** Repris du contrôle des données : mille mois au hasard, tous les jours de la semaine possibles. */
+test("sept jours au hasard : relire valide, un congé se retire sans trace, et l'ordre des gestes ne change rien", () => {
+  const abat = (m: Mois, e: Enfant[]): number => bilanMois(m, annee(m.annee), e, bareme([])).abattement; let conges = 0;
+  for (let g = 1; g <= 1000; g++) {
+    const r = hasard(g), entre = (a: number, b: number) => a + Math.floor(r() * (b - a + 1)), an = entre(2024, 2028), n = entre(1, 12), P = (x: number) => String(x).padStart(2, "0");
+    const enfants = Array.from({ length: entre(1, 3) }, (_, i) => enfant(`c${i}`, { horaires: [{ du: null, semaine: Array.from({ length: 7 }, (_x, j) => (r() < (j > 4 ? .5 : .25) ? null : { arrivee: entre(420, 560), depart: entre(700, 1100) })) as unknown as Semaine }] })), ctx = contexte({ enfants }, `${an + 1}-12-31`), m = preremplir(mois(an, n), ctx); if (!m.jours.length) continue;
+    let relu = m; for (const s of etatSemaines(m, ctx)) { const x = relireSemaine(relu, ctx, s.lundi); assert.ok(x.etat === "relue", `graine ${g}`); relu = x.mois; } assert.equal(relu.presencesValidees, true);
+    const [du, au] = [`${an}-${P(n)}-${P(entre(1, 28))}`, `${an}-${P(n)}-${P(entre(1, 28))}`].sort() as [string, string], p = poserAbsence([m], ctx, absence("a", du, au)); if (p.etat !== "posee") continue;
+    conges++; const q = p.mois[0] ?? m, avec = { ...ctx, absences: [p.absence] }; assert.equal(abat(q, enfants), abat({ ...m, jours: m.jours.filter((j) => j.date < du || j.date > au) }, enfants), `graine ${g}`);
+    assert.deepEqual(absencesDeLAnnee([q], avec, an).flatMap((a) => a.dates).sort(), p.dates); assert.deepEqual((retirerAbsences([q], avec, p.dates, () => ID("n")).mois[0] ?? q).jours, m.jours, `graine ${g}`); assert.equal(abat(preremplir(mois(an, n), avec), enfants), abat(q, enfants), "prévue avant ou posée après");
+  }
+  assert.ok(conges > 700);
 });
