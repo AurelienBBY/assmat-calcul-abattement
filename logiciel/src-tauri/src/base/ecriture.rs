@@ -330,8 +330,8 @@ fn annee(tx: &Transaction, a: &Annee, rang: i64) -> Resultat<()> {
     let (rtt, declares) = (a.rtt.as_ref(), a.montants_declares.as_ref());
     faire(
         tx,
-        "INSERT OR REPLACE INTO annee (annee, rang, declaree, regle_smic, smic_impose_centimes, rtt_jours, rtt_du, rtt_au, modifie_le, supprime_le, rtt_actif, declare_recu_centimes, declare_abattement_centimes, declare_reste_imposable_centimes, forfait_repas_centimes, declare_employeur)
-         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
+        "INSERT OR REPLACE INTO annee (annee, rang, declaree, regle_smic, smic_impose_centimes, rtt_jours, rtt_du, rtt_au, modifie_le, supprime_le, rtt_actif, declare_recu_centimes, declare_abattement_centimes, declare_reste_imposable_centimes, forfait_repas_centimes, declare_employeur, declare_declarant)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
         params![
             a.annee,
             rang,
@@ -348,7 +348,8 @@ fn annee(tx: &Transaction, a: &Annee, rang: i64) -> Resultat<()> {
             declares.map(|d| d.abattement),
             declares.map(|d| d.reste_imposable),
             a.forfait_repas,
-            a.employeur_declare
+            a.employeur_declare,
+            a.declarant_declare
         ],
     )?;
     Ok(())

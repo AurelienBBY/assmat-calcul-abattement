@@ -9,12 +9,13 @@ export const manquePourDeclarer = (mois: readonly Mois[], annee: Annee, ctx: Con
 export function declarerAnnee(mois: readonly Mois[], annee: Annee, ctx: Contexte, bareme: Bareme): { readonly etat: "declaree"; readonly annee: Annee } | { readonly etat: "refuse"; readonly manque: readonly ManqueAnnee[] } {
   if (annee.declaree) return { etat: "declaree", annee };
   const b = bilanAnnee(mois, annee, ctx, bareme), manque = manqueAuBilan(b);
-  return manque.length ? { etat: "refuse", manque } : { etat: "declaree", annee: { ...annee, declaree: true, montantsDeclares: montantsAGarder(b), employeurDeclare: ctx.ficheEmployeur?.type ?? "collectivite", modifieLe: ctx.maintenant } };
+  return manque.length ? { etat: "refuse", manque } : { etat: "declaree", annee: { ...annee, declaree: true, montantsDeclares: montantsAGarder(b), employeurDeclare: ctx.ficheEmployeur?.type ?? "collectivite", declarantDeclare: ctx.reglages?.declarant ?? 1, modifieLe: ctx.maintenant } };
 }
-/** Employeur dont dépend la case du salaire : celui du jour de la déclaration pour une année déclarée, sinon celui d'aujourd'hui. */
-export const employeurDe = (annee: Annee, actuel: Employeur): Employeur["type"] => (annee.declaree ? annee.employeurDeclare ?? "collectivite" : actuel.type);
+/** Ce dont dépendent les cases : pour une année déclarée, ce qui valait ce jour-là ; sinon, les réglages d'aujourd'hui. */
+export const reportDe = (annee: Annee, d: Pick<Dossier, "ficheEmployeur" | "reglages">): { readonly employeur: Employeur["type"]; readonly declarant: 1 | 2 } =>
+  annee.declaree ? { employeur: annee.employeurDeclare ?? "collectivite", declarant: annee.declarantDeclare ?? 1 } : { employeur: d.ficheEmployeur.type, declarant: d.reglages.declarant };
 /** Toute correction devra aussi être faite sur la déclaration. */
-export const rouvrirAnnee = (annee: Annee, maintenant: string): Annee => (annee.declaree ? { ...annee, declaree: false, montantsDeclares: null, employeurDeclare: null, modifieLe: maintenant } : annee);
+export const rouvrirAnnee = (annee: Annee, maintenant: string): Annee => (annee.declaree ? { ...annee, declaree: false, montantsDeclares: null, employeurDeclare: null, declarantDeclare: null, modifieLe: maintenant } : annee);
 
 /** Règle du SMIC, SMIC imposé et forfait repas. Refusé si l'année est déclarée. */
 export function reglerAnnee(annee: Annee, r: Partial<Pick<Annee, "regleSmic" | "smicImpose" | "forfaitRepas">>, maintenant: string): Annee {

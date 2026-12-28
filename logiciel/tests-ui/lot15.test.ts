@@ -76,10 +76,10 @@ test("changer d'employeur : effet annoncé, montants et modules intacts, « Annu
   await message(p).getByRole("button", { name: "Annuler" }).click(); await message(p).getByText("Annulé.").waitFor(); assert.deepEqual(await dossier(p), avant);
   await choisir(/^Autre/); await p.getByText("Des parents", { exact: true }).click(); await p.getByRole("button", { name: "Continuer" }).click(); await ici(p, (w) => { w.essai.pannes.push("ecrireModules"); }); await boite(p).getByRole("button", { name: "Enregistrer" }).click(); await p.getByRole("alert").getByText("Non enregistré").waitFor(); await p.close();
 });
-test("année déclarée : sa case ne suit pas le nouvel employeur, celle des autres années si", async () => {
+test("année déclarée : sa case ne suit ni le nouvel employeur ni le nouveau déclarant, celle des autres années si", async () => {
   const p = await ouvrir(), codes = async (annee: number): Promise<string> => { await p.evaluate((x) => { (window as unknown as F).etat.versAnnee(x, "declaration"); }, annee); await repos(p); return p.locator("#app main, #app .contenu").first().innerText(); };
-  await ici(p, (w) => { w.etat.dossier = { ...w.etat.dossier, ficheEmployeur: { fiche: "parents", type: "parents", indemnites: "a-part" } }; });
-  const declaree = await codes(2025); assert.match(declaree, /1AJ/); assert.doesNotMatch(declaree, /Case 1AA/i); const ouverte = await codes(2026); assert.doesNotMatch(ouverte, /1AJ(?!\.)/); await p.close();
+  await ici(p, (w) => { w.etat.dossier = { ...w.etat.dossier, ficheEmployeur: { fiche: "parents", type: "parents", indemnites: "a-part" }, reglages: { ...w.etat.dossier.reglages, declarant: 2 } }; });
+  const declaree = await codes(2025); assert.match(declaree, /1AJ/); assert.match(declaree, /1GA/); assert.doesNotMatch(declaree, /1HA/); assert.doesNotMatch(declaree, /Case 1AA/i); const ouverte = await codes(2026); assert.doesNotMatch(ouverte, /1AJ(?!\.)/); await p.close();
 });
 test("première ouverture : week-end coché, samedi et dimanche proposés aux horaires", async () => {
   const p = await premiere(a), clic = async (n: string | RegExp): Promise<void> => { await souffler(p); await p.getByRole("button", { name: n, exact: typeof n === "string" }).click(); };

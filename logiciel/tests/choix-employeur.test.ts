@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { declarerAnnee, effetReglage, employeurDe as employeurDeLAnnee, rouvrirAnnee } from "../src/core/annee.ts";
+import { declarerAnnee, effetReglage, reportDe, rouvrirAnnee } from "../src/core/annee.ts";
 import { bareme } from "../src/core/smic.ts";
 import type { Employeur } from "../src/core/modele.ts";
 import { AUTRE, avecModules, demandeIndemnites, employeurDe, modulesProposes, motsPaie, reponseDe, SANS_REPONSE } from "../src/employeurs/choix.ts";
@@ -41,14 +41,14 @@ test("brouillon : employeur et modules repris ; celui d'une version d'avant se l
   const { employe: _e, modules: _m, ...ancien } = b; assert.deepEqual(lireTexte(JSON.stringify({ ...ancien, etape: "enfants" })), { ...ancien, etape: "enfants", employe: SANS_REPONSE, modules: [] });
   for (const x of [{ ...b, modules: [3] }, { ...b, employe: { ...b.employe, type: "x" } }, { ...b, employe: null }]) assert.equal(lireTexte(JSON.stringify(x)), null);
 });
-test("année déclarée : la case reste celle de l'employeur du jour de la déclaration", () => {
-  const d = dossierExemple(D("2027-01-05")), declaree = d.annees.find((a) => a.declaree); assert.ok(declaree); assert.equal(declaree.employeurDeclare, "collectivite");
-  const parents: Employeur = { fiche: "parents", type: "parents", indemnites: "a-part" }, ctx = { ...d, ficheEmployeur: parents, aujourdhui: D("2027-01-05"), maintenant: "2027-01-05T10:00:00.000Z" };
-  assert.equal(employeurDeLAnnee(declaree, parents), "collectivite");
-  const ouverte = rouvrirAnnee(declaree, ctx.maintenant); assert.equal(ouverte.employeurDeclare, null); assert.equal(employeurDeLAnnee(ouverte, parents), "parents");
-  const refaite = declarerAnnee(d.mois, ouverte, ctx, bareme([])); assert.ok(refaite.etat === "declaree"); assert.equal(refaite.annee.employeurDeclare, "parents"); assert.equal(employeurDeLAnnee(refaite.annee, d.ficheEmployeur), "parents");
+test("année déclarée : la case reste celle du jour de la déclaration, employeur et déclarant", () => {
+  const d = dossierExemple(D("2027-01-05")), declaree = d.annees.find((a) => a.declaree); assert.ok(declaree); assert.deepEqual([declaree.employeurDeclare, declaree.declarantDeclare], ["collectivite", 1]);
+  const parents: Employeur = { fiche: "parents", type: "parents", indemnites: "a-part" }, apres = { ficheEmployeur: parents, reglages: { ...d.reglages, declarant: 2 as const } }, ctx = { ...d, ...apres, aujourdhui: D("2027-01-05"), maintenant: "2027-01-05T10:00:00.000Z" };
+  assert.deepEqual(reportDe(declaree, apres), { employeur: "collectivite", declarant: 1 });
+  const ouverte = rouvrirAnnee(declaree, ctx.maintenant); assert.deepEqual([ouverte.employeurDeclare, ouverte.declarantDeclare], [null, null]); assert.deepEqual(reportDe(ouverte, apres), { employeur: "parents", declarant: 2 });
+  const refaite = declarerAnnee(d.mois, ouverte, ctx, bareme([])); assert.ok(refaite.etat === "declaree"); assert.deepEqual([refaite.annee.employeurDeclare, refaite.annee.declarantDeclare], ["parents", 2]); assert.deepEqual(reportDe(refaite.annee, d), { employeur: "parents", declarant: 2 });
 });
 test("dossier d'avant : une année déclarée l'était pour un organisme ; les autres suivent l'employeur", () => {
-  const d = dossierExemple(D("2027-01-05")), v1 = { ...d, version: 1, annees: d.annees.map(({ employeurDeclare: _e, ...a }) => a) } as unknown as DossierVersion1;
-  assert.deepEqual(monterDossier(v1).annees.map((a) => [a.declaree, a.employeurDeclare]), [[true, "collectivite"], [false, null], [false, null]]);
+  const d = dossierExemple(D("2027-01-05")), v1 = { ...d, version: 1, annees: d.annees.map(({ employeurDeclare: _e, declarantDeclare: _d, ...a }) => a) } as unknown as DossierVersion1;
+  assert.deepEqual(monterDossier(v1).annees.map((a) => [a.declaree, a.employeurDeclare, a.declarantDeclare]), [[true, "collectivite", 1], [false, null, null], [false, null, null]]);
 });

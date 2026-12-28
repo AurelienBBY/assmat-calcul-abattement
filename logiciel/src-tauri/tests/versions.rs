@@ -10,6 +10,7 @@ use rusqlite::Connection;
 use serde::Deserialize;
 use serde_json::Value;
 
+/// GELÉES : 001.sql, 002.sql et 003.sql sont donnés, et ces bases aussi. Une évolution : 004.sql, puis une base de plus ici.
 const VERSION_2: &[u8] = include_bytes!("jeux/version-2.sqlite");
 const VERSION_3: &[u8] = include_bytes!("jeux/version-3.sqlite");
 
@@ -155,9 +156,9 @@ fn base_ancienne_vide_ou_presque() {
         assert_eq!(
             d.annees
                 .iter()
-                .map(|a| a.employeur_declare)
+                .map(|a| (a.employeur_declare, a.declarant_declare.map(|n| n.valeur())))
                 .collect::<Vec<_>>(),
-            [Some(TypeEmployeur::Collectivite), None]
+            [(Some(TypeEmployeur::Collectivite), Some(1)), (None, None)]
         );
     }
 }
@@ -183,24 +184,4 @@ fn etat_garde_par_une_version_ancienne() -> Result<(), Erreur> {
     Base::remettre_etat(&mut b, t.path(), &travail, "7")?;
     assert_eq!(b.unwrap().lire_dossier()?, attendu);
     Ok(())
-}
-
-/// À lancer une seule fois, quand une version est donnée : `cargo test fabriquer -- --ignored`.
-#[test]
-#[ignore = "écrit jeux/version-3.sqlite"]
-fn fabriquer_la_version_3() {
-    let t = tempfile::tempdir().unwrap();
-    let c: Contenu<Dossier> = serde_json::from_str(include_str!("jeux/version-3.json")).unwrap();
-    // Base passée par une vraie montée depuis la version 2 : elle porte une base de reprise de ce temps-là.
-    fs::write(t.path().join(FICHIER), VERSION_2).unwrap();
-    let mut b = Base::ouvrir(t.path()).unwrap();
-    b.enregistrer_reprise(&c.dossier, None, &c.photos_reprises)
-        .unwrap();
-    drop(b);
-    assert_eq!(MONTEES.len(), 3);
-    fs::copy(
-        t.path().join(FICHIER),
-        Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/jeux/version-3.sqlite"),
-    )
-    .unwrap();
 }
