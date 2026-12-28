@@ -8,7 +8,7 @@
     "dev": "vite",
     "construire": "vite build",
     "verifier": "tsc --noEmit && svelte-check --tsconfig ./tsconfig.ui.json --fail-on-warnings",
-    "test": "node --experimental-strip-types --test tests/*.test.ts",
+    "test": "node --experimental-strip-types --test tests/*.test.ts src/modules/*/essais/*.test.ts",
     "test:ui": "node --experimental-strip-types --test --test-concurrency=1 tests-ui/*.test.ts",
     "test:rust": "cargo test --manifest-path src-tauri/Cargo.toml",
     "tout": "npm run verifier && npm test && npm run construire && npm run test:ui && npm run test:rust",
