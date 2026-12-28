@@ -116,15 +116,15 @@ Les lots 4 et 5 se ressemblent : la fiche du jour appartient au lot 4, le lot 5 
 **Vague 3 bis, base et modules** (accord du propriétaire, 28 décembre 2026 ; règles dans `docs/modules.md`) :
 | Lot | Contenu | État |
 |---|---|---|
-| 13. Données | 003.sql, Rust, conformité, week-end et cases « parents » dans `src/core`, déclarant, agrément | En cours |
-| 14. Extraction | Registre, heures supplémentaires, fiches en photo, vues et reprise deviennent des modules | En cours |
-| 15. Bibliothèque | Maquette à valider, pages des modules, fiche employeur, première ouverture, captures automatiques | Maquette en cours |
-| 16. Contribuer | Module modèle, guide, essai par quelqu'un qui ne connaît pas le projet, contrôle | À faire |
+| 13. Données | 003.sql, Rust, conformité, week-end et cases « parents » dans `src/core`, déclarant, agrément | Fait, contrôlé, corrigé |
+| 14. Extraction | Registre, heures supplémentaires, fiches en photo, vues et reprise deviennent des modules | Fait, contrôlé, corrigé |
+| 15. Bibliothèque | Maquette à valider, pages des modules, fiche employeur, première ouverture, captures automatiques | Fait, contrôlé, corrigé |
+| 16. Contribuer | Module modèle, guide, essai par quelqu'un qui ne connaît pas le projet, contrôle | Fait, contrôlé, corrigé |
 
-**Prochaine action** : assembler 13 et 14, faire valider la maquette, puis lot 15. La vague 4 vient après, avec les PDF ouverts aux modules.
+**Prochaine action** : essai de la version à modules (construction 52305666713) par le propriétaire. La vague 4 vient après son accord, avec les PDF ouverts aux modules.
 
 ### À ne pas oublier
-- **Structure de la base gelée** : 001.sql et 002.sql ne changent plus jamais ; 003.sql est figé dès la livraison de la version à modules. Ensuite, tout ajout passe par 004.sql.
+- **Structure de la base gelée** : 001.sql et 002.sql ne changent plus jamais ; 003.sql est figé aussi, livré le 28 décembre 2026. Tout ajout passe par 004.sql.
 - **Règle absolue de la reprise** : aucune consigne, aucun fichier posé ne doit pouvoir supprimer ou remplacer par plus ancien quoi que ce soit dans l'ancien outil.
 - **iPhone** : une photo qui n'est que sur le téléphone ne peut pas être reprise sans risque ; elle s'ajoute à la main.
 - **Déclarant 1 ou 2** : le choix n'est gardé que pour la séance.
