@@ -70,7 +70,7 @@ export interface Module<R extends Json = Json> {
   readonly mots: readonly string[];
   /** `lire` accepte n'importe quoi (ancienne version, fichier modifié) et rend toujours des réglages valables. */
   readonly reglages: { readonly depart: R; readonly lire: (x: Json) => R };
-  /** Situation : phrase qui dit où elle sert déjà (« 3 samedis sont saisis en 2026. »), ou null. Tant qu'elle sert, elle reste active. */
+  /** Situation : phrase qui dit où elle sert déjà (« 3 samedis saisis en 2026 »), ou null. Tant qu'elle sert, elle reste active. */
   readonly utilise?: (d: Dossier) => string | null;
 }
 

@@ -280,7 +280,7 @@ test("« Il reste un jour à compléter » s'efface une fois la semaine complét
 test("deux réunions qui se chevauchent : côte à côte, chacune se tire", async () => {
   const p = await saisie("2026-12-08"), d = "2026-12-08"; await poser(p, d, "({ reunions: [c(1080, 1170), c(1110, 1200)] })"); await repos(p);
   const [a1, b1] = [await p.locator(".barre.reunion").nth(0).boundingBox(), await p.locator(".barre.reunion").nth(1).boundingBox()]; assert.ok(a1 && b1); assert.ok(a1.x + a1.width <= b1.x + 1);
-  await tirer(p, poignee(p, d, "depart", "reunion", 0), 40); await p.mouse.up(); assert.ok(((await jourDe(p, d)).reunions[0]?.depart ?? 0) > 1080); assert.equal((await jourDe(p, d)).reunions[1]?.arrivee, 1110);
+  await tirer(p, poignee(p, d, "depart", "heures-sup", 0), 40); await p.mouse.up(); assert.ok(((await jourDe(p, d)).reunions[0]?.depart ?? 0) > 1080); assert.equal((await jourDe(p, d)).reunions[1]?.arrivee, 1110);
 });
 
 test("semaine en cours : ni « à venir », ni relecture proposée", async () => {

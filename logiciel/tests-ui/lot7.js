@@ -62,6 +62,6 @@ essai.bareme = () => bareme(etat.dossier.smicAjoutes);
 essai.annee = (a, clos = false) => bilan.bilanAnnee(etat.dossier.mois, reglagesAnnee(etat.dossier.annees, a, ""), etat.contexte, essai.bareme(), clos);
 essai.mois = (a, m) => bilan.bilanMois(etat.dossier.mois.find((x) => x.annee === a && x.mois === m), reglagesAnnee(etat.dossier.annees, a, ""), etat.dossier.enfants, essai.bareme());
 essai.declaration = (a, qui) => bilan.declaration(essai.annee(a), qui);
-essai.accueil = () => accueil.donneesAccueil(etat.dossier.mois, etat.contexte, essai.bareme(), etat.photos);
+essai.accueil = () => accueil.donneesAccueil(etat.dossier.mois, etat.contexte, essai.bareme());
 window.essai = essai;
 mount(App, { target: document.getElementById("app"), props: { etat } });

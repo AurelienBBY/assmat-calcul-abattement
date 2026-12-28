@@ -9,7 +9,8 @@ import type { DateIso } from "../src/core/types.ts";
 const a = atelier();
 const boite = (p: Page) => p.getByRole("dialog"), DU = "Jour, ou premier jour", AU = "Dernier jour (si plusieurs)";
 const champ = (p: Page, n: string) => boite(p).getByLabel(n, { exact: true });
-async function ajouter(p: Page, quoi: RegExp): Promise<void> { await p.getByRole("button", { name: "Ajouter", exact: true }).click(); await boite(p).getByRole("button", { name: quoi }).click(); }
+/** Les réunions s'ajoutent depuis leur module, les absences et les relais depuis « Ajouter ». */
+async function ajouter(p: Page, quoi: RegExp): Promise<void> { if (/Réunion/.test(quoi.source)) { await p.getByRole("button", { name: "Noter une réunion" }).click(); return; } await p.getByRole("button", { name: "Ajouter", exact: true }).click(); await boite(p).getByRole("button", { name: quoi }).click(); }
 const enregistrer = (p: Page) => boite(p).getByRole("button", { name: /^(E|Effacer et e)nregistrer/ }).click();
 const ferme = (p: Page) => p.locator("dialog[open]").waitFor({ state: "detached" });
 const dossier = (p: Page) => etat(p, (e) => JSON.stringify([e.dossier.mois, e.dossier.absences]));
@@ -115,7 +116,7 @@ for (const [nom, o] of [["clair", {}], ["sombre", { sombre: true }], ["forcé", 
   const voir = async (quoi: string) => { await repos(p); const r = await contrastes(p); n += r.n; assert.deepEqual(r.l, [], quoi); assert.deepEqual(await p.evaluate(() => [document.documentElement, ...document.querySelectorAll("dialog[open], dialog[open] .corps")].filter((e) => e.scrollWidth > e.clientWidth + 1).map((e) => e.tagName)), [], `${quoi}, débordement`); };
   await voir("jour"); await p.getByRole("button", { name: "Décembre 2026", exact: true }).click(); await voir("mois"); await p.keyboard.press("Escape");
   for (const q of [/^Absence de l'assistante/, /^Absence d'un enfant/, /^Accueil relais/, /^Réunion/, /^Absences de l'année/]) {
-    await ajouter(p, q); if (!/année/.test(q.source)) { await boite(p).getByRole("button", { name: /ouvrir le calendrier/ }).first().click(); await voir(q.source); await p.keyboard.press("Escape"); await boite(p).locator("[data-champ=du] input").fill("31/2"); await p.keyboard.press("Tab"); }
+    await ajouter(p, q); if (!/année/.test(q.source)) { await boite(p).getByRole("button", { name: /ouvrir le calendrier/ }).first().click(); await voir(q.source); await p.keyboard.press("Escape"); await boite(p).locator("[data-champ=du] input, [data-champ=date] input").fill("31/2"); await p.keyboard.press("Tab"); }
     await voir(q.source); if (!/année/.test(q.source)) await boite(p).getByRole("button", { name: "Annuler", exact: true }).click(); else await p.keyboard.press("Escape"); await ferme(p);
   }
   assert.ok(n > 300, `${n}`); await p.close();

@@ -25,7 +25,9 @@ const MODULES: readonly { readonly dossier: string; readonly m: Module }[] = awa
 const imports = (f: string): string[] => [...readFileSync(f, "utf8").matchAll(/(?:\bfrom|\bimport)\s*\(?\s*["']([^"']+)["']/g)].map(([, x = ""]) => (x.startsWith(".") ? relative(RACINE, resolve(dirname(f), x)) : x));
 
 test("il y a des modules, chacun avec sa description et ses écrans", () => {
-  assert.ok(dossiers.length >= 5); for (const d of dossiers) for (const f of ["module.ts", "ecrans.ts"]) assert.ok(existsSync(join(DOSSIER, d, f)), `${d}/${f}`);
+  assert.ok(dossiers.length >= 5);
+  // Les écrans d'une situation sont dans la base, qui les montre ou les cache : `ecrans.ts` est facultatif pour elle.
+  for (const { dossier, m } of MODULES) if (m.famille !== "situation") assert.ok(existsSync(join(DOSSIER, dossier, "ecrans.ts")), dossier);
 });
 for (const { dossier, m } of MODULES) {
   const situation = m.famille === "situation";
@@ -74,19 +76,20 @@ for (const { dossier, m } of MODULES) test(`${dossier} : pas de réseau, pas d'a
   for (const f of fichiers(join(DOSSIER, dossier))) {
     if (f.includes(`${dossier}/essais/`)) continue;
     const ici = relative(DOSSIER, f), texte = readFileSync(f, "utf8"), permis = m.famille === "saisie" || m.famille === "situation" ? ["changer", "changerEnsemble"] : ECRITURES[dossier] ?? [];
-    for (const x of imports(f)) assert.ok(x === "svelte" || x.startsWith("svelte/") || x === "stockage/contrat.ts" || x === "modules/contrat.ts" || x === "modules/ecrans.ts" || ["core/", "ui/", `modules/${dossier}/`].some((d) => x.startsWith(d)), `${ici} importe ${x}`);
+    for (const x of imports(f)) assert.ok(x === "svelte" || x.startsWith("svelte/") || x === "stockage/contrat.ts" || /^modules\/(?!registre|anciens)[\w-]+\.ts$/.test(x) || ["core/", "ui/", `modules/${dossier}/`].some((d) => x.startsWith(d)), `${ici} importe ${x}`);
     assert.doesNotMatch(texte, DEHORS, ici);
     for (const [ecrit, nom, champ] of texte.matchAll(ECRIRE)) assert.ok(nom && permis.includes(nom), `${ici} écrit : ${ecrit} (${nom ?? champ})`);
   }
 });
 /** Écrans restés dans src/ui mais montrés par un seul module : la base ne s'en sert pas. */
-const A_UN_MODULE = /^ui\/(saisie\/(semaine|journee)\/|copies\/(FenetreReprise|reprise\/))/;
+const A_UN_MODULE = /^ui\/(saisie\/(semaine\/(?!jours\.ts)|journee\/)|copies\/(FenetreReprise|reprise\/))/;
+/** Seule exception, les situations : leurs écrans et leur calcul sont dans la base, qui demande seulement si elles sont actives. */
 test("la base ne connaît aucun module : elle passe par le registre", () => {
   for (const f of fichiers(RACINE)) {
     const ici = relative(RACINE, f); if (ici.startsWith("modules/") || A_UN_MODULE.test(ici)) continue;
-    for (const x of imports(f)) { assert.ok(!dossiers.some((d) => x.startsWith(`modules/${d}/`)), `${ici} importe ${x}`); assert.ok(!A_UN_MODULE.test(x), `${ici} importe ${x}`); if (/^(core|stockage)\//.test(ici)) assert.ok(!x.startsWith("modules/") && !x.startsWith("ui/"), `${ici} importe ${x}`); }
+    for (const x of imports(f)) { assert.ok(!MODULES.some(({ dossier: d, m }) => x.startsWith(`modules/${d}/`) && !(m.famille === "situation" && x.endsWith("/module.ts"))), `${ici} importe ${x}`); assert.ok(!A_UN_MODULE.test(x), `${ici} importe ${x}`); if (/^(core|stockage)\//.test(ici)) assert.ok(!x.startsWith("modules/") && !x.startsWith("ui/"), `${ici} importe ${x}`); }
   }
-  for (const f of fichiers(join(RACINE, "ui"))) if (!A_UN_MODULE.test(relative(RACINE, f))) for (const d of dossiers) assert.ok(!new RegExp(`(actif|activer|vueSaisie\\s*===?|module:)\\W*["'\`]?${d}["'\`]`).test(readFileSync(f, "utf8")), `${relative(RACINE, f)} nomme ${d}`);
+  for (const f of fichiers(join(RACINE, "ui"))) if (!A_UN_MODULE.test(relative(RACINE, f))) for (const { dossier: d, m } of MODULES) if (m.famille !== "situation") assert.ok(!new RegExp(`(actif|activer|vueSaisie\\s*===?|module:)\\W*["'\`]?${d}["'\`]`).test(readFileSync(f, "utf8")), `${relative(RACINE, f)} nomme ${d}`);
 });
 
 test("personne déjà équipée : ses modules existent, ses réglages sont compris tels quels", () => {

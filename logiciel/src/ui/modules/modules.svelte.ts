@@ -52,13 +52,13 @@ export class Modules {
 
   // --- Activer, désactiver, régler
   /** Phrase qui dit où une situation sert déjà ; null : elle peut être désactivée. */
-  retenu(id: string): string | null { const m = this.#trouver(id); return this.#essayer(id, () => m.utilise?.(this.#etat.dossier) ?? null, "Ses données n'ont pas pu être relues."); }
+  retenu(id: string): string | null { const m = this.#trouver(id); return this.#essayer(id, () => m.utilise?.(this.#etat.dossier) ?? null, "ses données n'ont pas pu être relues"); }
   reglages(id: string): Json { return reglagesDe(this.#trouver(id), this.#etat.dossier); }
   activer(id: string): Promise<boolean> { return this.#ecrire(id, { actif: true }); }
   /** Garde les réglages et les données. Refusé, avec la raison, tant qu'une situation sert. */
   async desactiver(id: string): Promise<boolean> {
     const raison = this.retenu(id);
-    if (raison !== null) { this.#etat.message = { texte: `« ${this.#trouver(id).nom} » ne peut pas être désactivé. ${raison} Le retirer fausserait la déclaration.` }; return false; }
+    if (raison !== null) { this.#etat.message = { texte: `« ${this.#trouver(id).nom} » ne peut pas être désactivé : ${raison}. Le retirer fausserait la déclaration.` }; return false; }
     return this.#ecrire(id, { actif: false });
   }
   regler(id: string, reglages: Json): Promise<boolean> { return this.#ecrire(id, { reglages }); }

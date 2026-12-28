@@ -119,7 +119,7 @@ test("5. première ouverture commencée, puis données arrivées par une copie :
 
 test("brouillon et reprise : le message attend la fermeture de la fenêtre et celui de la reprise", async () => {
   const p = await premiere(a), dit = p.getByText("La première ouverture commencée se retrouve dans les Paramètres."); await souffler(p); await bouton(p, /^Commencer/).click(); await p.locator("main").getByLabel("Employeur", { exact: true }).fill("Crèche"); await p.keyboard.press("Tab");
-  await p.evaluate(async () => { const { etat } = window as unknown as Fenetre; etat.fenetre = "reprise"; await etat.remplacer({ ...etat.dossier, prenom: "Sylvie" }); }); await p.waitForTimeout(200); assert.equal(await dit.count(), 0, "la fenêtre est encore là");
+  await p.evaluate(async () => { const { etat } = window as unknown as Fenetre; etat.fenetre = "module:ancien-outil"; await etat.remplacer({ ...etat.dossier, prenom: "Sylvie" }); }); await p.waitForTimeout(200); assert.equal(await dit.count(), 0, "la fenêtre est encore là");
   await p.evaluate(() => { const { etat } = window as unknown as { etat: { fenetre: string | null; message: unknown } }; etat.message = { texte: "Reprise terminée : 2 mois." }; etat.fenetre = null; }); await p.waitForTimeout(200); assert.equal(await dit.count(), 0); await p.getByText("Reprise terminée : 2 mois.").waitFor(); await dit.waitFor();
 });
 

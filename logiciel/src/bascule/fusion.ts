@@ -63,8 +63,11 @@ export function fusionner(ici: Dossier, repris: Dossier, base: Dossier | null): 
   const sansProfil = !repris.prenom && !repris.nom && !repris.employeur; // copie sans profil : rien à comparer
   for (const champ of ["prenom", "nom", "employeur"] as const) if (!sansProfil && differe(ici[champ], repris[champ], base?.[champ])) aDecider.push({ type: "identite", champ, ici: ici[champ], ancien: repris[champ] });
 
+  // Première reprise dans un logiciel encore vide : elle retrouve ce qu'elle avait. Ensuite, modules, employeur et réglages d'ici ne bougent plus.
+  const premiere = base === null && !ici.enfants.length && !ici.mois.length, libre = premiere && ici.ficheEmployeur.type === null && !ici.modules.length;
+  const depart = libre ? { ficheEmployeur: repris.ficheEmployeur, modules: repris.modules, reglages: { ...ici.reglages, vueSaisie: repris.reglages.vueSaisie } } : {};
   return { repris: pris, aDecider, dossier: {
-    ...ici, mois: mois.sort((a, b) => (cle(a) < cle(b) ? -1 : 1)),
+    ...ici, ...depart, mois: mois.sort((a, b) => (cle(a) < cle(b) ? -1 : 1)),
     enfants: [...ici.enfants, ...repris.enfants.filter((n) => !ici.enfants.some((e) => e.id === n.id))],
     annees: [...ici.annees, ...repris.annees.filter((n) => !ici.annees.some((a) => a.annee === n.annee))].sort((a, b) => a.annee - b.annee)
   } };

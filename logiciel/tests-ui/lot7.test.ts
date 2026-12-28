@@ -21,10 +21,10 @@ const partieOuverte = async (p: Page, partie: string): Promise<void> => {
   assert.deepEqual(await p.locator(".contenu > [data-partie]:has(> details[open])").evaluateAll((l) => l.map((x) => (x as HTMLElement).dataset["partie"])), [partie]);
 };
 test("accueil : mois à finir, ses étapes, ses points, le résumé de src/core", async () => {
-  const p = await venir(), r = await essai<{ abattement: number; heuresSupMinutes: number }>(p, "essai.accueil().resume");
+  const p = await venir(), r = await essai<{ abattement: number }>(p, "essai.accueil().resume");
   assert.equal(await bandeau(p), "Bonjour Sylvie, et bonne année Plus que décembre, et l'année 2026 sera complète. Décembre 2026 Présences 2 jours à compléter Salaire deux montants à saisir Bilan mois à clôturer Saisir décembre");
   const resume = await texte(p, "Année 2026, à terminer");
-  assert.match(resume, /11 mois clôturés sur 12/); assert.ok(resume.includes(`Abattement provisoire, mois non clôturés compris ${euros(r.abattement)}`), resume); assert.equal(r.heuresSupMinutes % 60, 0); assert.ok(resume.includes(`${r.heuresSupMinutes / 60} h`));
+  assert.match(resume, /11 mois clôturés sur 12/); assert.ok(resume.includes(`Abattement provisoire, mois non clôturés compris ${euros(r.abattement)}`), resume); assert.doesNotMatch(resume, /sup/i, "les heures supplémentaires sont dans leur module");
   const points = await texte(p, "Points à traiter"); assert.match(points, /SMIC 2027 à vérifier/); assert.match(points, /Facultatif Novembre 2026 Photo de la fiche de présence Ajouter/); assert.match(points, /9 autres mois/);
   await bouton(p, "Salaire deux montants à saisir").click(); assert.equal(await saisie(p), "saisie 2026-12 salaire");
   await p.getByRole("button", { name: "Accueil", exact: true }).last().click(); await bouton(p, "Saisir décembre").click(); assert.equal(await saisie(p), "saisie 2026-12 presences");
@@ -74,8 +74,9 @@ test("mois : chaque montant affiché est celui de src/core", async () => {
     await p.close();
   }
   const p = await venir({ annee: 2026 }), t = await essai<{ conges: number; arret: number }>(p, "essai.core.absences.totauxAbsences(etat.dossier.mois, etat.contexte, 2026)");
-  const s = await texte(p, "Absences et heures supplémentaires"); assert.ok(s.includes(`Congés ${t.conges} jours`) && s.includes(`Arrêt maladie ${t.arret} jours`) && !s.includes("RTT"), s);
-  await essai(p, "(etat.dossier = { ...etat.dossier, mois: etat.dossier.mois.map((m) => m.annee === 2026 && m.mois === 11 ? { ...m, jours: m.jours.map((j, i) => i < 2 ? { ...j, sansAccueil: 'rtt', presences: [], reunions: [] } : j) } : m) }, null)"); assert.ok((await texte(p, "Absences et heures supplémentaires")).includes("RTT 2 jours"), "cité comme les autres motifs");
+  const s = await texte(p, "Absences"); assert.ok(s.includes(`Congés ${t.conges} jours`) && s.includes(`Arrêt maladie ${t.arret} jours`) && !s.includes("RTT"), s);
+  await essai(p, "(etat.dossier = { ...etat.dossier, mois: etat.dossier.mois.map((m) => m.annee === 2026 && m.mois === 11 ? { ...m, jours: m.jours.map((j, i) => i < 2 ? { ...j, sansAccueil: 'rtt', presences: [], reunions: [] } : j) } : m) }, null)"); assert.ok((await texte(p, "Absences")).includes("RTT 2 jours"), "cité comme les autres motifs");
+  assert.match(await texte(p, "Heures supplémentaires"), /^Heures supplémentaires \d+ h( \d\d)? dans les mois clôturés, pour information$/);
   await p.close();
 });
 test("navigation : un mois et retour, l'année et la partie restent ; un mois vide se remplit", async () => {

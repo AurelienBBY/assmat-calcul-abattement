@@ -48,7 +48,7 @@ test("interrompue au milieu d'un enfant : on reprend là, avec ce qui était tap
 
 test("trois entrées : ancien outil, copie ; prénom seul : l'accueil rappelle ce qui manque", async () => {
   const p = await premiere(a), f = () => p.evaluate(() => (window as unknown as Fenetre).etat.fenetre);
-  await clic(p, /^Reprendre/); assert.equal(await f(), "reprise"); await p.keyboard.press("Escape"); await clic(p, /^Ouvrir une copie/); assert.equal(await f(), "sauvegarde"); await p.keyboard.press("Escape");
+  await clic(p, /^Reprendre/); assert.equal(await f(), "module:ancien-outil"); await p.keyboard.press("Escape"); await clic(p, /^Ouvrir une copie/); assert.equal(await f(), "sauvegarde"); await p.keyboard.press("Escape");
   await clic(p, /^Commencer/); await champ(p, "Prénom").fill("Zoé"); await p.keyboard.press("Enter"); for (let i = 0; i < 3; i++) await clic(p, "Passer cette étape");
   await clic(p, "Terminer"); await titre(p, "Bienvenue"); await p.getByRole("button", { name: "Ajouter les enfants" }).waitFor(); assert.deepEqual([(await dossier(p)).prenom, (await dossier(p)).mois.length], ["Zoé", 0]);
 });
