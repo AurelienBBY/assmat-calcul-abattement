@@ -25,3 +25,15 @@ Si on l'enlève, la déclaration devient-elle fausse ou impossible ? Oui : base 
 
 ## Personnes déjà équipées
 Une seule personne utilise l'ancien outil et les versions 1 et 2. Elle garde tout ce qu'elle voyait : mêmes modules, mêmes réglages, mêmes montants (`src/modules/anciens.ts`, `003.sql`). Une nouvelle personne commence avec la base seule.
+
+## Ajouter un module
+1. Créer `src/modules/<identifiant>/` (minuscules, chiffres, tirets). Rien d'autre à modifier : `registre.ts` le trouve.
+2. `module.ts` : `export default decrire({ … })`. Modèle le plus court : `src/modules/jour/module.ts` ; avec des réglages : `heures-sup`. `mots` : les textes que lui seul affiche.
+3. `ecrans.ts` : `export default { bilan: MonEncart } satisfies EcransModule`. Les endroits possibles, et ce que chacun reçoit, sont dans `src/modules/ecrans.ts`.
+4. Les calculs dans `calcul.ts`, sans écran ; leurs essais dans `essais/*.test.ts`, dont un qui refait l'exemple chiffré de la présentation.
+5. Réglages : `etat.modules.reglages(id)` et `regler(id, …)`. Données : `lire(id, clé)` et `ecrire(id, clé, valeur)`. Jamais d'autre écriture, de réseau, ni d'import d'un autre module.
+6. `npm run verifier && npm test && npm run test:ui` : les essais communs (`tests/modules.test.ts`, `tests-ui/lot14-modules.test.ts`) contrôlent le module sans rien y ajouter.
+
+Une nouvelle règle d'heures supplémentaires n'est pas un module : un élément de plus dans `src/modules/heures-sup/regles.ts`.
+
+Les écrans de `semaine`, `jour` et `ancien-outil` sont encore dans `src/ui` ; leur dossier de module les importe. Un essai vérifie que la base ne s'en sert pas.

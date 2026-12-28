@@ -60,7 +60,7 @@ test("vue enregistrée devenue inactive : le tableau ; réactivée, elle revient
   await ici(p, (w) => w.etat.modules.activer("semaine")); await p.locator(".grille").waitFor(); await p.close();
 });
 test("sans relecture par semaine : le mois se valide en une fois, depuis le tableau", async () => {
-  const p = await ouvrir(); await regler(p, "aucun"); await ici(p, (w) => { w.etat.versMois(2026, 12, "presences"); });
+  const p = await ouvrir(); await regler(p, "aucun"); await ici(p, (w) => { w.etat.versMois(2026, 12, "presences"); }); await p.getByRole("group", { name: "Partie du mois" }).getByText("Mois entier").click();
   await p.getByRole("button", { name: "Remplir avec l'horaire habituel, vendredi 18 décembre" }).click(); await p.getByLabel(/^Tom, mercredi 9 décembre, départ/).fill("16h30"); await p.keyboard.press("Enter");
   await p.getByRole("button", { name: "Valider les présences" }).click(); await p.getByText("Présences validées. Étape suivante : le salaire.").waitFor();
   const m = await ici(p, (w) => w.etat.dossier.mois.find((x) => x.annee === 2026 && x.mois === 12)); assert.equal(m?.presencesValidees, true); assert.equal(m?.semainesRelues.length, 5); await p.close();
@@ -77,9 +77,10 @@ test("nouvelle personne : base seule, la reprise proposée une fois, puis aucune
 
 test("un module qui plante : une phrase à sa place, le reste de la page et les autres modules continuent", async () => {
   const p = await a.ouvrir({ reduit: true, chemin: "/tests-ui/lot14.html" }), planter = (cle: string): Promise<void> => p.evaluate((k) => { (window as unknown as { planter(k: string): void }).planter(k); }, cle), abattement = p.locator(".totaux").getByText(/€/);
+  p.removeAllListeners("console"); // la panne voulue y est notée
   await planter("totaux"); await ici(p, (w) => { w.etat.versMois(2026, 12, "presences"); }); await p.getByText("« Heures supplémentaires » n'a pas pu s'afficher. Le reste n'est pas touché.").waitFor(); assert.equal(await abattement.count(), 1); await p.getByRole("button", { name: "Fiche de présence" }).waitFor();
   await planter("notes"); await ici(p, (w) => { w.etat.versMois(2026, 11, "presences"); }); await p.locator(".grille").waitFor(); assert.ok(await p.locator(".barre").count());
-  await planter("vue"); await ici(p, (w) => { w.etat.versMois(2026, 10, "presences"); }); await p.getByText("« Semaine par semaine » n'a pas pu s'afficher.").first().waitFor(); await p.locator("table").waitFor();
+  await planter("vue"); await ici(p, async (w) => { await w.etat.modules.desactiver("semaine"); await w.etat.modules.activer("semaine"); w.etat.versMois(2026, 10, "presences"); }); await p.getByText("« Semaine par semaine » n'a pas pu s'afficher.").first().waitFor(); await p.locator("table").waitFor();
   await planter("points"); await ici(p, (w) => { w.etat.aller("accueil"); }); await p.getByRole("heading", { name: "Points à traiter" }).waitFor(); await p.close();
 });
 
