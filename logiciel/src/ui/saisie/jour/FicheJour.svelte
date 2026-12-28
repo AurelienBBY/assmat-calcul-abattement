@@ -5,7 +5,7 @@
   import { retirerAbsences } from "../../../core/absences.ts";
   import { ferieLe, jourSemaine } from "../../../core/calendrier.ts";
   import { jourDu, type Contexte } from "../../../core/contexte.ts";
-  import { alertes, ENFANTS_MAX, horairesARevoir } from "../../../core/controles.ts";
+  import { alertes, horairesARevoir } from "../../../core/controles.ts";
   import { heuresSup } from "../../../core/heures-sup.ts";
   import { estAccueilli, horaireHabituel, presencesHabituelles } from "../../../core/horaires.ts";
   import { ajouterEnfant, ajouterRelais, ajouterReunion, changerReunion, journeeHabituelle, noterSansAccueil, retirerReunion } from "../../../core/jour.ts";
@@ -17,12 +17,14 @@
   import CarteEnfant from "./CarteEnfant.svelte";
   import { suivreCles } from "./cles.ts";
   import { bouleverser } from "./clics.ts";
+  import { avecPonctuel, motsPonctuel } from "../../situations.ts";
   import Heures from "./Heures.svelte";
   import { arrets, aUnArret, couleurEnfant, datesDuMoisOuvert, etatAffiche, lignes, MOTIFS, REUNION } from "./outils.ts";
 
   /** `large` : plein écran (vue jour par jour), avec la frise horizontale. Sinon colonne de droite de la semaine. */
   const { ouvert, date, large = false }: { ouvert: MoisOuvert; date: DateIso; large?: boolean } = $props();
   const NOMS_JOURS = ["lundi", "mardi", "mercredi", "jeudi", "vendredi", "samedi", "dimanche"] as const, REUNION_TYPE: Creneau = { arrivee: 1080 as Minutes, depart: 1170 as Minutes };
+  const mots = $derived(motsPonctuel(ouvert.etat.dossier));
   let fiche: HTMLElement | undefined = $state();
 
   const enfants = $derived(ouvert.etat.dossier.enfants), jour = $derived(jourDu(ouvert.mois, date)), lecture = $derived(ouvert.verrou !== null);
@@ -31,7 +33,7 @@
   const l = $derived(accueil ? lignes(accueil, enfants) : []);
   const clesPresences = suivreCles<Presence>(), clesReunions = suivreCles<Creneau>(), clePresence = $derived(clesPresences(accueil?.presences ?? [])), cleReunion = $derived(clesReunions(accueil?.reunions ?? []));
   const autres = $derived(ouvert.enfants.filter((e) => estAccueilli(e, date) && !l.some((x) => x.enfant?.id === e.id)));
-  const revoir = $derived(accueil ? horairesARevoir(accueil) : []), avertir = $derived(accueil ? alertes(accueil) : []);
+  const revoir = $derived(accueil ? horairesARevoir(accueil) : []), avertir = $derived(accueil ? alertes(accueil, ouvert.etat.dossier.reglages.enfantsMax) : []);
   const total = $derived(accueil ? abattementJour(accueil, ouvert.reglages, enfants, ouvert.bareme) : null), sup = $derived(accueil ? heuresSup(accueil) : null);
   /** Quelqu'un peut être attendu ce jour-là, même férié : « Journée habituelle » a un effet. */
   const typique = $derived(presencesHabituelles(date, enfants, true).length > 0);
@@ -104,7 +106,7 @@
     void foyer("[data-titre]"); // et non « Rétablir » : un second appui sur Entrée annulerait tout
   }
   function ajouter(e: Enfant): void { if (!pret()) return; ouvert.changer((m, ctx) => ajouterEnfant(m, ctx, date, e.id)); void foyer(`[data-champ="e:${e.id}|0|arrivee"] input`); }
-  function relais(): void { if (!pret()) return; const n = l.filter((x) => x.cible.type === "relais").length; completer("Relais ajouté", (m, ctx) => ajouterRelais(m, ctx, date, "")); void foyer(`[data-prenom="r:${n}"] input`); }
+  function relais(): void { if (!pret()) return; const n = l.filter((x) => x.cible.type === "relais").length; completer(`${mots.titre} ajouté`, (m, ctx) => ajouterRelais(m, ctx, date, "")); void foyer(`[data-prenom="r:${n}"] input`); }
   function reunion(): void { if (!pret()) return; const n = accueil?.reunions.length ?? 0; completer("Réunion ajoutée", (m, ctx) => ajouterReunion(m, ctx, date)); void foyer(`[data-champ="${REUNION}|${n}|arrivee"] input`); }
   function retirerLaReunion(rang: number, r: Creneau): void { if (!pret()) return; ouvert.changer((m, ctx) => retirerReunion(m, ctx, date, rang), r.arrivee === null && r.depart === null ? undefined : "Réunion retirée."); void foyer("[data-titre]"); }
 </script>
@@ -151,7 +153,7 @@
       {/each}
       <div role="status" class="alertes">
         {#each avertir as a (a.type === "trop-d-enfants" ? a.type : `r${a.rang}`)}
-          <p>{a.type === "trop-d-enfants" ? `${a.nombre} enfants présents en même temps : ${ENFANTS_MAX} au maximum. Vérifier les horaires.` : "Le prénom d'un enfant en relais manque."}</p>
+          <p>{a.type === "trop-d-enfants" ? `${a.nombre} enfants présents en même temps : ${ouvert.etat.dossier.reglages.enfantsMax ?? ""} au maximum. Vérifier les horaires.` : `Le prénom d'un enfant ${mots.en} manque.`}</p>
         {/each}
       </div>
       <dl class="nombre">
@@ -161,7 +163,7 @@
     {/if}
     {#if !lecture && jour?.sansAccueil == null}
       <div class="ajouts">
-        <div role="group" aria-label="Ajouter à cette journée"><span aria-hidden="true">Ajouter</span><Bouton onclick={reunion}>Réunion</Bouton><Bouton onclick={relais}>Relais</Bouton></div>
+        <div role="group" aria-label="Ajouter à cette journée"><span aria-hidden="true">Ajouter</span><Bouton onclick={reunion}>Réunion</Bouton>{#if avecPonctuel(ouvert.etat.dossier)}<Bouton onclick={relais}>{mots.bouton}</Bouton>{/if}</div>
         {#if accueil || !ferie}
           <div role="group" aria-label="Pas d'accueil ce jour-là"><span aria-hidden="true">Pas d'accueil</span>{#each motifs as [m, t] (m)}<Bouton onclick={() => sansAccueil(m)}>{t}</Bouton>{/each}</div>
         {/if}

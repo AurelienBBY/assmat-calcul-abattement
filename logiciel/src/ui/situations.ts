@@ -13,8 +13,8 @@ export const avecRepas = (d: Dossier): boolean => estActif(repasFournis, d);
 export const avecPonctuel = (d: Dossier): boolean => estActif(accueilPonctuel, d);
 
 /** Le mot de l'employeur pour un accueil ponctuel : « relais » au CCAS de Grenoble, « ponctuel » ailleurs. */
-export interface MotsPonctuel { /** « Accueil relais » */ readonly titre: string; /** « relais » */ readonly court: string; /** « en relais », « en accueil ponctuel » */ readonly en: string }
+export interface MotsPonctuel { /** « Accueil relais » */ readonly titre: string; /** « relais » */ readonly court: string; /** « Relais », « Accueil ponctuel » */ readonly bouton: string; /** « en relais », « en accueil ponctuel » */ readonly en: string }
 export function motsPonctuel(d: Dossier): MotsPonctuel {
   const mot = ficheDe(d.ficheEmployeur.fiche)?.motPonctuel;
-  return mot ? { titre: `Accueil ${mot}`, court: mot, en: `en ${mot}` } : { titre: "Accueil ponctuel", court: "ponctuel", en: "en accueil ponctuel" };
+  return mot ? { titre: `Accueil ${mot}`, court: mot, bouton: `${mot.charAt(0).toUpperCase()}${mot.slice(1)}`, en: `en ${mot}` } : { titre: "Accueil ponctuel", court: "ponctuel", bouton: "Accueil ponctuel", en: "en accueil ponctuel" };
 }

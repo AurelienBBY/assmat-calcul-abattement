@@ -6,16 +6,16 @@ export default decrire({
   nom: "Accueil ponctuel",
   famille: "situation",
   presentation: {
-    resume: "Noter un enfant accueilli quelques jours, sans l'ajouter à la liste des enfants.",
-    pour: "Un remplacement de collègue, un dépannage, un accueil d'urgence. Certains employeurs disent « accueil relais ».",
-    inutile: "Si l'enfant vient régulièrement : l'ajouter plutôt à la liste des enfants, avec ses horaires.",
+    resume: "Noter un enfant accueilli quelques jours seulement.",
+    pour: "Les remplacements, dépannages et accueils relais.",
+    inutile: "Les enfants accueillis toute l'année : ils vont dans la liste des enfants.",
     etapes: [
-      "Dans la saisie du mois, choisir « Ajouter », puis l'accueil ponctuel.",
-      "Indiquer le prénom, les dates et les heures.",
-      "Corriger au besoin les heures d'une journée, comme pour les autres enfants."
+      "Choisir « Ajouter » dans la saisie.",
+      "Écrire le prénom, les dates et les heures.",
+      "L'enfant compte dans l'abattement ces jours-là."
     ],
-    exemple: "Un enfant accueilli trois jours de 9 h à 17 h compte pour trois journées entières d'abattement, comme un enfant habituel.",
-    ou: ["Saisie, bouton « Ajouter »", "Fiche d'une journée", "Détail de l'abattement, sur une ligne à part"],
+    exemple: "Un accueil de 9 h à 17 h compte pour une journée entière.",
+    ou: ["Fiche du jour", "Bouton « Ajouter »", "Détail de l'abattement"],
     captures: [{ nom: "ajout", legende: "Un prénom, des dates et des heures.", page: "saisie", etape: "presences", gestes: ["Ajouter", "Accueil relais Enfant accueilli quelques jours"], cadre: "dialog[open]" }],
     sources: SOURCES
   },

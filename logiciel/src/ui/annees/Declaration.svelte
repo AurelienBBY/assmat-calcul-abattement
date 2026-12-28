@@ -17,7 +17,7 @@
   const { etat, annee }: { etat: Etat; annee: number } = $props();
   const manque = $derived(manqueDe(etat, annee)), pret = $derived(estPrete(bilanDe(etat, annee, false)));
   /** Pas prête : seuls les mois clôturés comptent. */
-  const b = $derived(bilanDe(etat, annee, !pret)), d = $derived(declaration(b, choix.declarant)), n = $derived(b.clotures.length);
+  const b = $derived(bilanDe(etat, annee, !pret)), d = $derived(declaration(b, etat.dossier.reglages.declarant, etat.dossier.ficheEmployeur.type)), n = $derived(b.clotures.length);
   const finie = $derived(annee < anneeEnCours(etat)), avec = $derived(d?.choix === "avec"), provisoire = $derived(estProvisoire(b)), repas = $derived(!b.declaree && b.repas.aVerifier);
   /** Le détail des SMIC ne sert que si l'abattement compte dans la comparaison. */
   const smics = $derived(pret && !b.declaree && b.calcul.abattement > 0);
@@ -100,7 +100,7 @@
 
   {#if pret}
     <Carte titre="Heures supplémentaires exonérées">
-      <p>Si la fiche de paie de décembre montre un cumul d'heures supplémentaires exonérées, son montant se déclare à part, case <b>{choix.declarant === 2 ? "1HH" : "1GH"}</b>. Vérifier qu'il est prérempli, et qu'il n'est pas compté aussi dans la case {d?.cases.revenu.case ?? "1AJ"}.</p>
+      <p>Si la fiche de paie de décembre montre un cumul d'heures supplémentaires exonérées, son montant se déclare à part, case <b>{etat.dossier.reglages.declarant === 2 ? "1HH" : "1GH"}</b>. Vérifier qu'il est prérempli, et qu'il n'est pas compté aussi dans la case {d?.cases.revenu.case ?? "1AJ"}.</p>
       <p class="petit doux">Ce logiciel compte des heures, pour information. Il ne connaît pas le montant payé : il se lit sur la fiche de paie.</p>
     </Carte>
     <Carte titre={b.declaree ? "Corriger une année déclarée" : "Une fois la déclaration envoyée"}>

@@ -2,14 +2,14 @@
 import type { Ecart } from "../../../bascule/fusion.ts";
 import { enfantParId } from "../../../core/contexte.ts";
 import type { Creneau, Dossier, Enfant, Mois } from "../../../core/modele.ts";
+import { texteJours } from "../../parametres/enfant.ts";
 import { dateComplete, heure, majuscule, moisAnnee, montant, pluriel } from "../../formats.ts";
 
-const JOURS = ["lundi", "mardi", "mercredi", "jeudi", "vendredi"];
 const creneau = (c: Creneau | null): string => (c ? `${c.arrivee === null ? "?" : heure(c.arrivee)}–${c.depart === null ? "?" : heure(c.depart)}` : "");
 function semaine(s: Enfant["horaires"][number]["semaine"]): string {
-  const groupes: { jours: string[]; texte: string }[] = [];
-  for (const [i, c] of s.entries()) { const texte = creneau(c), g = groupes.find((x) => x.texte === texte); if (!texte) continue; if (g) g.jours.push(JOURS[i] ?? ""); else groupes.push({ jours: [JOURS[i] ?? ""], texte }); }
-  return groupes.map((g) => (g.jours.length === 5 ? `du lundi au vendredi ${g.texte}` : `${g.jours.join(", ")} ${g.texte}`)).join(" ; ") || "aucun jour";
+  const groupes: { jours: number[]; texte: string }[] = [];
+  for (const [i, c] of s.entries()) { const texte = creneau(c), g = groupes.find((x) => x.texte === texte); if (!texte) continue; if (g) g.jours.push(i); else groupes.push({ jours: [i], texte }); }
+  return groupes.map((g) => `${texteJours(g.jours)} ${g.texte}`).join(" ; ") || "aucun jour";
 }
 const horaires = (l: Enfant["horaires"]): string => l.map((h) => (h.du ? `À partir du ${dateComplete(h.du)} : ${semaine(h.semaine)}` : majuscule(semaine(h.semaine)))).join(". ") || "Aucun horaire";
 function mois(m: Mois | null): string {

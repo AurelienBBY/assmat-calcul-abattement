@@ -6,6 +6,7 @@
   import { Bouton, Carte, ChampTexte, Icone, TitrePage, peutQuitter, type NomIcone } from "../composants/index.ts";
   import type { Etat } from "../etat.svelte.ts";
   import { dateComplete, majuscule, moisAnnee, pluriel } from "../formats.ts";
+  import { avecWeekend } from "../situations.ts";
   import ChampsEnfant from "../parametres/ChampsEnfant.svelte";
   import ChoixAffichage from "../parametres/ChoixAffichage.svelte";
   import { commenceEnfant, enfantNeuf, fauteEnfant, semaineDe, texteDates, texteSemaine, type Faute, type SaisieEnfant } from "../parametres/enfant.ts";
@@ -92,7 +93,7 @@
     e.preventDefault(); if (etape === "enfants" && formulaire && commenceEnfant(formulaire.enfant)) void ajouter(); else continuer();
   }
   const identite = $derived([`${b.prenom} ${b.nom}`.trim(), b.employeur.trim()].filter(Boolean).join(", ") || "Non indiqué");
-  const TAILLES = { normale: "normale", grande: "grande", "tres-grande": "très grande" } as const, VUES = { semaine: "semaine par semaine", tableau: "tableau", jour: "jour par jour" } as const;
+  const TAILLES = { normale: "normale", grande: "grande", "tres-grande": "très grande" } as const, VUES: Readonly<Record<string, string>> = { semaine: "semaine par semaine", tableau: "tableau", jour: "jour par jour" };
 </script>
 
 {#snippet chemin(icone: NomIcone, titre: string, detail: string, action: () => void, premier = false)}
@@ -144,14 +145,14 @@
         {#if formulaire}
           <div class="enfant" role="group" aria-label={formulaire.rang === null ? "Enfant à ajouter" : "Enfant à modifier"}>
             <h2>{formulaire.rang !== null ? "Modifier" : b.enfants.length ? "Autre enfant" : "Premier enfant"}</h2>
-            <ChampsEnfant valeur={formulaire.enfant} onchange={poserEnfant} repere={aujourdhui} {faute} />
+            <ChampsEnfant weekend={avecWeekend(etat.dossier)} valeur={formulaire.enfant} onchange={poserEnfant} repere={aujourdhui} {faute} />
             <div class="rangee">
               <Bouton onclick={() => { void ajouter(); }}>{formulaire.rang === null ? "Ajouter cet enfant" : "Enregistrer"}</Bouton>
               {#if b.enCours && b.enfants.length}<Bouton genre="discret" onclick={() => { poser({ enCours: null }); faute = null; void viser(zone, "autre"); }}>Annuler</Bouton>{/if}
             </div>
           </div>
         {:else}<div data-autre data-champ="autre"><Bouton icone="plus" onclick={() => { void ouvrirEnfant(null); }}>Ajouter un autre enfant</Bouton></div>{/if}
-        <p class="petit doux">Un enfant accueilli quelques jours en relais ne s'enregistre pas ici : il s'ajoute dans le mois concerné.</p>
+        <p class="petit doux">Un enfant accueilli seulement quelques jours ne s'enregistre pas ici : il s'ajoute dans le mois concerné.</p>
       {:else if etape === "depart"}
         <p>Les mois choisis sont préremplis avec les horaires habituels. Il reste à les vérifier avec les fiches papier.</p>
         <fieldset>
@@ -172,7 +173,7 @@
         {:else if !b.enfants.length}<p class="note">Sans enfant, il n'y a rien à saisir pour l'instant. Les enfants s'ajoutent ici ou plus tard, dans les Paramètres.</p>{/if}
         {@render ligne(b.enfants.length ? "Mois préremplis" : "Mois de départ", [duree > 1 ? `De ${nomDe(depart)} à ${nomDe(ceMois)} (${pluriel(duree, "mois", "mois")})` : majuscule(nomDe(depart))], "depart")}
         {#if premiers}<p class="note">Aucun enfant n'était encore accueilli en {nomDe(depart)} : les premiers mois resteront vides, jusqu'au {dateComplete(b.enfants.map((e) => e.premierJour).filter((x) => x !== null).sort()[0] ?? aujourdhui)}.</p>{/if}
-        {@render ligne("Affichage", [`Taille du texte ${TAILLES[etat.dossier.reglages.tailleTexte]}, saisie ${VUES[etat.dossier.reglages.vueSaisie]}`], "affichage")}
+        {@render ligne("Affichage", [`Taille du texte ${TAILLES[etat.dossier.reglages.tailleTexte]}, saisie ${VUES[etat.dossier.reglages.vueSaisie] ?? VUES["tableau"]}`], "affichage")}
       {/if}
       <div class="pied">
         <Bouton onclick={reculer}>Retour</Bouton>

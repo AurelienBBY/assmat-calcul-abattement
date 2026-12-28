@@ -6,17 +6,16 @@ export default decrire({
   nom: "Salaire majoré",
   famille: "situation",
   presentation: {
-    resume: "Compter 4 SMIC par jour au lieu de 3 pour un enfant dont l'accueil est payé avec une majoration.",
-    pour: "L'accueil d'un enfant handicapé, malade ou inadapté, quand le salaire est majoré pour cette raison.",
-    inutile: "Si le salaire n'est pas majoré, même quand l'enfant demande plus d'attention. Des heures supplémentaires majorées ne comptent pas non plus.",
+    resume: "Appliquer l'abattement plus élevé d'un enfant handicapé, malade ou inadapté.",
+    pour: "Les contrats où l'employeur verse, pour cette raison, un salaire majoré.",
+    inutile: "Les accueils sans majoration. Des heures supplémentaires majorées ne comptent pas.",
     etapes: [
-      "Vérifier la majoration sur le contrat ou sur la fiche de paie.",
-      "Activer le module, puis ouvrir la fiche de l'enfant dans les Paramètres.",
-      "Indiquer la période où le salaire est majoré. La fin est facultative.",
-      "Lire l'effet annoncé sur les mois déjà clôturés, puis confirmer."
+      "Ouvrir la fiche de l'enfant, dans les Paramètres.",
+      "Indiquer la période du salaire majoré.",
+      "L'abattement passe de 3 à 4 fois le SMIC horaire, pour chaque jour de cette période."
     ],
-    exemple: "Pour une journée de 8 heures ou plus, avec un SMIC à 12,51 € : 50,04 € d'abattement au lieu de 37,53 €.",
-    ou: ["Paramètres, fiche de chaque enfant", "Détail de l'abattement, à l'étape Bilan"],
+    exemple: "Une journée de 8 heures en décembre 2026 donne 50,04 € au lieu de 37,53 €.",
+    ou: ["Fiche d'un enfant", "Détail de l'abattement"],
     captures: [{ nom: "fiche", legende: "La période de salaire majoré, dans la fiche de l'enfant.", page: "parametres", gestes: ["Enfants accueillis", "Abattement : modifier pour Tom"], cadre: "dialog[open]" }],
     sources: SOURCES
   },

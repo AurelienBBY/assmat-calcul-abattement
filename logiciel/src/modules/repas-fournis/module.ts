@@ -6,17 +6,16 @@ export default decrire({
   nom: "Repas fournis par les parents",
   famille: "situation",
   presentation: {
-    resume: "Ajouter au revenu la valeur des repas apportés par les parents, comme le demande l'administration.",
-    pour: "Les enfants dont les parents apportent les repas.",
-    inutile: "Si l'assistante maternelle prépare les repas, avec ou sans indemnité de repas. C'est le cas le plus courant.",
+    resume: "Ajouter au revenu la valeur des repas apportés.",
+    pour: "Les accueils où les parents apportent le repas.",
+    inutile: "Les repas préparés par l'assistante maternelle.",
     etapes: [
-      "Activer le module, puis ouvrir la fiche de l'enfant dans les Paramètres.",
-      "Indiquer la période où les parents fournissent les repas.",
-      "Le logiciel compte un forfait par jour de présence et l'ajoute au montant reçu.",
-      "Chaque année, vérifier le forfait : le logiciel prévient s'il ne le connaît pas encore."
+      "Ouvrir la fiche de l'enfant, dans les Paramètres.",
+      "Indiquer la période où le repas est fourni par les parents.",
+      "La valeur s'ajoute au revenu : un forfait par enfant et par jour de présence."
     ],
-    exemple: "En 2025, le forfait est de 5,45 € par jour. Pour 100 jours de présence, 545 € s'ajoutent au montant reçu, avant l'abattement.",
-    ou: ["Paramètres, fiche de chaque enfant", "Paramètres, forfait des repas", "Bilan du mois et déclaration"],
+    exemple: "18 jours avec repas en 2026 ajoutent 99,00 € (18 × 5,50 €).",
+    ou: ["Fiche d'un enfant", "Paramètres, forfait des repas", "Bilan du mois"],
     captures: [{ nom: "fiche", legende: "La période où les parents fournissent les repas.", page: "parametres", gestes: ["Enfants accueillis", "Repas : modifier pour Tom"], cadre: "dialog[open]" }],
     sources: SOURCES
   },

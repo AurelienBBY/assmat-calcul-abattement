@@ -18,12 +18,14 @@
   import BarreSemaines from "./BarreSemaines.svelte";
   import ColonneJour from "./ColonneJour.svelte";
   import { enCours, periode } from "./textes.ts";
+  import { avecWeekend } from "../../situations.ts";
+  import { semainesAffichees } from "./jours.ts";
   import { heuresDe, tracer, type Barre } from "./trace.ts";
 
   const { ouvert }: { ouvert: MoisOuvert } = $props();
   let vue: HTMLElement | undefined = $state(), sens = $state<"avant" | "apres" | null>(null);
 
-  const semaines = $derived(ouvert.semaines);
+  const semaines = $derived(semainesAffichees(ouvert)), plein = $derived(avecWeekend(ouvert.etat.dossier) ? 7 : 5);
   const jour = $derived(ouvert.jour && semaines.some((s) => s.dates.some((d) => d === ouvert.jour)) ? ouvert.jour : jourParDefaut(ouvert));
   // Fixé dès qu'il est connu : sinon il changerait tout seul au fil des corrections.
   $effect(() => { if (jour && ouvert.jour !== jour) ouvert.jour = jour; });
@@ -31,9 +33,9 @@
   const jours = $derived((semaine?.dates ?? []).map((d) => tracer(ouvert, d)));
   const e = $derived(echelle(heuresDe(ouvert, jours))), heures = $derived((e.a - e.de) / 60);
   /** Premier mois : les jours d'avant le 1er gardent leur place. */
-  const decalage = $derived(jours[0] && semaine?.lundi !== jours[0].date && jours.length < 5 ? Math.min(jourSemaine(jours[0].date), 6 - jours.length) : 0);
+  const decalage = $derived(jours[0] && semaine?.lundi !== jours[0].date && jours.length < plein ? Math.min(jourSemaine(jours[0].date), Math.max(6, plein) - jours.length) : 0);
   /** Un jour très rempli prend plus de largeur : ses barres restent lisibles. */
-  const largeurs = $derived([...Array<number>(decalage).fill(1), ...jours.map((j) => Math.max(1, (j.colonnes.length + (j.aCote ? 1 : 0)) / 3)), ...Array<number>(Math.max(0, 5 - jours.length - decalage)).fill(1)].map((n) => `minmax(0, ${n.toFixed(2)}fr)`).join(" "));
+  const largeurs = $derived([...Array<number>(decalage).fill(1), ...jours.map((j) => Math.max(1, (j.colonnes.length + (j.aCote ? 1 : 0)) / 3)), ...Array<number>(Math.max(0, plein - jours.length - decalage)).fill(1)].map((n) => `minmax(0, ${n.toFixed(2)}fr)`).join(" "));
   const resume = $derived.by(() => {
     if (!semaine) return "";
     const debut = semaine.relue ? "Semaine relue. " : enCours(semaine, ouvert.ctx.aujourdhui) ? "Semaine en cours. " : "";
@@ -147,7 +149,7 @@
             <div class="axe" aria-hidden="true">{#each { length: heures + 1 }, i (i)}{#if i % 2 === 0}<span style:top={`${(i / heures) * 100}%`}>{e.de / 60 + i}h</span>{/if}{/each}</div>
             {#each { length: decalage }, i (i)}<div class="hors" aria-hidden="true"></div>{/each}
             {#each jours as trace, i (trace.date)}
-              <ColonneJour {ouvert} {trace} {e} choisi={trace.date === jour} aGauche={i + decalage >= Math.max(5, jours.length + decalage) - 2} onchoisir={(ev) => { void choisir(trace.date, ev); }} ontouche={(ev) => { void touche(trace.date, ev); }} ontirer={(ev, b, c) => tirer(ev, trace.date, b, c)} />
+              <ColonneJour {ouvert} {trace} {e} choisi={trace.date === jour} aGauche={i + decalage >= Math.max(plein, jours.length + decalage) - 2} onchoisir={(ev) => { void choisir(trace.date, ev); }} ontouche={(ev) => { void touche(trace.date, ev); }} ontirer={(ev, b, c) => tirer(ev, trace.date, b, c)} />
             {/each}
           </div>
         {/key}

@@ -15,7 +15,7 @@
 
 <Carte titre={`Le bilan ${de(nomMois(ouvert.numero))}`}>
   <div class="equation" role="group" aria-label="Le calcul du mois">
-    <div class="part"><small>Étape 2, la fiche de paie</small><span>Reçu</span><b class="nombre">{b.salaireSaisi ? montant(b.recu) : "à saisir"}</b><small>Net imposable et indemnités{b.repas.nombre ? ", repas des parents compris" : ""}</small></div>
+    <div class="part"><small>Étape 2, la fiche de paie</small><span>Reçu</span><b class="nombre">{b.salaireSaisi ? montant(b.recu) : "à saisir"}</b><small>{ouvert.mois.indemnites === null && b.salaireSaisi ? "Net imposable, indemnités comprises" : "Net imposable et indemnités"}{b.repas.nombre ? ", repas des parents compris" : ""}</small></div>
     <i role="img" aria-label="moins">−</i>
     <div class="part abattement"><small>Étape 1, les présences</small><span>{titreAbattement(ouvert)}</span><b class="nombre">{b.smicManquant ? "non calculé" : montant(b.abattement)}</b><button type="button" aria-haspopup="dialog" onclick={() => { calcul = true; }}>Voir le calcul</button></div>
     <i role="img" aria-label="égale">=</i>

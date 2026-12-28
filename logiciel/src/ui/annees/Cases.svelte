@@ -1,6 +1,6 @@
 <script lang="ts">
   /**
-   * Les montants à reporter, case par case. Sources : brochure pratique 2026 de l'administration, « Assistants maternels »
+   * Les montants à reporter, case par case. Sources : brochure pratique 2026 de l'administration, « Assistants maternels », et notice 2041-GJ pour la case selon l'employeur
    * (en ligne, le montant prérempli ne se corrige pas et l'abattement s'indique à part ; sur papier, le revenu s'écrit après abattement).
    */
   import type { BilanAnnee, Declaration } from "../../core/bilan.ts";
@@ -8,6 +8,7 @@
   import type { Etat } from "../etat.svelte.ts";
   import { montant } from "../formats.ts";
   import { choix } from "./choix.svelte.ts";
+  import { changerReglages } from "../parametres/regler.ts";
   import { copier } from "./copier.ts";
   import { euros, nombre } from "./lecture.ts";
   import { Voix } from "./voix.svelte.ts";
@@ -41,6 +42,11 @@
     etat.message = { texte: fait ? `${nombre(p.valeur)} copié, pour la case ${p.code ?? ""}.` : `Copie impossible sur cet ordinateur. Montant à noter : ${nombre(p.valeur)}.` };
   }
 
+  const declarant = $derived(etat.dossier.reglages.declarant);
+  /** Une année peut réunir les deux : chaque revenu va alors dans sa case. */
+  const employeur = $derived(etat.dossier.ficheEmployeur.type === "parents"
+    ? `La case ${rev} vaut pour un salaire versé par des parents. Celui d'une crèche, d'une mairie ou d'un CCAS irait en ${declarant === 2 ? "1BJ" : "1AJ"}. L'abattement se note toujours en ${abt}.`
+    : `La case ${rev} vaut pour un employeur comme une crèche, une mairie, un CCAS ou une association. Un salaire versé par des parents irait en ${declarant === 2 ? "1BA" : "1AA"}. L'abattement se note toujours en ${abt}.`);
   const voix = new Voix();
   $effect(() => voix.suivre());
   // Un autre choix rend faux ce qui est en train d'être lu.
@@ -51,7 +57,7 @@
 
 <div class="reglages">
   <Segment legende="Déclaration" legendeVisible valeur={choix.support} onchange={(v) => { choix.support = v; }} options={[{ valeur: "ligne", texte: "En ligne" }, { valeur: "papier", texte: "Sur papier" }]} />
-  <Segment legende="Place de l'assistante maternelle sur la déclaration" legendeVisible valeur={choix.declarant === 2 ? "2" : "1"} onchange={(v) => { choix.declarant = v === "2" ? 2 : 1; }} options={[{ valeur: "1", texte: "Déclarant 1" }, { valeur: "2", texte: "Déclarant 2" }]} />
+  <Segment legende="Place de l'assistante maternelle sur la déclaration" legendeVisible valeur={declarant === 2 ? "2" : "1"} onchange={(v) => { if ((v === "2") !== (declarant === 2)) changerReglages(etat, { declarant: v === "2" ? 2 : 1 }); }} options={[{ valeur: "1", texte: "Déclarant 1" }, { valeur: "2", texte: "Déclarant 2" }]} />
   {#if voix.possible}<div class="ecouter"><Bouton onclick={() => { if (voix.parle) voix.arreter(); else voix.lire(aLire, () => { etat.message = { texte: "La lecture à voix haute n'a pas fonctionné." }; }); }}>{voix.parle ? "Arrêter la lecture" : "Écouter"}</Bouton></div>{/if}
 </div>
 <ol>
@@ -68,7 +74,7 @@
     </li>
   {/each}
 </ol>
-<p class="petit doux">Les cases {rev} et {abt} valent pour un employeur comme une crèche, une mairie ou un CCAS. Avec un particulier employeur, le revenu irait en {choix.declarant === 2 ? "1BA" : "1AA"}. Les montants s'écrivent en euros, sans centimes : chacun est arrondi, d'où parfois 1 € d'écart avec la partie Mois. Si le site ou le formulaire donne une autre consigne, c'est elle qui compte.</p>
+<p class="petit doux">{employeur} Les montants s'écrivent en euros, sans centimes : chacun est arrondi, d'où parfois 1 € d'écart avec la partie Mois. Si le site ou le formulaire donne une autre consigne, c'est elle qui compte.</p>
 
 <style>
   .reglages { display: flex; flex-wrap: wrap; align-items: end; gap: var(--e-3) var(--e-5); }

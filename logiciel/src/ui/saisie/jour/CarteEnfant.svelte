@@ -9,6 +9,7 @@
   import type { DateIso } from "../../../core/types.ts";
   import { Bouton, ChampTexte, Icone, peutQuitter, Segment } from "../../composants/index.ts";
   import { duree, heure, montant } from "../../formats.ts";
+  import { motsPonctuel } from "../../situations.ts";
   import type { MoisOuvert } from "../ouvert.svelte.ts";
   import Frise from "./Frise.svelte";
   import Heures from "./Heures.svelte";
@@ -99,7 +100,7 @@
 <section class={["enfant", { manque: defaut !== null }]} style:--couleur={ligne.couleur} aria-label={nom} data-ligne={ligne.cle}>
   <div class="tete ilot">
     {#if p.qui.type === "relais" && !lecture}
-      <div class="prenom" data-prenom={ligne.cle}><ChampTexte etiquette="Prénom de l'enfant en relais" etiquetteCachee exemple="Prénom" longueurMax={60} valeur={p.qui.prenom}
+      <div class="prenom" data-prenom={ligne.cle}><ChampTexte etiquette={`Prénom de l'enfant ${motsPonctuel(ouvert.etat.dossier).en}`} etiquetteCachee exemple="Prénom" longueurMax={60} valeur={p.qui.prenom}
         onchange={(v) => { const c = ligne.cible; if (c.type === "relais") ouvert.changer((m, ctx) => nommerRelais(m, ctx, date, c.rang, v)); }} /></div>
     {:else}<h3>{nom}</h3>{/if}
     {#if lecture}<span class="note">{p.absent ? ABSENT[p.motif] : "présent"}</span>
