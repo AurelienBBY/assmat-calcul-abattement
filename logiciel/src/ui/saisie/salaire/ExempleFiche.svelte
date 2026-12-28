@@ -11,7 +11,7 @@
 </script>
 
 <figure>
-  <figcaption>Où les trouver sur la fiche de paie</figcaption>
+  <figcaption>{seul ? "Où le trouver" : "Où les trouver"} sur la fiche de paie</figcaption>
   <div class="fiche nombre" role="img" aria-label={`Exemple de fiche de paie. ${seul ? "Montant à recopier : la ligne « Net imposable »." : "Montant 1 : la ligne « Net imposable ». Montant 2 : les lignes « Indemnités d'entretien » et « Indemnités de repas », additionnées."} Ne pas prendre le net payé, ni le net imposable cumulé.`}>
     {#each LIGNES as l (l.nom)}
       <p class={{ ilot: l.rang === 1 || l.rang === 2, bon: l.rang === 1 || l.rang === 2, actif: actif !== null && l.rang === actif, retrait: actif !== null && (l.rang === 1 || l.rang === 2) && l.rang !== actif, non: l.rang === "non" }}><span>{l.nom}</span><b>{l.montant}</b><i>{l.rang ?? ""}</i></p>

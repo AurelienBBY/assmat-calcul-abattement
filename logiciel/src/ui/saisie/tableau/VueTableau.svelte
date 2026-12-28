@@ -156,7 +156,7 @@
   <Segment legende="Partie du mois" valeur={plage} options={plages} onchange={(p) => { if (peutQuitter(zone)) plage = p; }} />
   <!-- svelte-ignore a11y_no_noninteractive_element_interactions (déplacements entre les cases, qui sont de vrais champs) -->
   <div class="defile">
-    <table class={["nombre", { entier }]} bind:this={table} onkeydown={clavier} onfocusin={entrer} aria-describedby={verrou ? undefined : `${id}-aide`}>
+    <table class={["nombre", { entier, sept: weekends }]} bind:this={table} onkeydown={clavier} onfocusin={entrer} aria-describedby={verrou ? undefined : `${id}-aide`}>
       <caption class="lecteur">Présences {de(moisAnnee(ouvert.annee, ouvert.numero))}, {entier ? "mois entier" : plage === "debut" ? "du 1er au 15" : `du 16 au ${duMois.length}`}</caption>
       <colgroup><col class="l-nom" /><col class="l-champ" />{#each colonnes as c (c.date)}<col class={{ etroite: c.etat === "repos" }} />{/each}</colgroup>
       <thead>
@@ -338,6 +338,8 @@
   .remplir{ color: var(--alerte); font-weight: 800; text-decoration: underline; text-underline-offset: .15em; }
 
   .entier{ min-width: 66rem; font-size: .77rem; letter-spacing: -.035em; }
+  /* Sept jours par semaine : chaque colonne garde sa largeur, le tableau défile. */
+  .sept{ min-width: 61rem; } .sept.entier{ min-width: 77rem; }
   .entier .etroite{ width: 1rem; }
   .entier :is(.nom, .champ){ font-size: .8rem; }
   .entier .nom{ padding-inline: .35rem; }
