@@ -26,19 +26,7 @@ Si on l'enlève, la déclaration devient-elle fausse ou impossible ? Oui : base 
 ## Personnes déjà équipées
 Une seule personne utilise l'ancien outil et les versions 1 et 2. Elle garde tout ce qu'elle voyait : mêmes modules, mêmes réglages, mêmes montants (`src/modules/anciens.ts`, `003.sql`). Une nouvelle personne commence avec la base seule.
 
-## Ajouter un module
-1. Créer `src/modules/<identifiant>/` (minuscules, chiffres, tirets). Rien d'autre à modifier : `registre.ts` le trouve.
-2. `module.ts` : `export default decrire({ … })`. Modèle le plus court : `src/modules/jour/module.ts` ; avec des réglages : `heures-sup`. `mots` : les textes que lui seul affiche.
-3. `ecrans.ts` : `export default { bilan: MonEncart } satisfies EcransModule`. Les endroits possibles, et ce que chacun reçoit, sont dans `src/modules/ecrans.ts`.
-4. Les calculs dans `calcul.ts`, sans écran ; leurs essais dans `essais/*.test.ts`, dont un qui refait l'exemple chiffré de la présentation.
-5. Réglages : `etat.modules.reglages(id)` et `regler(id, …)`. Données : `lire(id, clé)` et `ecrire(id, clé, valeur)`. Jamais d'autre écriture, de réseau, ni d'import d'un autre module.
-6. Captures : les décrire dans `presentation.captures`, puis `npm run captures -- <identifiant>`. Elles sont prises dans le vrai logiciel avec l'exemple et rangées dans `captures/`. Après un changement d'écran, les refaire toutes : `npm run captures`.
-7. `npm run verifier && npm test && npm run test:ui` : les essais communs (`tests/modules.test.ts`, `tests-ui/lot14-modules.test.ts`) contrôlent le module sans rien y ajouter.
-
-Une nouvelle règle d'heures supplémentaires n'est pas un module : un élément de plus dans `src/modules/heures-sup/regles.ts`.
-
-Un nouvel employeur non plus : un fichier dans `src/employeurs`, sans calcul, et une ligne dans `liste.ts`.
-
-La bibliothèque (`src/ui/bibliotheque`) se remplit seule à partir des présentations ; un « ? » mène à la page du module depuis chacun de ses encarts.
+## Ajouter un module, un employeur ou une règle
+Pas à pas dans [contribuer.md](contribuer.md).
 
 Une situation garde ses écrans dans la base, car ils servent au calcul : son `ecrans.ts` dit seulement lesquels elle ouvre (`permet`).

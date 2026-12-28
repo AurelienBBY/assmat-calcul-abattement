@@ -11,6 +11,7 @@
     "test": "node --experimental-strip-types --test tests/*.test.ts src/modules/*/essais/*.test.ts",
     "test:ui": "node --experimental-strip-types --test --test-concurrency=1 tests-ui/*.test.ts",
     "test:rust": "cargo test --manifest-path src-tauri/Cargo.toml",
+    "nouveau-module": "node --experimental-strip-types scripts/nouveau-module.ts",
     "captures": "node --experimental-strip-types scripts/captures.ts",
     "tout": "npm run verifier && npm test && npm run construire && npm run test:ui && npm run test:rust",
     "test:fenetre": "node --experimental-strip-types --test tests-fenetre/*.test.ts"
