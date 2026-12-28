@@ -43,7 +43,7 @@ test("un mois pas commencé n'est jamais validable, même tout en congés", () =
 });
 test("semaine par semaine, jusqu'au bout ; l'accueil le propose, puis se tait une fois validé", () => {
   const ctx = au("2026-12-26"); let m = conges(preremplir(mois(2026, 12), ctx), ctx, FIN);
-  const taches = (x: Mois) => donneesAccueil([x], ctx, bareme([]), []).moisAFinir.filter((t) => t.mois === 12 && t.annee === 2026).length;
+  const taches = (x: Mois) => donneesAccueil([x], ctx, bareme([])).moisAFinir.filter((t) => t.mois === 12 && t.annee === 2026).length;
   assert.equal(taches(m), 1);
   for (const s of etatSemaines(m, ctx)) { const r = relireSemaine(m, ctx, s.lundi); assert.ok(r.etat === "relue", s.lundi); m = r.mois; }
   assert.equal(m.presencesValidees, true); assert.equal(taches(m), 0);

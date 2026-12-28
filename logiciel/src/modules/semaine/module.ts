@@ -18,6 +18,6 @@ export default decrire({
     ],
     sources: []
   },
-  mots: ["Semaine par semaine", "semaine par semaine", "semaine relue", "semaines relues", "sur 5 semaines", "Relecture"],
+  mots: ["Semaine par semaine", "semaine par semaine", "semaine relue", "semaines relues", "Relecture"],
   reglages: SANS_REGLAGE
 });

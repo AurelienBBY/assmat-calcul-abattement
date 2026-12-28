@@ -7,16 +7,19 @@ import { abattementPresence, duree } from "../src/core/abattement.ts";
 import { bilanAnnee, declaration } from "../src/core/bilan.ts";
 import { joursFeries, lundiDe, semainesDuMois } from "../src/core/calendrier.ts";
 import { presentsEnMemeTemps } from "../src/core/controles.ts";
-import { presencesHabituelles, changerHoraires, reporterEnfant } from "../src/core/horaires.ts";
+import { presencesHabituelles, changerHoraires, jourOuRien, reporterEnfant } from "../src/core/horaires.ts";
 import { journeeHabituelle } from "../src/core/jour.ts";
 import type { Annee, Dossier, Jour, Mois } from "../src/core/modele.ts";
 import { cleMois } from "../src/core/modele.ts";
 import { etatJour, joursPreremplis, montantInhabituel, pointsACompleter } from "../src/core/mois.ts";
 import { bareme, smicPour } from "../src/core/smic.ts";
 import type { Centimes } from "../src/core/types.ts";
+import { heuresDeLAnnee, heuresDuMois } from "../src/modules/heures-sup/calcul.ts";
+import { regleDe } from "../src/modules/heures-sup/regles.ts";
 import { ancien, hasard } from "./ancien.ts";
 import { absence, D, dossierHasard, geler, jourAncien, maquette, moisAncien, motifNouveau, profilAncien, semaine, verser } from "./maquette.ts";
 
+const CCAS = regleDe({ regle: "ccas-grenoble", mienne: null })!;
 const q = maquette(), juge = ancien(), B = bareme([]), cents = (x: number) => Math.round(x * 100);
 // Les objets de la maquette viennent d'un autre contexte : la copie JSON permet de les comparer.
 const nu = (x: unknown): unknown => JSON.parse(JSON.stringify(x));
@@ -63,7 +66,7 @@ test("bilan, 60 années, règle « janvier » : identique à l'ancien outil au c
       assert.equal(x.bilan.recu, cents(o.percu)); assert.equal(x.bilan.resteImposable + e, cents(o.apres));
       assert.equal(x.bilan.parEnfant.reduce((t, e) => t + e.joursPleins, 0), o.j_ge8); assert.equal(x.bilan.parEnfant.reduce((t, e) => t + e.joursPartiels, 0), o.j_lt8);
       assert.equal(x.bilan.parEnfant.reduce((t, e) => t + e.montant, 0), x.bilan.abattement);
-      assert.equal(x.heuresSup.duesMinutes, ABMAT.overtime.computeMonth(ABMAT.storage.loadMonth(an, i).data.days).dueMin);
+      assert.equal(heuresDuMois(d.mois, an, i + 1, CCAS, null).duesMinutes, ABMAT.overtime.computeMonth(ABMAT.storage.loadMonth(an, i).data.days).dueMin);
     }
     assert.equal(n.abattement - ecart, cents(v.totals.abatt)); assert.equal(n.recu, cents(v.totals.percu)); assert.ok(Math.abs(n.resteImposable - cents(v.totals.imposable)) <= ecart);
   }
@@ -80,7 +83,7 @@ test("bilan et déclaration, 60 années, SMIC du jour et salaire majoré : ident
     let repas = 0, ecart = 0;
     for (const x of n.mois) { const o = C.computeMonthRecap(an, x.bilan.mois - 1), mm = C.monthMeals(q.A.loadMonth(an, x.bilan.mois - 1)); ecart += memeMontant(x.bilan.abattement, cents(o.abatt), demiCentimes(d.mois[x.bilan.mois - 1]!, d.annees[0]!, d), `graine ${g}, mois ${x.bilan.mois}`); assert.deepEqual(x.bilan.repas, { nombre: mm.count, montant: cents(mm.amount), aVerifier: false }); repas += mm.count; }
     assert.equal(n.repas.nombre, repas);
-    assert.equal(n.heuresSupMinutes, C.hsCompare(an).calc);
+    assert.equal(heuresDeLAnnee(d.mois, an, CCAS, null, true), C.hsCompare(an).calc);
     const t = C.computeYearRecap(an).totals, dec = declaration(n); assert.ok(dec);
     assert.equal(n.abattement - ecart, cents(t.abatt)); if (ecart && Math.round(n.abattement / 100) !== Math.round(t.abatt)) continue; // le centime fait changer d'euro
     // Repas compris dans le reçu ; la maquette les arrondissait à part, d'où parfois 1 € d'écart sur la somme.
@@ -95,7 +98,9 @@ test("semaines, états des jours, points à compléter, accueil : identiques à 
   const etats: Record<string, string> = { habituel: "same", modifie: "diff", "a-completer": "todo", "sans-accueil": "off", ferie: "off" }, vus = new Set<string>();
   for (let g = 1; g <= 25; g++) {
     const an = 2025 + (g % 2), aujourdhui = D(`${an}-${["05-14", "09-30", "12-31"][g % 3]}`), d = geler(dossierHasard(hasard(300 + g), an, { oublis: true, clos: g % 5 })), ctx = ctxDe(d, aujourdhui);
-    verser(q, d, aujourdhui);
+    // Écart voulu : pour la base, une réunion n'existe pas. La maquette reçoit donc les mêmes mois sans elles, et rien ne doit changer.
+    const sans = { ...d, mois: d.mois.map((m) => ({ ...m, jours: m.jours.flatMap((j) => { const x = jourOuRien({ ...j, reunions: [] }, d.enfants); return x ? [x] : []; }) })) };
+    verser(q, sans, aujourdhui);
     for (const m of d.mois) {
       const i = m.mois - 1, data = q.A.loadMonth(an, i), feries = joursFeries(an);
       assert.deepEqual(semainesDuMois(m).map((s) => s.dates), nu(q.semaine.weeks(an, i)));
@@ -110,11 +115,11 @@ test("semaines, états des jours, points à compléter, accueil : identiques à 
       assert.deepEqual(pointsACompleter(m, d.enfants, aujourdhui).map((p) => [p.date, p.type === "jour-vide" ? "empty" : "slot"]), nu(q.ABMAT.compute.monthIssues(data, q.A.profile(), aujourdhui).map((x: { iso: string; kind: string }) => [x.iso, x.kind])));
       for (const j of m.jours) assert.equal(presentsEnMemeTemps(j), q.ABMAT.calc.maxSimultaneous(jourAncien(j)));
     }
-    const ac = donneesAccueil(d.mois, ctx, B, []);
+    const ac = donneesAccueil(d.mois, ctx, B);
     // La maquette ne proposait jamais le mois en cours, même quand il peut déjà être terminé.
     assert.deepEqual(ac.moisAFinir.filter((x) => cleMois(x.annee, x.mois) !== aujourdhui.slice(0, 7)).map((x) => [x.annee, x.mois - 1]), nu(q.A.toFinish().map((x: { year: number; monthIndex: number }) => [x.year, x.monthIndex])));
     for (const x of ac.moisAFinir) assert.equal(x.joursACompleter, new Set(q.ABMAT.compute.monthIssues(q.A.loadMonth(an, x.mois - 1), q.A.profile(), aujourdhui).map((y: { iso: string }) => y.iso)).size);
-    verser(q, d, D(`${an + 1}-02-01`)); assert.equal(donneesAccueil(d.mois, ctxDe(d, `${an + 1}-02-01`), B, []).anneeADeclarer, q.A.yearToDeclare());
+    verser(q, sans, D(`${an + 1}-02-01`)); assert.equal(donneesAccueil(d.mois, ctxDe(d, `${an + 1}-02-01`), B).anneeADeclarer, q.A.yearToDeclare());
   }
   assert.deepEqual([...vus].sort(), ["a-completer", "ferie", "habituel", "modifie", "rien-note", "sans-accueil"]);
 });

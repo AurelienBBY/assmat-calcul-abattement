@@ -19,7 +19,7 @@ function clos(d: Dossier, jour: string, a: number, m: number, net = 150000, ind 
   const f = cloturer(saisirSalaire(v.mois, x, { netImposable: centimes(net), indemnites: centimes(ind) }), x); assert.ok(f.etat === "cloture"); return { ...d, mois: [...d.mois, f.mois] };
 }
 const avec = (jour: string, enfants: Enfant[], l: readonly (readonly [number, number])[]): Dossier => l.reduce<Dossier>((d, [a, m]) => clos(d, jour, a, m), { ...dossierVide(), enfants });
-const accueil = (d: Dossier, jour: string, b = bareme([{ du: D("2027-01-01"), montant: centimes(1260) }])) => donneesAccueil(d.mois, ctx(d, jour), b, []);
+const accueil = (d: Dossier, jour: string, b = bareme([{ du: D("2027-01-01"), montant: centimes(1260) }])) => donneesAccueil(d.mois, ctx(d, jour), b);
 const aFinir = (d: Dossier, jour: string) => accueil(d, jour).moisAFinir.map((m) => `${m.annee}-${m.mois}${m.vide ? " vide" : ""}`);
 const DOUZE = Array.from({ length: 12 }, (_, i) => i + 1);
 

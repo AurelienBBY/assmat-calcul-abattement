@@ -12,7 +12,7 @@
   const id = $props.id();
   const r = $derived(reglagesDe(etat)), mienne = $derived<Regle>(r.mienne ?? NEUVE), appliquee = $derived(regleDe(r));
   let faute = $state<"seuilJour" | "seuilSemaine" | null>(null);
-  const ecrire = (x: Partial<typeof r>): void => { void etat.modules.regler("heures-sup", { ...r, ...x }); };
+  const ecrire = (x: { readonly regle?: string; readonly mienne?: ReturnType<typeof enReglage> }): void => { void etat.modules.regler("heures-sup", { regle: x.regle ?? r.regle, mienne: x.mienne ?? r.mienne }); };
   /** « Ma règle » part de la règle affichée : il reste à changer ce qui diffère. */
   const choisir = (regle: string): void => { faute = null; ecrire(regle === MA_REGLE ? { regle, mienne: r.mienne ?? enReglage(appliquee ?? NEUVE) } : { regle }); };
   const changer = (x: Partial<Regle>): void => { const n = { ...mienne, ...x }; ecrire({ mienne: enReglage({ ...n, reunions: n.reunions && n.par === "ensemble" }) }); };
