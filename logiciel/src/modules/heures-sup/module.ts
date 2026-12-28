@@ -6,12 +6,14 @@ export default decrire<Reglages>({
   nom: "Heures supplémentaires",
   famille: "suivi",
   presentation: {
-    resume: "Compter les heures au-delà d'un seuil, selon la règle de l'employeur.",
-    pour: "Pour vérifier les heures supplémentaires de la fiche de paie.",
-    inutile: "Inutile si l'employeur n'en paie pas, ou si le décompte est déjà fait ailleurs. Ces heures ne changent pas l'abattement.",
-    etapes: ["Choisir la règle de l'employeur, ou régler la sienne.", "Saisir les présences comme d'habitude ; ajouter les réunions si elles comptent.", "Lire le total sous les présences, puis le comparer avec la fiche de paie."],
-    exemple: "Avec la règle du CCAS de Grenoble : première arrivée à 7h15, dernier départ à 18h, puis une réunion de 19h à 20h30. La journée fait 12 h 15, soit 2 h 15 au-delà de 10 h. Toute demi-heure commencée compte : 2 h 30.",
-    ou: ["Dans les présences : réunions, heures de chaque jour et total du mois", "À l'étape Bilan, dans un encart à part de l'abattement", "Dans la page Années, sous les mois"],
+    couleur: "#ffc93c",
+    picto: '<circle cx="37" cy="40" r="28" fill="#fff"/><path d="M37 23v17l12 8" stroke="#201b2e" stroke-width="7" fill="none" stroke-linecap="round"/><circle cx="62" cy="17" r="14" fill="#201b2e"/><path d="M62 10v14M55 17h14" stroke="#fff" stroke-width="4"/>',
+    resume: "Compter les heures dues et les comparer à la fiche de paie.",
+    pour: "Les journées longues, ou suivies de réunions.",
+    inutile: "Les horaires toujours réguliers et courts.",
+    etapes: ["Choisir la règle de l'employeur.", "Les présences déjà saisies suffisent.", "Ajouter les réunions, si elles comptent.", "Comparer le total du mois à la fiche de paie."],
+    exemple: "Avec la règle du CCAS de Grenoble : accueil de 7h30 à 18h10, soit 10 h 40. Au-delà de 10 h, chaque demi-heure commencée compte : 1 h due.",
+    ou: ["Sous les présences", "Bilan du mois", "Page Années"],
     captures: [
       { nom: "total", legende: "Le total du mois, sous les présences.", page: "saisie", etape: "presences", vue: "tableau", cadre: "[data-module=\"heures-sup\"]" },
       { nom: "detail", legende: "Le détail, jour par jour.", page: "saisie", etape: "bilan", gestes: ["Détail des heures supplémentaires"], cadre: "dialog[open]" }

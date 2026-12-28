@@ -76,3 +76,8 @@ export function enPhrases(r: Regle, duree: (minutes: number) => string): string 
     r.duree === "presence" ? "Les moments sans enfant ne comptent pas." : "Le temps va de la première arrivée au dernier départ.",
     r.reunions ? `Les réunions s'ajoutent${r.seuilJour === null ? "" : " ; un jour sans enfant, elles comptent en entier"}.` : ""].filter(Boolean).join(" ");
 }
+/** « 45 », « 45h », « 7h30 ». null : pas compris ou hors limites. */
+export function lireSeuil(texte: string, max: number): number | null {
+  const m = /^(\d{1,3})(?:h(\d{2})?)?$/.exec(texte.toLowerCase().replace(/\s+/g, "")), min = Number(m?.[2] ?? 0), n = m && min < 60 ? Number(m[1]) * 60 + min : 0;
+  return n > 0 && n <= max ? n : null;
+}
