@@ -7,6 +7,7 @@ import { AUTRE, avecModules, demandeIndemnites, employeurDe, modulesProposes, mo
 import { FICHES } from "../src/employeurs/liste.ts";
 import { dossierExemple } from "../src/exemple/exemple.ts";
 import { brouillonVide, lireTexte } from "../src/ui/ouverture/brouillon.ts";
+import { monterDossier, type DossierVersion1 } from "../src/core/versions.ts";
 import { D } from "./maquette.ts";
 
 test("réponses : la fiche décide de ce qu'elle sait ; « Je ne sais pas » vaut à part", () => {
@@ -46,4 +47,8 @@ test("année déclarée : la case reste celle de l'employeur du jour de la décl
   assert.equal(employeurDeLAnnee(declaree, parents), "collectivite");
   const ouverte = rouvrirAnnee(declaree, ctx.maintenant); assert.equal(ouverte.employeurDeclare, null); assert.equal(employeurDeLAnnee(ouverte, parents), "parents");
   const refaite = declarerAnnee(d.mois, ouverte, ctx, bareme([])); assert.ok(refaite.etat === "declaree"); assert.equal(refaite.annee.employeurDeclare, "parents"); assert.equal(employeurDeLAnnee(refaite.annee, d.ficheEmployeur), "parents");
+});
+test("dossier d'avant : une année déclarée l'était pour un organisme ; les autres suivent l'employeur", () => {
+  const d = dossierExemple(D("2027-01-05")), v1 = { ...d, version: 1, annees: d.annees.map(({ employeurDeclare: _e, ...a }) => a) } as unknown as DossierVersion1;
+  assert.deepEqual(monterDossier(v1).annees.map((a) => [a.declaree, a.employeurDeclare]), [[true, "collectivite"], [false, null], [false, null]]);
 });

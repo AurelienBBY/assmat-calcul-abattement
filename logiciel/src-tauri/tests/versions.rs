@@ -68,13 +68,6 @@ fn vraie_base_de_la_version_2() {
     let origine: Contenu<Value> =
         serde_json::from_str(include_str!("jeux/version-2.json")).unwrap();
     assert!(attendu.annees.iter().any(|a| a.forfait_repas.is_some()));
-    assert!(attendu.annees.iter().any(|a| a.declaree));
-    for a in &attendu.annees {
-        assert_eq!(
-            a.employeur_declare,
-            a.declaree.then_some(TypeEmployeur::Collectivite)
-        );
-    }
     assert!(!attendu.modules.is_empty() && attendu.reglages.vue_saisie.as_str() == "jour");
     for _ in 0..2 {
         let b = Base::ouvrir(t.path()).unwrap();
@@ -157,6 +150,15 @@ fn base_ancienne_vide_ou_presque() {
             assert_eq!(d.reglages.vue_saisie.as_str(), "semaine");
             assert_eq!((d.reglages.declarant.valeur(), d.reglages.enfants_max.map(|n| n.valeur())), (1, Some(4)));
         }
+        // Une année déjà déclarée l'a été pour un organisme : sa case ne changera plus.
+        let d = monter(n, "INSERT INTO annee (annee, rang, declaree, regle_smic, modifie_le) VALUES (2024, 0, 1, 'jour', 'x'), (2025, 1, 0, 'jour', 'x')");
+        assert_eq!(
+            d.annees
+                .iter()
+                .map(|a| a.employeur_declare)
+                .collect::<Vec<_>>(),
+            [Some(TypeEmployeur::Collectivite), None]
+        );
     }
 }
 
