@@ -11,8 +11,8 @@ export interface ReponseEmployeur {
   readonly choix: string | null;
   /** Demandé seulement pour `AUTRE`. */
   readonly type: Employeur["type"];
-  /** « inconnu » : « Je ne sais pas ». Compté à part, et l'écran le dit. */
-  readonly indemnites: Employeur["indemnites"] | "inconnu" | null;
+  /** « inconnu » : « Je ne sais pas ». Compté comme à part, et l'écran le dit. */
+  readonly indemnites: Employeur["indemnites"] | null;
 }
 export const SANS_REPONSE: ReponseEmployeur = { choix: null, type: null, indemnites: null };
 export const reponseDe = (e: Employeur): ReponseEmployeur => ({ choix: e.fiche ?? (e.type === null ? null : AUTRE), type: e.type, indemnites: e.fiche === null && e.type === null ? null : e.indemnites });
@@ -21,7 +21,7 @@ export const reponseDe = (e: Employeur): ReponseEmployeur => ({ choix: e.fiche ?
 export const demandeIndemnites = (r: ReponseEmployeur): boolean => r.choix !== null && (ficheDe(r.choix)?.indemnites ?? null) === null;
 export function employeurDe(r: ReponseEmployeur): Employeur {
   const f = ficheDe(r.choix), dit = f?.indemnites ?? r.indemnites;
-  return { fiche: f?.id ?? null, type: f ? f.type : r.choix === AUTRE ? r.type : null, indemnites: dit === "comprises" ? "comprises" : "a-part" };
+  return { fiche: f?.id ?? null, type: f ? f.type : r.choix === AUTRE ? r.type : null, indemnites: r.choix === null ? "a-part" : dit ?? "inconnu" };
 }
 /** Mots de la fiche de paie de cet employeur. */
 export const motsPaie = (e: Employeur): FicheEmployeur["lignes"] => ficheDe(e.fiche)?.lignes ?? lignes;

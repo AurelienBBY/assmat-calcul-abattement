@@ -17,7 +17,7 @@ export function phrasesEmployeur(d: Dossier, apres: Employeur): string[] {
 }
 /** Employeur et modules ensemble. « Annuler » les remet tant que rien d'autre n'y a touché. */
 export async function changerEmployeur(etat: Etat, ficheEmployeur: Employeur, modules: Dossier["modules"]): Promise<void> {
-  const avant = etat.dossier, ecrire = (e: Employeur, l: Dossier["modules"]): Promise<boolean> => etat.enregistrer({ ...etat.dossier, ficheEmployeur: e, modules: l }, async (s) => { await s.ecrireEmployeur(e); await s.ecrireModules(l); });
+  const avant = etat.dossier, ecrire = (e: Employeur, l: Dossier["modules"]): Promise<boolean> => etat.enregistrer({ ...etat.dossier, ficheEmployeur: e, modules: l }, (s) => s.ecrireEnsemble({ employeur: e, modules: l }));
   if (!(await ecrire(ficheEmployeur, modules))) return;
   etat.message = { texte: "Employeur enregistré.", action: { texte: "Annuler", faire: () => {
     if (etat.dossier.ficheEmployeur !== ficheEmployeur || etat.dossier.modules !== modules) { etat.message = { texte: "Un autre réglage a été changé depuis : à corriger à la main." }; return; }

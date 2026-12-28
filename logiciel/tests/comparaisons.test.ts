@@ -90,7 +90,7 @@ test("bilan et déclaration, 60 années, SMIC du jour et salaire majoré : ident
     assert.equal(n.abattement - ecart, cents(t.abatt)); if (ecart && Math.round(n.abattement / 100) !== Math.round(t.abatt)) continue; // le centime fait changer d'euro
     // Repas compris dans le reçu ; la maquette les arrondissait à part, d'où parfois 1 € d'écart sur la somme.
     assert.equal(n.recu, cents(t.percu)); assert.deepEqual(dec.avec, { recu: Math.round(t.percu), abattement: t.declare.abatt, resteImposable: Math.max(0, Math.round(t.percu) - t.declare.abatt) });
-    assert.equal(dec.sans.resteImposable, Math.round(t.net)); assert.equal(dec.choix, t.imposable <= t.net ? "avec" : "sans"); assert.equal(dec.provisoire, false);
+    assert.equal(dec.sans?.resteImposable, Math.round(t.net)); assert.equal(dec.choix, t.imposable <= t.net ? "avec" : "sans"); assert.equal(dec.provisoire, false);
     if (dec.choix === "sans") sans++;
   }
   assert.ok(sans > 3, "les deux choix doivent être essayés");

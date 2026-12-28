@@ -63,7 +63,7 @@ export interface Stockage {
   /** Remplace le mois entier, jours compris. */
   ecrireMois(m: Mois): Promise<void>;
   /** Plusieurs écritures en une seule fois : tout ou rien (exemple : une absence et les mois qu'elle change). */
-  ecrireEnsemble(l: { readonly enfants?: readonly Enfant[]; readonly absences?: readonly AbsencePrevue[]; readonly annees?: readonly Annee[]; readonly mois?: readonly Mois[] }): Promise<void>;
+  ecrireEnsemble(l: { readonly enfants?: readonly Enfant[]; readonly absences?: readonly AbsencePrevue[]; readonly annees?: readonly Annee[]; readonly mois?: readonly Mois[]; readonly employeur?: Employeur; /** Remplace toute la liste. */ readonly modules?: readonly ModuleRegle[] }): Promise<void>;
   /** Remplace toutes les données. Les photos ne changent pas ; la base de la dernière reprise est oubliée. */
   remplacerDossier(d: Dossier): Promise<void>;
 

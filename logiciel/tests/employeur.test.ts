@@ -45,3 +45,18 @@ test("trop d'enfants : le nombre de l'agrément ; sans nombre, aucune alerte", (
   const h = c("08:00", "17:00"), j = jour("2026-03-10", [present("a", h), present("b", h), relais("Nino", h)]), types = (n: number | null) => alertes(j, n).map((a) => a.type);
   assert.deepEqual([types(3), types(2), types(1), types(null)], [[], ["trop-d-enfants"], ["trop-d-enfants"], []]);
 });
+
+test("indemnités comprises : « sans abattement » n'est jamais chiffré ni conseillé, l'année déclarée garde cette règle", () => {
+  const douze = (indemnites: Mois["indemnites"]): Mois[] => Array.from({ length: 12 }, (_, i) => mois(2026, i + 1, { cloture: true, presencesValidees: true, netImposable: centimes(30000), indemnites })), ctx = contexte({ ficheEmployeur: FICHE });
+  // Des repas fournis font dépasser le net imposable : l'ancienne comparaison conseillait « sans ».
+  const nourri = enfant("c1", { repasFournis: [{ du: "2026-01-01" as never, au: null }] }), x = { ...ctx, enfants: [nourri] }, l = douze(null).map((m, i) => (i ? m : { ...m, jours: Array.from({ length: 5 }, (_, k) => jour(`2026-01-0${k + 5}`, [present("c1", c("08:00", "08:10"))])) }));
+  const b = bilanAnnee(l, annee(2026), x, B); assert.ok(b.resteImposable > b.netImposable, "le cas piège"); assert.equal(b.choix, "avec"); assert.equal(b.sansInconnu, true); const d = declaration(b); assert.equal(d?.sans, null); assert.equal(d?.choix, "avec");
+  assert.equal(d?.avec.resteImposable, Math.round(b.recu / 100) - Math.round(b.abattement / 100), "le calcul avec abattement ne change pas");
+  const r = declarerAnnee(l, annee(2026), x, B); assert.ok(r.etat === "declaree"); const plusTard = bilanAnnee(l, r.annee, { ...x, ficheEmployeur: { ...FICHE, indemnites: "a-part" } }, B); assert.deepEqual([plusTard.choix, plusTard.sansInconnu, plusTard.recalcul, declaration(plusTard)?.sans], ["avec", true, null, null]);
+  const connues = bilanAnnee(douze(centimes(5000)), annee(2026), ctx, B); assert.equal(connues.sansInconnu, false); assert.equal(declaration(connues)?.sans?.resteImposable, 3600); assert.equal(connues.choix, "sans");
+  assert.equal(bilanAnnee(douze(centimes(5000)).map((m, i) => (i ? m : { ...m, netImposable: centimes(0), indemnites: null })), annee(2026), ctx, B).sansInconnu, false, "un mois à 0 € n'en contient pas");
+});
+test("indemnités inconnues : demandées comme à part, sans effet sur les montants", () => {
+  const inconnu = contexte({ enfants: [enfant("c1")], ficheEmployeur: { ...FICHE, indemnites: "inconnu" } }), m = mois(2026, 3, { presencesValidees: true, netImposable: centimes(180000) });
+  assert.ok(manquePourCloturer(m, inconnu).some((x) => x.type === "indemnites")); assert.equal(bilanAnnee([m], annee(2026), inconnu, B).sansInconnu, false);
+});

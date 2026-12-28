@@ -113,7 +113,7 @@ test("cases : en ligne et sur papier, déclarant 1 et 2, avec et sans abattement
       await p.getByText("Sur papier", { exact: true }).click(); assert.deepEqual(await casesAffichees(p), [`${rev} : ${entier(d.papier.revenu)}`, `${abt} : ${d.papier.abattement === null ? "laisser vide" : entier(d.papier.abattement)}`]);
       if (cas !== "sans") assert.notEqual(d.papier.revenu, d.cases.revenu.montant);
       assert.match(await texte(p, "Heures supplémentaires exonérées"), qui === 1 ? /1GH.*1AJ/ : /1HH.*1BJ/);
-      const c = await texte(p, "Avec ou sans l'abattement"); assert.ok(c.includes(`Avec l'abattement ${entier(d.avec.resteImposable)} €`) && c.includes(`Sans l'abattement ${entier(d.sans.resteImposable)} €`), c);
+      const c = await texte(p, "Avec ou sans l'abattement"); assert.ok(c.includes(`Avec l'abattement ${entier(d.avec.resteImposable)} €`) && c.includes(`Sans l'abattement ${entier(d.sans!.resteImposable)} €`), c);
       assert.match(c, cas === "sans" ? /indemnités ne se déclarent pas\. Montant imposable le plus bas/ : /moins l'abattement\. Montant imposable le plus bas/);
     }
     if (cas === "repas") { await p.getByText("En ligne", { exact: true }).click(); const m = await essai<number>(p, "essai.annee(2026).repas.montant"); assert.ok(m > 0); assert.ok((await texte(p, "Déclaration 2027, revenus de 2026")).includes(`${euros(m)} de repas fournis par les parents`)); }

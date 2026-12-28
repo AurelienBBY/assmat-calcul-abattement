@@ -108,8 +108,8 @@ export interface Employeur {
   readonly fiche: string | null;
   /** « parents » : un ou plusieurs particuliers. null : pas encore répondu, traité comme « collectivite ». */
   readonly type: "collectivite" | "parents" | null;
-  /** « comprises » : les indemnités sont déjà dans le net imposable, le logiciel ne les demande plus. Un montant déjà saisi compte toujours. */
-  readonly indemnites: "a-part" | "comprises";
+  /** « comprises » : les indemnités sont déjà dans le net imposable, le logiciel ne les demande plus. Un montant déjà saisi compte toujours. « inconnu » : traité comme « a-part », et affiché « à vérifier ». */
+  readonly indemnites: "a-part" | "comprises" | "inconnu";
 }
 export const EMPLOYEUR_DEPART: Employeur = { fiche: null, type: null, indemnites: "a-part" };
 

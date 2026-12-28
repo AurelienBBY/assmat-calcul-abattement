@@ -50,6 +50,8 @@ export interface BilanMois extends Totaux {
   readonly mois: number;
   /** false : il manque un montant demandé, `recu` est partiel. */
   readonly salaireSaisi: boolean;
+  /** Des indemnités sont dans le net imposable, sans que leur part soit connue. */
+  readonly sansInconnu: boolean;
   /** Négatif si l'abattement dépasse le reçu : il se déduit alors des autres mois. */
   readonly resteImposable: Centimes;
 }
@@ -69,7 +71,7 @@ export function bilanMois(mois: Mois, annee: Annee, enfants: readonly Enfant[], 
     }
   }
   const netImposable = mois.netImposable ?? centimes(0), indemnites = mois.indemnites ?? centimes(0), repas = repasDuMois(mois, annee, enfants), recu = somme([netImposable, indemnites, repas.montant]), abattement = somme(details.map((d) => d.montant));
-  return { annee: mois.annee, mois: mois.mois, netImposable, indemnites, recu, abattement, resteImposable: centimes(recu - abattement), salaireSaisi: mois.netImposable !== null && !indemnitesManquent(mois, ficheEmployeur ? { ficheEmployeur } : {}), parEnfant: reunir(details), joursAccueil, horairesIncomplets, smicManquant, repas };
+  return { annee: mois.annee, mois: mois.mois, netImposable, indemnites, recu, abattement, resteImposable: centimes(recu - abattement), sansInconnu: netImposable > 0 && mois.indemnites === null && (annee.declaree || ficheEmployeur?.indemnites === "comprises"), salaireSaisi: mois.netImposable !== null && !indemnitesManquent(mois, ficheEmployeur ? { ficheEmployeur } : {}), parEnfant: reunir(details), joursAccueil, horairesIncomplets, smicManquant, repas };
 }
 
 export type Montants = NonNullable<Annee["montantsDeclares"]>;
@@ -98,6 +100,8 @@ export interface BilanAnnee extends Totaux {
   readonly calcul: Montants;
   /** Pour une année déclarée, le choix fait ce jour-là. */
   readonly choix: Choix;
+  /** Le net imposable contient des indemnités dont la part n'est pas saisie : « sans abattement » ne peut être ni chiffré ni conseillé. */
+  readonly sansInconnu: boolean;
   /** Année déclarée dont le calcul d'aujourd'hui donne autre chose : ce qu'il donne. Sinon null. */
   readonly recalcul: Montants | null;
   /** Aucun montant du SMIC daté de cette année : le dernier connu a servi. */
@@ -107,13 +111,13 @@ export interface BilanAnnee extends Totaux {
 export function bilanAnnee(mois: readonly Mois[], reglages: Annee, ctx: Pick<Contexte, "enfants" | "aujourdhui" | "ficheEmployeur">, bareme: Bareme, seulementClotures = false): BilanAnnee {
   const tous = vivants(mois).filter((m) => m.annee === reglages.annee).sort((a, b) => a.mois - b.mois);
   const l = tous.filter((m) => m.cloture || (!seulementClotures && commence(m))).map((m): LigneMois => ({ bilan: bilanMois(m, reglages, ctx.enfants, bareme, ctx.ficheEmployeur), etape: etapeMois(m, ctx) }));
-  const b = l.map((x) => x.bilan), calcul = totaliser(b), net = somme(b.map((x) => x.netImposable)), meilleur: Choix = calcul.resteImposable <= net ? "avec" : "sans", garde = reglages.declaree ? reglages.montantsDeclares : null, montants = garde ?? calcul, total = (f: (x: BilanMois) => number) => b.reduce((t, x) => t + f(x), 0);
+  const b = l.map((x) => x.bilan), calcul = totaliser(b), net = somme(b.map((x) => x.netImposable)), sansInconnu = b.some((x) => x.sansInconnu), meilleur: Choix = sansInconnu || calcul.resteImposable <= net ? "avec" : "sans", garde = reglages.declaree ? reglages.montantsDeclares : null, montants = garde ?? calcul, total = (f: (x: BilanMois) => number) => b.reduce((t, x) => t + f(x), 0);
   // Montants gardés sous leur forme « sans abattement ». Les plus anciens gardent ceux de l'abattement même s'il n'a pas servi.
-  const sans = garde !== null && calcul.recu > net && identique(garde, montantsDuChoix(garde, net, "sans")), choix: Choix = garde ? (sans || garde.resteImposable > net ? "sans" : "avec") : meilleur;
+  const sans = !sansInconnu && garde !== null && calcul.recu > net && identique(garde, montantsDuChoix(garde, net, "sans")), choix: Choix = garde && !sansInconnu ? (sans || garde.resteImposable > net ? "sans" : "avec") : meilleur;
   const aujourdhui = montantsDuChoix(calcul, net, meilleur);
   return {
     annee: reglages.annee, declaree: reglages.declaree, mois: l, clotures: tous.filter((m) => m.cloture).map((m) => m.mois),
-    netImposable: net, indemnites: somme(b.map((x) => x.indemnites)), ...montants, calcul, choix, recalcul: garde === null || identique(garde, calcul) || identique(garde, aujourdhui) ? null : aujourdhui,
+    netImposable: net, indemnites: somme(b.map((x) => x.indemnites)), ...montants, calcul, choix, sansInconnu, recalcul: garde === null || identique(garde, calcul) || identique(garde, aujourdhui) ? null : aujourdhui,
     parEnfant: reunir(b.flatMap((x) => x.parEnfant)), joursAccueil: total((x) => x.joursAccueil), horairesIncomplets: total((x) => x.horairesIncomplets), smicManquant: b.some((x) => x.smicManquant), smicAVerifier: smicAVerifier(reglages, bareme),
     repas: totalRepas(b.map((x) => x.repas))
   };
@@ -159,8 +163,8 @@ export interface Declaration {
   readonly choix: Choix;
   /** Avec : salaires et indemnités, moins l'abattement (au plus égal au reçu). Calcul refait sur les euros reportés. */
   readonly avec: { readonly recu: Euros; readonly abattement: Euros; readonly resteImposable: Euros };
-  /** Sans : salaire seul, les indemnités ne se déclarent pas. */
-  readonly sans: { readonly resteImposable: Euros };
+  /** Sans : salaire seul, les indemnités ne se déclarent pas. null : leur part dans le net imposable n'est pas connue. */
+  readonly sans: { readonly resteImposable: Euros } | null;
   /** À reporter en ligne, selon le choix. `montant` null : laisser la case vide. */
   readonly cases: { readonly revenu: { readonly case: CaseRevenu; readonly montant: Euros }; readonly abattement: { readonly case: CaseAbattement; readonly montant: Euros | null } };
   /** Sur papier, la case du revenu reçoit le montant après abattement. */
@@ -174,7 +178,7 @@ export function declaration(b: BilanAnnee, declarant: Declarant = 1, employeur: 
   const avecAbattement = b.choix === "avec", revenu: CaseRevenu = employeur === "parents" ? (declarant === 2 ? "1BA" : "1AA") : declarant === 2 ? "1BJ" : "1AJ", abatt: CaseAbattement = declarant === 2 ? "1HA" : "1GA";
   return {
     provisoire: !b.declaree && manqueAuBilan(b).length > 0, choix: avecAbattement ? "avec" : "sans",
-    avec: { recu, abattement, resteImposable: reste }, sans: { resteImposable: sans },
+    avec: { recu, abattement, resteImposable: reste }, sans: b.sansInconnu ? null : { resteImposable: sans },
     cases: { revenu: { case: revenu, montant: avecAbattement ? recu : sans }, abattement: { case: abatt, montant: avecAbattement ? abattement : null } },
     papier: avecAbattement ? { revenu: reste, abattement } : { revenu: sans, abattement: null }
   };
