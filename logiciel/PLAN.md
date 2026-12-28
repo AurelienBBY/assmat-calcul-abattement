@@ -124,7 +124,7 @@ Les lots 4 et 5 se ressemblent : la fiche du jour appartient au lot 4, le lot 5 
 **Prochaine action** : assembler 13 et 14, faire valider la maquette, puis lot 15. La vague 4 vient après, avec les PDF ouverts aux modules.
 
 ### À ne pas oublier
-- **Structure de la base gelée** : 001.sql et 002.sql ne changent plus jamais. Tout ajout passe par 003.sql.
+- **Structure de la base gelée** : 001.sql et 002.sql ne changent plus jamais ; 003.sql est figé dès la livraison de la version à modules. Ensuite, tout ajout passe par 004.sql.
 - **Règle absolue de la reprise** : aucune consigne, aucun fichier posé ne doit pouvoir supprimer ou remplacer par plus ancien quoi que ce soit dans l'ancien outil.
 - **iPhone** : une photo qui n'est que sur le téléphone ne peut pas être reprise sans risque ; elle s'ajoute à la main.
 - **Déclarant 1 ou 2** : le choix n'est gardé que pour la séance.

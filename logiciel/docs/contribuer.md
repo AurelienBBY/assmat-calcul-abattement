@@ -27,14 +27,21 @@ Ouvrir ensuite `http://localhost:5173/?date=2027-01-05` : le logiciel s'affiche 
 
 ## Ajouter un employeur
 1. Copier `src/employeurs/ccas-grenoble.ts` sous un nouveau nom, en minuscules et sans accent : `ccas-lyon.ts`.
-2. Remplir la fiche. Chaque ligne est expliquée dans `src/employeurs/contrat.ts`. Une réponse inconnue s'écrit `null` : le logiciel posera la question.
+2. Remplir la fiche. Chaque ligne est expliquée dans `src/employeurs/contrat.ts`. Une réponse inconnue s'écrit `null` : le logiciel posera la question. Une crèche, une mairie, un CCAS ou une association se note `type: "collectivite"`. Retirer ce qui ne concerne que Grenoble : `motPonctuel` et les modules inutiles.
 3. L'ajouter dans `src/employeurs/liste.ts`.
 4. Indiquer la source et la date de vérification. Sans date, l'écran affiche « à vérifier ».
+5. L'essayer : Paramètres, Assistante maternelle, Employeur.
 
 Une fiche ne contient aucun calcul : la loi est la même pour tous.
 
 ## Ajouter une règle d'heures supplémentaires
-Ajouter un élément dans `src/modules/heures-sup/regles.ts`, sur le modèle des autres : seuil par jour ou par semaine, arrondi, réunions comptées ou non, source. Pour un usage personnel, « Ma règle » suffit, directement dans le logiciel.
+Ajouter un élément dans `src/modules/heures-sup/regles.ts`, sur le modèle des autres : seuil par jour ou par semaine, arrondi, réunions comptées ou non, source. Chaque champ est expliqué au début de `calcul.ts`, dans le même dossier. Les seuils sont en minutes : 9 h 30 s'écrit 570.
+
+Pour la proposer avec un employeur, écrire dans sa fiche : `modules: [{ id: "heures-sup", reglages: { regle: "identifiant-de-la-regle" } }]`.
+
+Pour l'essayer avec l'exemple, la choisir aussi dans Bibliothèque, Heures supplémentaires : l'exemple a déjà la règle du CCAS de Grenoble, et changer d'employeur garde la règle en place.
+
+Pour un usage personnel, « Ma règle » suffit, directement dans le logiciel.
 
 ## Ajouter un module
 Un module tient dans un seul dossier. Le logiciel le trouve tout seul.
@@ -58,10 +65,14 @@ Il contient déjà un petit module complet, qui marche. Il reste à le transform
 | `essais/` | Ses essais, dont un qui refait l'exemple écrit dans `module.ts` |
 
 - **Lire les présences** : `ouvert.mois.jours`. Le modèle de données est `src/core/modele.ts`. Les heures sont en minutes depuis minuit, les montants en centimes entiers.
+- **Jours à venir** : le mois en cours contient des jours prévus. Ne compter que ceux d'avant `ouvert.ctx.aujourdhui`, sauf si `presencesValidees`. Le module modèle montre comment.
+- **Durée d'une présence** : `duree(creneaux)` de `src/core/abattement.ts`. « vide » ou « incomplet » : à dire à l'écran, pas à compter.
+- **Prénoms** : `ouvert.enfants`. Une présence dont `qui.type` vaut « relais » est un accueil ponctuel, dont le prénom peut être vide.
 - **Réglages** : `etat.modules.reglages("mon-module")` et `etat.modules.regler("mon-module", { … })`.
 - **Données propres au module** : `etat.modules.lire("mon-module", "clé")` et `etat.modules.ecrire("mon-module", "clé", valeur)`.
+- **Bouton vers les réglages** : `if (peutQuitter()) pageModule.id = "mon-module"`, avec `pageModule` de `src/ui/bibliotheque/page.svelte.ts`.
 - **Composants prêts** (boutons, champs, fenêtres) : `src/ui/composants/index.ts`. Heures, montants et dates en français : `src/ui/formats.ts`. Couleurs : `src/ui/styles/jetons.css`.
-- **Interdits** : modifier les présences, utiliser internet, importer un autre module, ajouter une bibliothèque.
+- **Interdits** : modifier les présences, utiliser internet, importer un autre module ou `src/employeurs`, ajouter une bibliothèque.
 
 ### 4. L'essayer
 Relancer `npm run dev`, ouvrir l'exemple, puis Paramètres, Bibliothèque, et activer le module.
@@ -70,7 +81,7 @@ Relancer `npm run dev`, ouvrir l'exemple, puis Paramètres, Bibliothèque, et ac
 ```sh
 npm run captures -- mon-module
 ```
-Elles sont prises dans le logiciel avec l'exemple. Jamais de capture faite à la main.
+Elles sont prises dans le logiciel avec l'exemple. Jamais de capture faite à la main. Si le premier lancement dépasse le délai, recommencer.
 
 ### 6. Tout vérifier
 ```sh
@@ -78,7 +89,13 @@ npm run verifier
 npm test
 npm run test:ui
 ```
-Des essais communs contrôlent chaque module, sans rien écrire de plus : la page est complète, la déclaration ne change pas quand on l'active, il disparaît des écrans quand on le désactive. `npm run test:ui` dure une vingtaine de minutes.
+Des essais communs contrôlent chaque module, sans rien écrire de plus : la page est complète, la déclaration ne change pas quand on l'active, il disparaît des écrans quand on le désactive. `npm run test:ui` dure une vingtaine de minutes : pendant le travail, lancer seulement les contrôles des modules, en une minute.
+
+```sh
+node --experimental-strip-types --test tests-ui/lot14-modules.test.ts
+```
+
+Regarder aussi l'écran en clair, en sombre et avec le texte très grand (bouton « Aa »).
 
 ### 7. Le proposer
 Envoyer une demande de fusion vers la branche **`logiciel`**, jamais vers `main`. Dire à quelle question le module répond, et d'où vient la règle. S'il est accepté, il arrive avec la version suivante.

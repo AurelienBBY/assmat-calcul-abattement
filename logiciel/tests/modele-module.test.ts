@@ -12,7 +12,7 @@ test("npm run nouveau-module : le module créé est complet et ses essais passen
   const d = mkdtempSync(join(tmpdir(), "modele-"));
   try {
     for (const x of ["src", "docs", "scripts", "package.json"]) cpSync(join(racine, x), join(d, x), { recursive: true });
-    symlinkSync(join(racine, "node_modules"), join(d, "node_modules"));
+    symlinkSync(join(racine, "node_modules"), join(d, "node_modules"), "junction");
     node(d, "scripts/nouveau-module.ts", "essai-modele", "Essai du modèle");
     assert.match(node(d, "--test", "src/modules/essai-modele/essais/calcul.test.ts"), /# fail 0/);
     const m = readFileSync(join(d, "src/modules/essai-modele/module.ts"), "utf8"); assert.match(m, /id: "essai-modele"/); assert.doesNotMatch(m, /IDENTIFIANT|"NOM"/);

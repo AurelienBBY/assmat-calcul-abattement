@@ -20,7 +20,7 @@ export default decrire({
     // D'où vient la règle, et quand elle a été vérifiée. Obligatoire pour une situation.
     sources: []
   },
-  // Textes que lui seul affiche : les essais vérifient qu'ils disparaissent quand il est désactivé.
-  mots: ["NOM", "Longues journées"],
+  // Textes que lui seul affiche, nulle part ailleurs dans le logiciel : les essais vérifient qu'ils disparaissent quand il est désactivé.
+  mots: ["NOM"],
   reglages: { depart: DEPART, lire: lireReglages }
 });
