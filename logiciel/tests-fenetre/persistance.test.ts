@@ -52,13 +52,13 @@ test("première ouverture reprise au milieu, puis identité retrouvée après fe
   const fermer = async (js: Js): Promise<void> => { await js("setTimeout(()=>document.querySelector('[aria-label=Fenêtre] .fermer').click(),50)"); await attendre(1500); };
   try {
     await avecFenetre(donnees, async (js, photo) => {
-      await cliquer(js, "Commencer"); await jusqua(js, `${CHAMP}.length===3`); if (photos) await photo(join(photos, "fenetre-1.png"));
-      await remplir(js, `${CHAMP}[0]`, "Sylvie-Zoé"); await cliquer(js, "Continuer"); await jusqua(js, `${TEXTE}.includes('Premier enfant')`); await attendre(400); await fermer(js);
+      await cliquer(js, "Commencer"); await jusqua(js, `${CHAMP}.length===2`); if (photos) await photo(join(photos, "fenetre-1.png"));
+      await remplir(js, `${CHAMP}[0]`, "Sylvie-Zoé"); await cliquer(js, "Continuer"); await jusqua(js, `${TEXTE}.includes('Étape 2 sur 7')`); await attendre(400); await fermer(js);
     });
     await avecFenetre(donnees, async (js, photo) => {
-      await jusqua(js, `${TEXTE}.includes('Étape 2 sur 5')`); if (photos) await photo(join(photos, "fenetre-2.png"));
+      await jusqua(js, `${TEXTE}.includes('Étape 2 sur 7')`); if (photos) await photo(join(photos, "fenetre-2.png"));
       await cliquer(js, "Retour"); await jusqua(js, `${CHAMP}[0]?.value==='Sylvie-Zoé'`);
-      for (let i = 2; i <= 5; i++) { await cliquer(js, i === 2 ? "Continuer" : "Passer cette étape"); await jusqua(js, `${TEXTE}.includes('Étape ${i} sur 5')`); }
+      for (let i = 2; i <= 7; i++) { await cliquer(js, i === 2 ? "Continuer" : "Passer cette étape"); await jusqua(js, `${TEXTE}.includes('Étape ${i} sur 7')`); }
       await cliquer(js, "Terminer"); await jusqua(js, `${TEXTE}.includes('Ajouter les enfants')`);
     });
     await avecFenetre(donnees, async (js, photo) => {

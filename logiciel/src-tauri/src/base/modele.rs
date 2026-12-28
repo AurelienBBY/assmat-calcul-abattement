@@ -521,7 +521,7 @@ pub struct DossierVersion1 {
     absences: Vec<AbsencePrevue>,
     smic_ajoutes: Vec<SmicAjoute>,
     reglages: ReglagesVersion1,
-    annees: Vec<Annee>,
+    annees: Vec<AnneeVersion1>,
     mois: Vec<Mois>,
 }
 #[derive(Deserialize)]
@@ -533,6 +533,26 @@ struct ReglagesVersion1 {
     vue_saisie: Id,
     #[serde(rename = "chercherMisesAJour")]
     chercher_mises_a_jour: bool,
+}
+/// Sans l'employeur du jour de la déclaration.
+#[derive(Deserialize)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
+#[allow(dead_code)]
+struct AnneeVersion1 {
+    annee: NumeroAnnee,
+    declaree: bool,
+    regle_smic: RegleSmic,
+    #[serde(deserialize_with = "requis")]
+    smic_impose: Option<MontantSmic>,
+    #[serde(deserialize_with = "requis")]
+    forfait_repas: Option<ForfaitRepas>,
+    #[serde(deserialize_with = "requis")]
+    rtt: Option<Rtt>,
+    #[serde(deserialize_with = "requis")]
+    montants_declares: Option<MontantsDeclares>,
+    modifie_le: Horodatage,
+    #[serde(deserialize_with = "requis")]
+    supprime_le: Option<Horodatage>,
 }
 #[derive(Deserialize)]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
