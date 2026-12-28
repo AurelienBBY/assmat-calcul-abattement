@@ -28,7 +28,7 @@ test("rien n'est accessible avant la fin, par aucun détour ; prénom obligatoir
   for (const f of ["etat.aller('saisie')", "etat.aller('annees')", "etat.versParametres('smic')", "etat.versAnnee(2026)", "etat.versMois(2026, 12)", "(etat.page = 'parametres')"]) { await etat(p, `(${f}, null)`); await titre(p, "Bienvenue dans"); assert.equal(await p.evaluate(() => document.documentElement.dataset["page"]), "accueil", f); }
   assert.equal((await dossier(p)).mois.length, 0);
   await clic(p, /^Commencer/); await titre(p, "Assistante maternelle"); assert.equal(await p.getByRole("button", { name: "Passer cette étape" }).count(), 0); await clic(p, "Continuer"); await p.getByText("Indiquer le prénom.").waitFor(); assert.equal(await p.evaluate(() => (document.activeElement as HTMLInputElement).labels?.[0]?.textContent), "Prénom");
-  await p.keyboard.type("Zoé"); assert.equal(await p.getByText("Indiquer le prénom.").count(), 0); await p.keyboard.press("Enter"); await titre(p, "Enfants accueillis"); for (let i = 0; i < 3; i++) await clic(p, "Passer cette étape"); await clic(p, "Terminer");
+  await p.keyboard.type("Zoé"); assert.equal(await p.getByText("Indiquer le prénom.").count(), 0); await p.keyboard.press("Enter"); await titre(p, "Employeur"); for (let i = 0; i < 5; i++) await clic(p, "Passer cette étape"); await clic(p, "Terminer");
   await nav(p).waitFor(); await p.getByRole("button", { name: "Ajouter les enfants" }).waitFor(); await p.getByText("Nom et employeur").waitFor(); assert.equal((await dossier(p)).prenom, "Zoé");
   await nav(p).getByRole("button", { name: /^Paramètres/ }).click(); await titre(p, "Paramètres");
 });

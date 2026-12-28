@@ -24,7 +24,7 @@ for (const vue of ["tableau", "jour"] as const) for (const [cas, date] of [["enf
     await e.remplacer({ ...e.dossier, mois: [], absences: [], enfants: aucun ? [] : e.dossier.enfants.map((x) => ({ ...x, dernierJour: "2026-08-31" as DateIso })) }); e.saisie.ouvrir(2026, 9); e.aller("saisie"); }, cas === "aucun enfant");
   assert.equal(await p.getByRole("button", { name: /^Préremplir/ }).count(), 0);
   await p.getByRole("button", { name: "Valider les présences" }).click(); assert.equal(await etat(p, (e) => e.saisie.etape), "salaire");
-  await p.getByLabel(/^(\d\. )?Net imposable/).first().fill("0"); await p.getByLabel(/Indemnités/).first().fill("0"); await p.keyboard.press("Tab");
+  await p.getByLabel(/^(\d\. )?Net imposable/).first().fill("0"); await p.getByLabel(/IRF|Indemnités/).first().fill("0"); await p.keyboard.press("Tab");
   await p.getByRole("button", { name: /Bilan/ }).first().click(); await p.getByRole("button", { name: /^Clôturer/ }).first().click();
   const c = boite(p).getByRole("button", { name: /^Clôturer/ }); await p.waitForTimeout(100); if (await c.count()) await c.click();
   assert.equal(await etat(p, (e) => e.dossier.mois.find((m) => m.annee === 2026 && m.mois === 9)?.cloture), true); await p.close();
