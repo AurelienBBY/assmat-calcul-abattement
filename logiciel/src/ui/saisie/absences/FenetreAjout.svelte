@@ -4,13 +4,13 @@
    * Les règles et les refus viennent de `src/core/absences.ts`.
    */
   import { tick, untrack } from "svelte";
-  import { joursDAccueil, poserAbsence, poserAbsenceEnfant, poserRelais } from "../../../core/absences.ts";
+  import { feriesTravailles, joursDAccueil, poserAbsence, poserAbsenceEnfant, poserRelais } from "../../../core/absences.ts";
   import { anneeDe, bornesMois, moisDe } from "../../../core/calendrier.ts";
   import { jourDu, vivants } from "../../../core/contexte.ts";
   import type { AbsencePrevue, MotifEnfant } from "../../../core/modele.ts";
   import type { DateIso, Id, Minutes } from "../../../core/types.ts";
   import { Bouton, ChampHeure, ChampTexte, Fenetre, Icone, Segment } from "../../composants/index.ts";
-  import { pluriel } from "../../formats.ts";
+  import { dateLongue, pluriel } from "../../formats.ts";
   import type { Ensemble, MoisOuvert } from "../ouvert.svelte.ts";
   import { MOTIFS, MOTIFS_ENFANT, texteCreneau, titreJour } from "../tableau/grille.ts";
   import { secondClic } from "../tableau/clic.ts";
@@ -36,6 +36,8 @@
   const enfants = $derived(ouvert.enfants.filter((e) => e.dernierJour === null || e.dernierJour >= premier));
   const motifs = (["conges", "arret", "formation", "rtt", "autre"] as const).map((m) => ({ valeur: m, texte: m === "autre" ? "Autre" : MOTIFS[m].nom }));
   const jours = $derived(du && fin && du <= fin ? joursDAccueil(dossier.mois, ouvert.ctx, du, fin).length : null);
+  /** L'absence ne touche pas un jour férié travaillé : à dire, sinon il continuerait de compter sans que personne ne le sache. */
+  const feries = $derived(du && fin && (etape === "absence" || (etape === "enfant" && enfant)) ? feriesTravailles(dossier.mois, du, fin, etape === "enfant" ? enfant : null) : []);
   const prenomEnfant = $derived(enfants.find((e) => e.id === enfant)?.prenom);
 
   // Chaque ouverture repart de rien : un brouillon abandonné ne revient pas.
@@ -117,6 +119,9 @@
 {#snippet choix(e: Etape, titre: string, detail: string)}
   <button type="button" class="choix" onclick={() => { void aller(e); }}><span><b>{titre}</b><span class="petit doux">{detail}</span></span><Icone nom="suivant" /></button>
 {/snippet}
+{#snippet travailles()}
+  <div role="status">{#if feries.length}<p class="feries"><b>{feries.length > 1 ? "Jours fériés travaillés" : "Jour férié travaillé"} : {feries.map(dateLongue).join(", ")}.</b> {feries.length > 1 ? "Leurs présences restent notées et comptent toujours." : "Ses présences restent notées et comptent toujours."} Si c'est une erreur, les corriger dans la fiche du jour.</p>{/if}</div>
+{/snippet}
 {#snippet boutons()}
   <Bouton onclick={onfermer}>Annuler</Bouton>
   <Bouton genre="principal" onclick={enregistrer}>{etape === "confirmer" ? "Effacer et enregistrer l'absence" : "Enregistrer"}</Bouton>
@@ -135,11 +140,13 @@
       <Segment legende="Motif" legendeVisible valeur={motif} options={motifs} onchange={(m) => { motif = m; faute = null; }} />
       {@render dates(true)}
       <p class="petit doux">{jours ? `${pluriel(jours, "jour")} sans accueil. ` : ""}{ouvert.etat.modules.permet("week-end") ? "Les jours fériés et les week-ends sans accueil sont ignorés." : "Les week-ends et les jours fériés sont ignorés."}</p>
+      {@render travailles()}
     {:else if etape === "enfant"}
       <Segment legende="Enfant" legendeVisible valeur={enfant ?? ""} options={enfants.map((e) => ({ valeur: e.id as string, texte: e.prenom }))} onchange={(v) => { enfant = v as Id; faute = null; }} />
       <Segment legende="Motif" legendeVisible valeur={motifEnfant} options={[{ valeur: "malade", texte: "Malade" }, { valeur: "conges", texte: "En congé" }, { valeur: "autre", texte: "Autre" }]} onchange={(m) => { motifEnfant = m; }} />
       {@render dates(true)}
       <p class="petit doux">Seuls les jours où l'enfant est attendu sont notés. Ses horaires de ces jours-là sont remplacés par l'absence.</p>
+      {@render travailles()}
     {:else if etape === "relais"}
       <div data-champ="prenom"><ChampTexte etiquette="Prénom" valeur={prenom} onchange={(v) => { prenom = v; faute = null; }} longueurMax={100} erreur={erreurDe("prenom")} /></div>
       {@render dates(true)}
@@ -161,6 +168,7 @@
   .choix > span{ display: grid; min-width: 0; }
   .deux{ display: grid; grid-template-columns: repeat(auto-fit, minmax(min(14rem, 100%), 1fr)); gap: .9rem; align-items: start; }
   .heures{ display: flex; flex-wrap: wrap; gap: .6rem 1.4rem; }
+  .feries{ padding: .7rem 1rem; border: 2px solid var(--alerte); border-radius: var(--r-petit); }
   .alerte{ color: var(--alerte); font-weight: 700; }
   ul{ margin: 0; padding-left: 1.2rem; display: grid; gap: .3rem; max-height: 40vh; overflow-y: auto; }
 </style>

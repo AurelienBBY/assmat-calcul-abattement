@@ -11,6 +11,7 @@
   import { choix } from "./choix.svelte.ts";
   import { changerReglages } from "../parametres/regler.ts";
   import { copier } from "./copier.ts";
+  import { preciser } from "./ecrire.ts";
   import { euros, nombre, reglages } from "./lecture.ts";
   import { Voix } from "./voix.svelte.ts";
 
@@ -59,7 +60,7 @@
 <div class="reglages">
   <Segment legende="Déclaration" legendeVisible valeur={choix.support} onchange={(v) => { choix.support = v; }} options={[{ valeur: "ligne", texte: "En ligne" }, { valeur: "papier", texte: "Sur papier" }]} />
   {#if b.declaree}<p>Déclarant {declarant}, comme le jour de la déclaration.</p>
-  {:else}<Segment legende="Place de l'assistante maternelle sur la déclaration" legendeVisible valeur={declarant === 2 ? "2" : "1"} onchange={(v) => { if ((v === "2") !== (declarant === 2)) changerReglages(etat, { declarant: v === "2" ? 2 : 1 }); }} options={[{ valeur: "1", texte: "Déclarant 1" }, { valeur: "2", texte: "Déclarant 2" }]} />{/if}
+  {:else}<Segment legende="Place de l'assistante maternelle sur la déclaration" legendeVisible valeur={declarant === 2 ? "2" : "1"} onchange={(v) => { const n = v === "2" ? 2 : 1; if (n === declarant) return; if (reglages(etat, b.annee).declarantDeclare === null) changerReglages(etat, { declarant: n }); else void preciser(etat, b.annee, { declarantDeclare: n }); }} options={[{ valeur: "1", texte: "Déclarant 1" }, { valeur: "2", texte: "Déclarant 2" }]} />{/if}
   {#if voix.possible}<div class="ecouter"><Bouton onclick={() => { if (voix.parle) voix.arreter(); else voix.lire(aLire, () => { etat.message = { texte: "La lecture à voix haute n'a pas fonctionné." }; }); }}>{voix.parle ? "Arrêter la lecture" : "Écouter"}</Bouton></div>{/if}
 </div>
 <ol>

@@ -7,7 +7,7 @@ import { bareme } from "../../../core/smic.ts";
 import { lireHeure, type DateIso, type Id, type Minutes } from "../../../core/types.ts";
 import { ancien, hasard } from "../../../../tests/ancien.ts";
 import { D, dossierHasard, geler } from "../../../../tests/maquette.ts";
-import { heuresDeLAnnee, heuresDuMois, journee, type Regle } from "../calcul.ts";
+import { heuresDeLAnnee, heuresDuMois, journee, semaineCoupee, type Regle } from "../calcul.ts";
 import module from "../module.ts";
 import { enPhrases, lireReglages, lireSeuil, MA_REGLE, regleDe, REGLES } from "../regles.ts";
 import { ajouterReunion, changerReunion, retirerReunion } from "../reunions.ts";
@@ -82,6 +82,15 @@ test("semaine à cheval sur deux mois : comptée une seule fois, dans le mois o�
   assert.equal(heuresDuMois(l, 2026, 4, S45, null).lignes[0]?.semaine, "2026-03-30");
   // Un mois qui finit un dimanche garde sa dernière semaine.
   assert.equal(dues([mois(2026, 5, semaine(25, "05", [c("08:00", "18:00")]))], 2026, 5, S45), 300);
+});
+test("semaine à cheval, mois suivant sans aucune saisie : comptée dans le dernier mois, jamais perdue ni comptée deux fois", () => {
+  // Lundi 28 au mercredi 30 septembre 2026 : 3 × 16 h, au-delà de 45 h dès le mercredi.
+  const h = [c("06:00", "22:00")], sept = mois(2026, 9, [28, 29, 30].map((n) => jour(`2026-09-${n}`, [h]))), vide = mois(2026, 10, []), oct = mois(2026, 10, [jour("2026-10-01", [h])]);
+  assert.equal(dues([sept], 2026, 9, S45), 180); assert.equal(dues([sept, vide], 2026, 9, S45), 180, "un mois ouvert mais vide ne compte pas"); assert.equal(heuresDeLAnnee([sept, vide], 2026, S45, null, false), 180); assert.equal(dues([sept, { ...oct, supprimeLe: "x" }], 2026, 9, S45), 180);
+  assert.deepEqual(semaineCoupee([sept], 2026, 9), { lundi: "2026-09-28", ici: true }); assert.deepEqual(semaineCoupee([sept, oct], 2026, 9), { lundi: "2026-09-28", ici: false }); assert.equal(semaineCoupee([], 2026, 5), null, "mai 2026 finit un dimanche");
+  assert.equal(dues([sept, oct], 2026, 9, S45), 0); assert.equal(dues([sept, oct], 2026, 10, S45), 19 * 60); assert.equal(heuresDeLAnnee([sept, oct], 2026, S45, null, false), 19 * 60);
+  const dec = mois(2026, 12, [28, 29, 30].map((n) => jour(`2026-12-${n}`, [h]))); assert.equal(dues([dec], 2026, 12, S45), 180); assert.equal(dues([dec, mois(2027, 1, [jour("2027-01-01", [h])])], 2026, 12, S45), 0);
+  for (const l of [[sept], [sept, oct]]) assert.equal(dues(l, 2026, 9, CCAS), 3 * 360, "sans seuil par semaine, rien ne bouge");
 });
 test("les deux seuils ensemble : une heure n'est jamais comptée deux fois", () => {
   const r: Regle = { ...CCAS, seuilSemaine: 2700, arrondi: { minutes: 1, sens: "plein" } }, l = [mois(2026, 3, semaine(9, "03", [c("07:00", "18:00")]))]; // 5 × 11 h

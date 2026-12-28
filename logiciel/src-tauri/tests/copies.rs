@@ -719,6 +719,62 @@ fn copie_remplacee_par_une_autre_du_meme_nom() {
         .any(|e| e.resume.as_ref().is_some_and(|r| r.prenom == "matin")));
 }
 
+/// Contenus de modules mal formés, dans une copie par ailleurs bien scellée. Tout ce qui est accepté doit pouvoir se réécrire et se recopier.
+#[test]
+fn modules_mal_formes_refuses_ou_vraiment_utilisables() {
+    let a = poste_b();
+    a.copier("bonne.abbmat").unwrap();
+    let avant = a.etat();
+    let nid = |n: usize| format!("{}0{}", "[".repeat(n), "]".repeat(n));
+    let donnee = |v: &str| format!("INSERT INTO module_donnee VALUES ('m', 'k', 99, '{v}', 'x');");
+    let module = |v: &str| format!("INSERT INTO module VALUES ('p', 99, 1, '{v}');");
+    let force = |sql: String| format!("PRAGMA ignore_check_constraints = ON; {sql}");
+    for sql in [
+        donnee(" null "),
+        donnee("\n\tnull"),
+        force(donnee("null")),
+        force(module("{abc")),
+        module(&nid(51)),
+        module(&nid(900)),
+        module("1e999"),
+        module(&format!("\"{}\"", "x".repeat(100_000))),
+        force("INSERT INTO module VALUES ('', 99, 1, '1');".into()),
+        force("UPDATE assistante SET employeur_type = 'x';".into()),
+        force("UPDATE reglages SET enfants_max = 0;".into()),
+        "INSERT INTO module_donnee VALUES ('m', 'k', 99, '1', '');".into(),
+        "INSERT OR REPLACE INTO reprise VALUES (1, '{\"version\":3}');".into(),
+        format!("INSERT OR REPLACE INTO reprise VALUES (1, '{}');", nid(900)),
+    ] {
+        let f = sceller(&modifier(&a.cle("bonne.abbmat"), &sql), b'1');
+        fs::write(a.cle("essai.abbmat"), f).unwrap();
+        let debut: String = sql.chars().take(120).collect();
+        assert_eq!(
+            code(a.restaurer("essai.abbmat")),
+            Code::FichierAbime,
+            "{debut}"
+        );
+    }
+    assert!(a.etat() == avant);
+    for sql in [
+        donnee("\"null\""),
+        donnee(" [null] "),
+        module(&nid(50)),
+        module("\"abc\""),
+        "INSERT INTO module VALUES ('__proto__', 99, 1, '{\"__proto__\":{\"a\":1}}');".into(),
+        "UPDATE assistante SET employeur_fiche = '<img src=x>', employeur_type = NULL;".into(),
+        "UPDATE module SET rang = 0;".into(),
+    ] {
+        let f = sceller(&modifier(&a.cle("bonne.abbmat"), &sql), b'1');
+        fs::write(a.cle("essai.abbmat"), f).unwrap();
+        a.restaurer("essai.abbmat").unwrap();
+        let (d, mut b) = (a.etat().0, a.base());
+        b.remplacer_dossier(&d).unwrap();
+        assert!(b.lire_dossier().unwrap() == d, "{sql}");
+        drop(b);
+        a.copier("refaite.abbmat").unwrap();
+    }
+}
+
 #[test]
 fn schema_inattendu_refuse_avant_toute_lecture() {
     let a = poste_b();

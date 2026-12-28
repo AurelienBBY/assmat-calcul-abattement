@@ -19,6 +19,10 @@ fn gros_dossier() -> Dossier {
     serde_json::from_str(include_str!("jeux/gros-dossier.json")).unwrap()
 }
 
+/// Un autre essai qui lance un programme à cet instant lui prête le verrou un court moment : seul ce refus-là fait patienter.
+fn ouvrir(dossier: &Path) -> Base {
+    ouvrir_apres_arret(dossier).unwrap()
+}
 fn code<T>(r: Resultat<T>) -> Code {
     let e = r.err().expect("une erreur était attendue");
     for interdit in ["/", "\\", "SQL", "sqlite", ".rs"] {
@@ -96,7 +100,7 @@ fn gros_dossier_identique_apres_fermeture() {
     let d = gros_dossier();
     let p = photo(PHOTO_MAX);
     {
-        let mut b = Base::ouvrir(t.path()).unwrap();
+        let mut b = ouvrir(t.path());
         b.remplacer_dossier(&d).unwrap();
         assert_eq!(
             b.ecrire_photo(cle(2026, 1, Face::Recto), &p)
@@ -106,7 +110,7 @@ fn gros_dossier_identique_apres_fermeture() {
         );
         assert_eq!(b.lire_dossier().unwrap(), d);
     }
-    let b = Base::ouvrir(t.path()).unwrap();
+    let b = ouvrir(t.path());
     let lu = b.lire_dossier().unwrap();
     assert_eq!(lu, d);
     let origine: Value = serde_json::from_str(include_str!("jeux/gros-dossier.json")).unwrap();
@@ -117,7 +121,7 @@ fn gros_dossier_identique_apres_fermeture() {
 #[test]
 fn reglages_de_surete_en_place() {
     let t = tempfile::tempdir().unwrap();
-    let mut b = Base::ouvrir(t.path()).unwrap();
+    let mut b = ouvrir(t.path());
     b.ecrire_identite(&Identite {
         prenom: texte("A"),
         nom: texte(""),
@@ -251,7 +255,7 @@ fn donnee_invalide_refusee_a_la_reception() {
 #[test]
 fn ecriture_refusee_en_bloc() {
     let t = tempfile::tempdir().unwrap();
-    let mut b = Base::ouvrir(t.path()).unwrap();
+    let mut b = ouvrir(t.path());
     let d = gros_dossier();
     b.remplacer_dossier(&d).unwrap();
     let change = autre_dossier(&d);
@@ -312,7 +316,7 @@ fn ecriture_refusee_en_bloc() {
 #[test]
 fn photos_refusees() {
     let t = tempfile::tempdir().unwrap();
-    let mut b = Base::ouvrir(t.path()).unwrap();
+    let mut b = ouvrir(t.path());
     let bonne = photo(1000);
     b.ecrire_photo(cle(2026, 1, Face::Recto), &bonne).unwrap();
     let trop = photo(PHOTO_MAX + 1);
@@ -339,17 +343,17 @@ fn photos_refusees() {
 #[test]
 fn deuxieme_ouverture_refusee_puis_permise() {
     let t = tempfile::tempdir().unwrap();
-    let b = Base::ouvrir(t.path()).unwrap();
+    let b = ouvrir(t.path());
     assert_eq!(code(Base::ouvrir(t.path())), Code::DejaOuvert);
     drop(b);
-    Base::ouvrir(t.path()).unwrap();
+    ouvrir(t.path());
 }
 
 #[test]
 fn base_abimee_signalee_et_laissee_intacte() {
     let modele = tempfile::tempdir().unwrap();
     {
-        let mut b = Base::ouvrir(modele.path()).unwrap();
+        let mut b = ouvrir(modele.path());
         b.remplacer_dossier(&gros_dossier()).unwrap();
         b.ecrire_photo(cle(2026, 1, Face::Recto), &photo(200_000))
             .unwrap();
@@ -412,7 +416,7 @@ fn disparue_puis_de_zero(dossier: &Path) {
         .mois
         .is_empty());
     assert_eq!(code(Base::repartir_de_zero(dossier)), Code::Autre);
-    Base::ouvrir(dossier).unwrap();
+    ouvrir(dossier);
 }
 
 #[test]
@@ -424,15 +428,12 @@ fn base_disparue_jamais_recreee_sans_demande() {
         "jamais ouverte : rien n'a disparu"
     );
     assert!(!t.path().join(FICHIER).exists());
-    let mut b = Base::ouvrir(t.path()).unwrap();
+    let mut b = ouvrir(t.path());
     b.remplacer_dossier(&gros_dossier()).unwrap();
     assert_eq!(code(Base::repartir_de_zero(t.path())), Code::DejaOuvert);
     drop(b);
     assert_eq!(code(Base::repartir_de_zero(t.path())), Code::Autre);
-    assert_eq!(
-        Base::ouvrir(t.path()).unwrap().lire_dossier().unwrap(),
-        gros_dossier()
-    );
+    assert_eq!(ouvrir(t.path()).lire_dossier().unwrap(), gros_dossier());
     fs::remove_file(t.path().join(FICHIER)).unwrap();
     disparue_puis_de_zero(t.path());
 
@@ -460,7 +461,7 @@ fn journal_jamais_melange_a_une_autre_base() {
     let mut versions = Vec::new();
     // Trois moments de la même base : après une première fermeture, une deuxième, et en cours de route.
     for n in 1..=2 {
-        let mut b = Base::ouvrir(t.path()).unwrap();
+        let mut b = ouvrir(t.path());
         b.remplacer_dossier(&d).unwrap();
         b.ecrire_ensemble(&Ensemble {
             mois: d.mois.iter().map(|m| net(m, n)).collect(),
@@ -471,7 +472,7 @@ fn journal_jamais_melange_a_une_autre_base() {
         drop(b);
         versions.push((fs::read(t.path().join(FICHIER)).unwrap(), etat));
     }
-    let mut b = Base::ouvrir(t.path()).unwrap();
+    let mut b = ouvrir(t.path());
     let etat = b.lire_dossier().unwrap();
     versions.push((fs::read(t.path().join(FICHIER)).unwrap(), etat));
     b.ecrire_photo(cle(2026, 1, Face::Recto), &photo(5_000_000))
@@ -491,7 +492,7 @@ fn journal_jamais_melange_a_une_autre_base() {
         fs::write(r.path().join(FICHIER), vieille).unwrap();
         fs::write(r.path().join("donnees.sqlite-wal"), &journal).unwrap();
         assert!(
-            Base::ouvrir(r.path()).unwrap().lire_dossier().unwrap() == *etat,
+            ouvrir(r.path()).lire_dossier().unwrap() == *etat,
             "base {n} mélangée"
         );
         assert!(fichiers(r.path())
@@ -502,17 +503,16 @@ fn journal_jamais_melange_a_une_autre_base() {
     let r = tempfile::tempdir().unwrap();
     fs::write(r.path().join(FICHIER), &base).unwrap();
     fs::write(r.path().join("donnees.sqlite-wal"), &journal).unwrap();
-    assert!(Base::ouvrir(r.path()).unwrap().lire_dossier().unwrap() == attendu);
+    assert!(ouvrir(r.path()).lire_dossier().unwrap() == attendu);
 }
 
 #[test]
 fn base_trop_courte_meme_avec_un_journal() {
     let t = tempfile::tempdir().unwrap();
-    Base::ouvrir(t.path())
-        .unwrap()
+    ouvrir(t.path())
         .ecrire_photo(cle(2026, 1, Face::Recto), &photo(400_000))
         .unwrap();
-    let mut b = Base::ouvrir(t.path()).unwrap();
+    let mut b = ouvrir(t.path());
     b.ecrire_identite(&Identite {
         prenom: texte("A"),
         nom: texte(""),
@@ -537,7 +537,7 @@ fn photo_alteree_reconnue_sans_bloquer_le_reste() {
     let t = tempfile::tempdir().unwrap();
     let saine = photo(400_000);
     {
-        let mut b = Base::ouvrir(t.path()).unwrap();
+        let mut b = ouvrir(t.path());
         b.ecrire_photo(cle(2026, 1, Face::Verso), &photo(1000))
             .unwrap();
         b.ecrire_photo(cle(2026, 1, Face::Recto), &saine).unwrap();
@@ -547,7 +547,7 @@ fn photo_alteree_reconnue_sans_bloquer_le_reste() {
     let place = base.windows(20).position(|f| f == morceau).unwrap();
     base[place] ^= 1;
     fs::write(t.path().join(FICHIER), base).unwrap();
-    let mut b = Base::ouvrir(t.path()).unwrap();
+    let mut b = ouvrir(t.path());
     let e = b
         .lire_photo(2026.try_into().unwrap(), 1.try_into().unwrap(), Face::Recto)
         .unwrap_err();
@@ -563,7 +563,7 @@ fn photo_alteree_reconnue_sans_bloquer_le_reste() {
 #[test]
 fn lecture_seule_signalee_a_l_ouverture() {
     let t = tempfile::tempdir().unwrap();
-    drop(Base::ouvrir(t.path()).unwrap());
+    drop(ouvrir(t.path()));
     let fichier = t.path().join(FICHIER);
     let droits = fs::metadata(&fichier).unwrap().permissions();
     let mut proteges = droits.clone();
@@ -573,16 +573,13 @@ fn lecture_seule_signalee_a_l_ouverture() {
     assert_eq!(code(Base::ouvrir(t.path())), Code::LectureSeule);
     assert!(fichiers(t.path()) == avant);
     fs::set_permissions(&fichier, droits).unwrap();
-    Base::ouvrir(t.path()).unwrap();
+    ouvrir(t.path());
 }
 
 #[test]
 fn disque_plein_a_l_ouverture_sans_parler_d_un_changement() {
     let t = tempfile::tempdir().unwrap();
-    Base::ouvrir(t.path())
-        .unwrap()
-        .remplacer_dossier(&gros_dossier())
-        .unwrap();
+    ouvrir(t.path()).remplacer_dossier(&gros_dossier()).unwrap();
     // Une montée qui n'a plus une seule page de libre.
     let montee = "PRAGMA max_page_count = 1; CREATE TABLE a (x) STRICT;".replace("(x)", "(x BLOB)")
         + "INSERT INTO a VALUES (zeroblob(9000000));";
@@ -595,10 +592,7 @@ fn disque_plein_a_l_ouverture_sans_parler_d_un_changement() {
         "{}",
         e.message
     );
-    assert_eq!(
-        Base::ouvrir(t.path()).unwrap().lire_dossier().unwrap(),
-        gros_dossier()
-    );
+    assert_eq!(ouvrir(t.path()).lire_dossier().unwrap(), gros_dossier());
 }
 
 #[test]
@@ -628,7 +622,7 @@ fn fichier_tenu_un_instant_nouvel_essai() {
 #[test]
 fn deux_dernieres_copies_de_montee_gardees() {
     let t = tempfile::tempdir().unwrap();
-    drop(Base::ouvrir(t.path()).unwrap());
+    drop(ouvrir(t.path()));
     let tables: Vec<_> = (4..=13)
         .map(|n| format!("CREATE TABLE t{n} (x TEXT) STRICT;"))
         .collect();
@@ -658,15 +652,47 @@ fn deux_dernieres_copies_de_montee_gardees() {
 fn creation_interrompue_reprise() {
     let t = tempfile::tempdir().unwrap();
     fs::write(t.path().join("donnees-nouvelles.partiel"), "début").unwrap();
-    let b = Base::ouvrir(t.path()).unwrap();
+    let b = ouvrir(t.path());
     assert!(b.lire_dossier().unwrap().mois.is_empty());
     assert!(!t.path().join("donnees-nouvelles.partiel").exists());
+}
+
+const OUVRE: &str = "ABASSMAT_ESSAI_OUVRE";
+/// Rôle joué par le programme fils de l'essai suivant.
+#[test]
+fn fils_qui_ouvre() {
+    if let Some(dossier) = std::env::var_os(OUVRE) {
+        println!("\nPRET");
+        drop(Base::ouvrir(Path::new(&dossier)));
+    }
+}
+/// Première ouverture tuée à des moments différents : la suivante réussit toujours. Un passage en WAL fait après le changement de
+/// nom laissait un journal que le contrôle en lecture seule ne peut pas rejouer : base dite protégée à chaque ouverture.
+#[test]
+fn logiciel_tue_pendant_la_premiere_ouverture() {
+    for essai in 0..25u64 {
+        let t = tempfile::tempdir().unwrap();
+        let mut fils = Command::new(std::env::current_exe().unwrap())
+            .args(["--exact", "fils_qui_ouvre", "--nocapture"])
+            .env(OUVRE, t.path())
+            .stdout(Stdio::piped())
+            .stderr(Stdio::null())
+            .spawn()
+            .unwrap();
+        let mut sortie = BufReader::new(fils.stdout.take().unwrap()).lines();
+        assert!(sortie.any(|l| l.unwrap() == "PRET"), "pas démarré");
+        std::thread::sleep(Duration::from_micros(essai * 800));
+        fils.kill().unwrap();
+        fils.wait().unwrap();
+        let d = ouvrir(t.path()).lire_dossier().unwrap();
+        assert!(d.mois.is_empty() && d.modules.is_empty(), "essai {essai}");
+    }
 }
 
 #[test]
 fn version_future_laissee_intacte() {
     let t = tempfile::tempdir().unwrap();
-    drop(Base::ouvrir(t.path()).unwrap());
+    drop(ouvrir(t.path()));
     // Un arrêt brutal de la version récente peut avoir laissé un journal : on n'y touche pas non plus.
     let cx = Connection::open(t.path().join(FICHIER)).unwrap();
     cx.pragma_update(None, "wal_autocheckpoint", 0).unwrap();
@@ -685,7 +711,7 @@ fn version_future_laissee_intacte() {
 #[test]
 fn disque_plein_rien_de_change_puis_tout_repart() {
     let t = tempfile::tempdir().unwrap();
-    let mut b = Base::ouvrir(t.path()).unwrap();
+    let mut b = ouvrir(t.path());
     let d = gros_dossier();
     let petite = photo(1000);
     b.remplacer_dossier(&d).unwrap();
@@ -708,10 +734,7 @@ fn disque_plein_rien_de_change_puis_tout_repart() {
     b.limiter(100_000).unwrap();
     b.remplacer_dossier(&gros).unwrap();
     drop(b);
-    assert_eq!(
-        Base::ouvrir(t.path()).unwrap().lire_dossier().unwrap(),
-        gros
-    );
+    assert_eq!(ouvrir(t.path()).lire_dossier().unwrap(), gros);
 }
 
 /// Refait une table liée à d'autres : le cas le plus risqué d'une montée de version.
@@ -741,10 +764,7 @@ fn version(fichier: &Path) -> i64 {
 fn montee_de_version_avec_copie() {
     let t = tempfile::tempdir().unwrap();
     let d = gros_dossier();
-    Base::ouvrir(t.path())
-        .unwrap()
-        .remplacer_dossier(&d)
-        .unwrap();
+    ouvrir(t.path()).remplacer_dossier(&d).unwrap();
     let copie = t.path().join("donnees-avant-montee-v3.sqlite");
     assert!(!copie.exists(), "pas de montée, pas de copie");
 
@@ -760,7 +780,7 @@ fn montee_de_version_avec_copie() {
         Code::Autre
     );
     assert!(copie.exists());
-    assert_eq!(Base::ouvrir(t.path()).unwrap().lire_dossier().unwrap(), d);
+    assert_eq!(ouvrir(t.path()).lire_dossier().unwrap(), d);
 
     // Réussie : deux montées d'un coup, données et liens gardés.
     let montees = avec(&[MONTEE_SUIVANTE, "ALTER TABLE annee ADD COLUMN note TEXT;"]);
@@ -778,13 +798,7 @@ fn montee_de_version_avec_copie() {
     assert_eq!(version(&copie), 3);
     let secours = tempfile::tempdir().unwrap();
     fs::copy(&copie, secours.path().join(FICHIER)).unwrap();
-    assert_eq!(
-        Base::ouvrir(secours.path())
-            .unwrap()
-            .lire_dossier()
-            .unwrap(),
-        d
-    );
+    assert_eq!(ouvrir(secours.path()).lire_dossier().unwrap(), d);
 }
 
 /// Base écrite par la vraie version 1, celle qui est déjà installée.
@@ -797,7 +811,7 @@ fn vraie_base_de_la_version_1() {
     let attendu: Dossier =
         serde_json::from_str(include_str!("jeux/version-1-montee.json")).unwrap();
     for _ in 0..2 {
-        let b = Base::ouvrir(t.path()).unwrap();
+        let b = ouvrir(t.path());
         assert_eq!(b.lire_dossier().unwrap(), attendu);
         assert_eq!(
             b.lire_photo(2025.try_into().unwrap(), 1.try_into().unwrap(), Face::Recto)
@@ -813,7 +827,7 @@ fn vraie_base_de_la_version_1() {
             .len()
             == vieille.len()
     );
-    let mut b = Base::ouvrir(t.path()).unwrap();
+    let mut b = ouvrir(t.path());
     b.enregistrer_reprise(&gros_dossier(), Some(&attendu), &[])
         .unwrap();
     assert_eq!(
@@ -825,7 +839,7 @@ fn vraie_base_de_la_version_1() {
 #[test]
 fn reprise_tout_ou_rien() {
     let t = tempfile::tempdir().unwrap();
-    let mut b = Base::ouvrir(t.path()).unwrap();
+    let mut b = ouvrir(t.path());
     let (d, autre) = (gros_dossier(), autre_dossier(&gros_dossier()));
     b.enregistrer_reprise(&d, Some(&d), &[]).unwrap();
     // Un jour hors de son mois : refusé dans les données comme dans la base de reprise.
@@ -862,9 +876,9 @@ fn reprise_tout_ou_rien() {
 #[test]
 fn debut_de_journal_seul() {
     let t = tempfile::tempdir().unwrap();
-    drop(Base::ouvrir(t.path()).unwrap());
+    drop(ouvrir(t.path()));
     fs::write(t.path().join("donnees.sqlite-wal"), [0; 28]).unwrap();
-    Base::ouvrir(t.path()).unwrap().lire_dossier().unwrap();
+    ouvrir(t.path()).lire_dossier().unwrap();
 }
 
 /// Coupure de courant : le journal s'arrête à n'importe quel octet.
@@ -873,11 +887,8 @@ fn journal_coupe_n_importe_ou() {
     let t = tempfile::tempdir().unwrap();
     let ancien = gros_dossier();
     let nouveau = autre_dossier(&ancien);
-    Base::ouvrir(t.path())
-        .unwrap()
-        .remplacer_dossier(&ancien)
-        .unwrap();
-    let mut b = Base::ouvrir(t.path()).unwrap();
+    ouvrir(t.path()).remplacer_dossier(&ancien).unwrap();
+    let mut b = ouvrir(t.path());
     let base = fs::read(t.path().join(FICHIER)).unwrap();
     // Trois mois seulement : le journal ne doit pas être déjà reversé dans la base.
     let ensemble = Ensemble {
@@ -901,7 +912,7 @@ fn journal_coupe_n_importe_ou() {
             &journal[..journal.len() * n / 24],
         )
         .unwrap();
-        let lu = Base::ouvrir(coupe.path()).unwrap().lire_dossier().unwrap();
+        let lu = ouvrir(coupe.path()).lire_dossier().unwrap();
         if lu == ancien {
             anciens += 1;
         } else {
@@ -923,7 +934,7 @@ fn fils_qui_ecrit_sans_fin() {
     let Some(dossier) = std::env::var_os(FILS) else {
         return;
     };
-    let mut b = Base::ouvrir(Path::new(&dossier)).unwrap();
+    let mut b = ouvrir(Path::new(&dossier));
     let ancien = gros_dossier();
     let nouveau = autre_dossier(&ancien);
     println!("\nPRET");
@@ -938,10 +949,7 @@ fn logiciel_tue_pendant_une_ecriture() {
     let t = tempfile::tempdir().unwrap();
     let ancien = gros_dossier();
     let nouveau = autre_dossier(&ancien);
-    Base::ouvrir(t.path())
-        .unwrap()
-        .remplacer_dossier(&ancien)
-        .unwrap();
+    ouvrir(t.path()).remplacer_dossier(&ancien).unwrap();
     for essai in 0..12u64 {
         let mut fils = Command::new(std::env::current_exe().unwrap())
             .args(["--exact", "fils_qui_ecrit_sans_fin", "--nocapture"])

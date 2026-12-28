@@ -72,7 +72,10 @@ test("changer d'employeur : effet annoncé, montants et modules intacts, « Annu
   await choisir(/^Un ou plusieurs parents/); await p.getByText("Sans réponse, le logiciel fait comme si").waitFor(); await p.getByText("Déjà dans le net imposable", { exact: true }).click(); await p.getByRole("button", { name: "Continuer" }).click();
   for (const t of [/case 1AA, au lieu de 1AJ/, /ne sont plus demandées/, /L'année 2025 est déclarée/, "Aucun montant déjà saisi ne change."]) await boite(p).getByText(t).waitFor();
   assert.deepEqual(await dossier(p), avant, "rien avant « Enregistrer »"); await boite(p).getByRole("checkbox", { name: "Les revoir juste après" }).uncheck(); await boite(p).getByRole("button", { name: "Enregistrer" }).click(); await message(p).getByText("Employeur enregistré.").waitFor();
-  const apres = await dossier(p); assert.deepEqual(apres, { ...avant, ficheEmployeur: { fiche: "parents", type: "parents", indemnites: "comprises" } }); assert.equal(apres.employeur, "CCAS", "le nom écrit à la main reste");
+  const apres = await dossier(p); assert.deepEqual({ ...apres, annees: avant.annees }, { ...avant, ficheEmployeur: { fiche: "parents", type: "parents", indemnites: "comprises" } });
+  // Les années pas encore déclarées gardent la trace de l'employeur d'avant ; rien d'autre n'y change.
+  assert.deepEqual(apres.annees.map((x) => x.employeurDeclare), avant.annees.map(() => "collectivite")); assert.deepEqual(apres.annees.map((x) => ({ ...x, employeurDeclare: null, modifieLe: "" })), avant.annees.map((x) => ({ ...x, employeurDeclare: null, modifieLe: "" })));
+  assert.equal(apres.employeur, "CCAS", "le nom écrit à la main reste");
   await message(p).getByRole("button", { name: "Annuler" }).click(); await message(p).getByText("Annulé.").waitFor(); assert.deepEqual(await dossier(p), avant);
   await choisir(/^Autre/); await p.getByText("Des parents", { exact: true }).click(); await p.getByRole("button", { name: "Continuer" }).click(); await ici(p, (w) => { w.essai.pannes.push("ecrireEnsemble"); }); await boite(p).getByRole("button", { name: "Enregistrer" }).click(); await p.getByRole("alert").getByText("Non enregistré").waitFor(); assert.deepEqual(await dossier(p), avant, "ni l'employeur ni les modules"); await p.close();
 });

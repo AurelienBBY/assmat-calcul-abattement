@@ -25,6 +25,9 @@ export const joursDAccueil = (mois: readonly Mois[], ctx: Contexte, du: DateIso,
   const m = moisDeLaDate(mois, d), j = m && jourDu(m, d);
   return j !== null && (j.presences.length > 0 || (j.sansAccueil !== null && absenceLe(ctx.absences, d) !== null));
 });
+/** Jours fériés de la période où quelqu'un est noté présent : une absence n'y touche pas, ils comptent toujours. `enfant` : seulement ceux où il est là. */
+export const feriesTravailles = (mois: readonly Mois[], du: DateIso, au: DateIso, enfant: Id | null = null): DateIso[] =>
+  vivants(mois).flatMap((m) => m.jours.filter((j) => j.date >= du && j.date <= au && j.sansAccueil === null && ferieLe(j.date) !== null && j.presences.some((p) => !p.absent && (enfant === null || (p.qui.type === "enfant" && p.qui.enfant === enfant)))).map((j) => j.date)).sort();
 /** Motif si la journée est sans accueil : lu dans le mois s'il est rempli, sinon dans les absences prévues. */
 function motifLe(mois: readonly Mois[], absences: readonly AbsencePrevue[], date: DateIso): MotifSansAccueil | null {
   const m = moisDeLaDate(mois, date);

@@ -1,7 +1,7 @@
 <script lang="ts">
   /** La déclaration expliquée : ce qui manque, puis les montants à reporter, puis l'année figée une fois déclarée. */
   import { tick } from "svelte";
-  import { reportDe } from "../../core/annee.ts";
+  import { employeurAPreciser, reportDe } from "../../core/annee.ts";
   import { declaration, estPrete, estProvisoire, type Montants } from "../../core/bilan.ts";
   import { tarifRepas } from "../../core/repas.ts";
   import { BarreAnnee, Bouton, Carte, Etiquette, Fenetre } from "../composants/index.ts";
@@ -10,7 +10,7 @@
   import { bouleverser } from "../saisie/jour/clics.ts";
   import Cases from "./Cases.svelte";
   import { choix } from "./choix.svelte.ts";
-  import { declarer, rouvrir } from "./ecrire.ts";
+  import { declarer, preciser, rouvrir } from "./ecrire.ts";
   import { anneeEnCours, barre, bilanDe, euros, lignes, nombre, manque as manqueDe, reglages } from "./lecture.ts";
   import Manques from "./Manques.svelte";
   import SmicsUtilises from "./SmicsUtilises.svelte";
@@ -25,6 +25,14 @@
   const smics = $derived(pret && !b.declaree && b.calcul.abattement > 0);
   const dire = (m: Montants): string => (m.abattement ? `abattement ${montant(m.abattement)}, ` : "sans abattement, ") + `imposable ${montant(m.resteImposable)}`;
   const reports = $derived(!d ? [] : choix.support === "ligne" ? [[d.cases.revenu.case, d.cases.revenu.montant], [d.cases.abattement.case, d.cases.abattement.montant]] as const : [[d.cases.revenu.case, d.papier.revenu], [d.cases.abattement.case, d.papier.abattement]] as const);
+  // --- Employeur de cette année-là, s'il a pu changer depuis : demandé une fois par séance, avant de montrer les cases et de déclarer.
+  const cle = $derived(`${annee} ${report.employeur ?? ""} ${etat.dossier.ficheEmployeur.type ?? ""}`), precisee = $derived(choix.precisees.includes(cle)), question = $derived(pret && !b.declaree && (choix.redemander === annee || (!precisee && employeurAPreciser(reglages(etat, annee), etat.dossier))));
+  async function repondre(e: "collectivite" | "parents"): Promise<void> {
+    if (attente) return;
+    attente = true; bouleverser(); const fait = await preciser(etat, annee, { employeurDeclare: e }); attente = false;
+    if (fait) { choix.precisees = [...choix.precisees, cle]; choix.redemander = null; }
+    await reprendre(fait);
+  }
   let demande = $state<"declarer" | "rouvrir" | null>(null), attente = $state(false), zone: HTMLElement | undefined = $state();
 
   function demander(e: "declarer" | "rouvrir"): void { bouleverser(); demande = e; }
@@ -84,11 +92,18 @@
     {#if smics}
       <div class="smics"><div><h3>SMIC utilisés en {annee}</h3><SmicsUtilises {etat} {annee} /><p class="petit doux">À comparer d'un coup d'œil : le SMIC a-t-il changé à une autre date ?</p></div><Bouton onclick={() => etat.versParametres("smic")}>Ajouter un SMIC</Bouton></div>
     {/if}
+    {#if question}
+      <div class="avis question" role="group" aria-labelledby="qui-payait"><h3 id="qui-payait">En {annee}, qui payait le salaire ?</h3>
+        <p>L'employeur a changé. La case de la déclaration dépend de celui de {annee}. Si les deux ont payé cette année-là, choisir celui dont les fiches de paie sont saisies ici : l'autre salaire va dans l'autre case.</p>
+        <div class="rangee"><Bouton data-geste disabled={attente} onclick={() => { void repondre("collectivite"); }}>Une crèche, une mairie, un CCAS ou une association</Bouton><Bouton disabled={attente} onclick={() => { void repondre("parents"); }}>Des parents</Bouton></div></div>
+    {:else if precisee && !b.declaree}
+      <p>Salaire de {annee} payé par {report.employeur === "parents" ? "des parents" : "un organisme (crèche, mairie, CCAS ou association)"}. <Bouton genre="discret" aria-label={`Changer l'employeur de ${annee}`} onclick={() => { choix.redemander = annee; void reprendre(false); }}>Changer</Bouton></p>
+    {/if}
     {#if d && pret && report.employeur === null}
       <div class="avis"><p><b>Employeur pas indiqué.</b> La case {d.cases.revenu.case} vaut pour une crèche, une mairie ou une association. Pour des parents, ce serait la case {report.declarant === 2 ? "1BA" : "1AA"}.</p>
         <div><Bouton onclick={() => etat.versParametres("personne")}>Indiquer l'employeur</Bouton></div></div>
     {/if}
-    {#if d && pret}<Cases {etat} {b} {d} />{/if}
+    {#if d && pret && !question}<Cases {etat} {b} {d} />{/if}
   </Carte>
 
   {#if !pret}<Manques {etat} {annee} {manque} onfini={(reussi) => { void reprendre(reussi); }} />{/if}
@@ -105,7 +120,7 @@
     </Carte>
   {/if}
 
-  {#if pret}
+  {#if pret && !question}
     <Carte titre="Heures supplémentaires exonérées">
       <p>Si la fiche de paie de décembre montre un cumul d'heures supplémentaires exonérées, son montant se déclare à part, case <b>{report.declarant === 2 ? "1HH" : "1GH"}</b>. Vérifier qu'il est prérempli, et qu'il n'est pas compté aussi dans la case {d?.cases.revenu.case ?? "1AJ"}.</p>
       <p class="petit doux">Ce logiciel ne connaît pas ce montant : il se lit sur la fiche de paie.</p>
