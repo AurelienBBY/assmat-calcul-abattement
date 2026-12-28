@@ -1,6 +1,6 @@
 /** Absences d'une année telles qu'on les a posées : une période interrompue, ou à cheval sur deux années, tient en une ligne. */
-import { absencesDeLAnnee, type AbsenceRelue } from "../../../core/absences.ts";
-import { anneeDe, joursOuvres } from "../../../core/calendrier.ts";
+import { absencesDeLAnnee, joursDAccueil, type AbsenceRelue } from "../../../core/absences.ts";
+import { anneeDe } from "../../../core/calendrier.ts";
 import { vivants, type Contexte } from "../../../core/contexte.ts";
 import type { Mois } from "../../../core/modele.ts";
 import type { DateIso } from "../../../core/types.ts";
@@ -22,7 +22,7 @@ export function regrouper(mois: readonly Mois[], ctx: Contexte, annee: number): 
     if (!premier || !dernier || morceaux.length < 2 || !morceaux.some((r) => de(annee).includes(r))) continue;
     for (const r of morceaux) prises.add(r);
     const dates = morceaux.flatMap((r) => r.dates), autres = new Set(dedans.filter((r) => !morceaux.includes(r)).flatMap((r) => r.dates));
-    lignes.push({ motif: p.motif, du: premier.du, au: dernier.au, dates, verrouillee: morceaux.every((r) => r.verrouillee), interrompue: joursOuvres(premier.du, dernier.au).length > dates.length, aRetirer: joursOuvres(p.du, p.au).filter((d) => !autres.has(d)) });
+    lignes.push({ motif: p.motif, du: premier.du, au: dernier.au, dates, verrouillee: morceaux.every((r) => r.verrouillee), interrompue: joursDAccueil(mois, ctx, premier.du, dernier.au).length > dates.length, aRetirer: joursDAccueil(mois, ctx, p.du, p.au).filter((d) => !autres.has(d)) });
   }
   return [...lignes, ...de(annee).filter((r) => !prises.has(r)).map((r) => ({ ...r, interrompue: false, aRetirer: r.dates }))].sort((a, b) => (a.du < b.du ? 1 : -1));
 }

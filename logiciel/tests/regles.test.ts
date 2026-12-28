@@ -19,6 +19,8 @@ import { bareme, smicLe, smicPour } from "../src/core/smic.ts";
 import { arrondirEuro, centimes } from "../src/core/types.ts";
 import { hasard } from "./ancien.ts";
 import { absence, annee, c, contexte, D, dossierHasard, enfant, geler, H, ID, jour, mois, present, relais, semaine } from "./maquette.ts";
+/** Personne n'est attendu le week-end. */
+const PERSONNE = (): boolean => false;
 
 const B = geler(bareme([])), lea: Cible = { type: "enfant", enfant: ID("c1") }, tom: Cible = { type: "enfant", enfant: ID("c2") };
 const refuse = (code: CodeRefus, f: () => unknown) => assert.throws(f, (e) => e instanceof ModificationRefusee && e.code === code, code);
@@ -33,9 +35,9 @@ test("mois : bissextile, 30 et 31, mois commençant un samedi ou un dimanche", (
   assert.equal(datesDuMois(2026, 1).length, 31); assert.equal(datesDuMois(2026, 4).length, 30); assert.equal(bornesMois(2026, 12).dernier, "2026-12-31");
   assert.throws(() => dateDe(2026, 4, 31), RangeError);
   // Le 1er août 2026 est un samedi : la première semaine commence le 3.
-  assert.deepEqual(semainesDuMois(mois(2026, 8)).map((s) => [s.dates[0], s.dates.length]), [["2026-08-03", 5], ["2026-08-10", 5], ["2026-08-17", 5], ["2026-08-24", 5], ["2026-08-31", 1]]);
+  assert.deepEqual(semainesDuMois(mois(2026, 8), PERSONNE).map((s) => [s.dates[0], s.dates.length]), [["2026-08-03", 5], ["2026-08-10", 5], ["2026-08-17", 5], ["2026-08-24", 5], ["2026-08-31", 1]]);
   // S'il est travaillé, il forme une semaine à lui seul, dont le lundi est en juillet.
-  assert.deepEqual(semainesDuMois(mois(2026, 8, { jours: [jour("2026-08-01", [present("c1", c("08:00", "12:00"))])] }))[0], { lundi: "2026-07-27", dates: ["2026-08-01"] });
+  assert.deepEqual(semainesDuMois(mois(2026, 8, { jours: [jour("2026-08-01", [present("c1", c("08:00", "12:00"))])] }), PERSONNE)[0], { lundi: "2026-07-27", dates: ["2026-08-01"] });
   assert.equal(lundiDe(D("2026-03-01")), "2026-02-23"); assert.equal(lundiDe(D("2026-01-01")), "2025-12-29");
 });
 
@@ -79,11 +81,11 @@ test("départ en cours de mois et changement d'horaire en milieu de mois", () =>
 test("report : jamais un mois clôturé ni une année déclarée ; un nouvel enfant n'arrive pas sur une absence prévue", () => {
   const ctx = deux(), avant = enfant("c1"), apres = changerHoraires(avant, D("2026-01-01"), semaine("09:00", "15:00"), "t"), l = [clos(2026, 1, ctx), rempli(2026, 2, ctx), mois(2026, 3)], x = { enfants: [apres, enfant("c2")] };
   assert.deepEqual(reporterEnfant(l, deux(x), avant).map((m) => m.mois), [2]); assert.deepEqual(reporterEnfant(l, deux({ ...x, annees: [annee(2026, { declaree: true })] }), avant), []);
-  const vide = enfant("c2", { horaires: [] }), seul = enfant("c1", { horaires: [{ du: null, semaine: [c("08:00", "17:00"), null, null, null, null] }] }), abs = [absence("a", "2026-03-10", "2026-03-10")], debut = deux({ enfants: [seul, vide], absences: abs });
+  const vide = enfant("c2", { horaires: [] }), seul = enfant("c1", { horaires: [{ du: null, semaine: [c("08:00", "17:00"), null, null, null, null, null, null] }] }), abs = [absence("a", "2026-03-10", "2026-03-10")], debut = deux({ enfants: [seul, vide], absences: abs });
   const [n] = reporterEnfant([rempli(2026, 3, debut)], deux({ enfants: [seul, enfant("c2")], absences: abs }), vide); assert.ok(n); assert.equal(jourDu(n, D("2026-03-10"))?.sansAccueil, "conges"); assert.equal(jourDu(n, D("2026-03-11"))?.presences.length, 1);
 });
 test("horaires et dates d'un enfant : contrôles", () => {
-  assert.deepEqual(controlerSemaine([null, null, c("", ""), null, null]), [{ jour: null, defaut: "aucun-jour" }]); assert.deepEqual(controlerSemaine([c("08:00", ""), c("17:00", "08:00"), null, null, c("08:00", "09:00")]), [{ jour: 0, defaut: "incomplet" }, { jour: 1, defaut: "depart-avant-arrivee" }]);
+  assert.deepEqual(controlerSemaine([null, null, c("", ""), null, null, null, null]), [{ jour: null, defaut: "aucun-jour" }]); assert.deepEqual(controlerSemaine([c("08:00", ""), c("17:00", "08:00"), null, null, c("08:00", "09:00"), null, null]), [{ jour: 0, defaut: "incomplet" }, { jour: 1, defaut: "depart-avant-arrivee" }]);
   assert.equal(changerHoraires(enfant("c1", { horaires: [] }), D("2026-05-01"), semaine("08:00", "17:00"), "t").horaires[0]?.du, null); refuse("date-manquante", () => changerHoraires(enfant("c1"), null, semaine("08:00", "17:00"), "t")); refuse("dates-inversees", () => changerDates(enfant("c1"), D("2026-05-02"), D("2026-05-01"), "t"));
   assert.equal(horaireHabituel(enfant("c1", { horaires: [{ du: null, semaine: semaine("08:00", "") }] }), D("2026-01-05")), null);
   const ctx = deux(); assert.deepEqual(moisVerrouillesApres([clos(2026, 3, ctx), rempli(2026, 4, ctx)], ctx, ID("c1"), D("2026-03-20")).map((m) => m.mois), [3]); assert.deepEqual(moisVerrouillesApres([clos(2026, 3, ctx)], ctx, ID("c1"), D("2026-03-31")), []);
@@ -129,7 +131,7 @@ test("contrôles : 5 enfants, départ avant arrivée, chevauchement, relais sans
     [[], ["chevauchement"], ["chevauchement"], ["depart-avant-arrivee"], ["depart-avant-arrivee"], ["depart-manquant"], ["arrivee-manquante"], ["horaire-vide"], ["horaire-vide"], []]);
   assert.deepEqual(horairesARevoir(jour("2026-03-10", [], { reunions: [c("18:00", "")] })), [], "une réunion ne retient jamais la validation");
   const quatre = [1, 2, 3, 4].map((i) => present(`c${i}`, c("08:00", "12:00"))), cinq = (a: string) => jour("2026-03-10", [...quatre, relais(" ", c(a, "17:00"))]);
-  assert.equal(presentsEnMemeTemps(cinq("12:00")), 4); assert.deepEqual(alertes(cinq("12:00")), [{ type: "relais-sans-prenom", date: "2026-03-10", rang: 4 }]); assert.deepEqual(alertes(cinq("11:59"))[0], { type: "trop-d-enfants", date: "2026-03-10", nombre: 5 });
+  assert.equal(presentsEnMemeTemps(cinq("12:00")), 4); assert.deepEqual(alertes(cinq("12:00"), 4), [{ type: "relais-sans-prenom", date: "2026-03-10", rang: 4 }]); assert.deepEqual(alertes(cinq("11:59"), 4)[0], { type: "trop-d-enfants", date: "2026-03-10", nombre: 5 });
   assert.equal(presentsEnMemeTemps(jour("2026-03-10", [present("c1", c("08:00", "12:00"), c("10:00", "11:00"))])), 1, "un enfant ne compte pas double");
 });
 
@@ -138,7 +140,7 @@ test("relecture semaine par semaine jusqu'à la validation, puis salaire, clôtu
   const ctx = deux({}, "2026-04-02"); let m = geler(changerHeure(rempli(2026, 3, ctx), ctx, D("2026-03-10"), lea, 0, "depart", null));
   const bloque = relireSemaine(m, ctx, D("2026-03-09")); assert.ok(bloque.etat === "a-completer"); assert.deepEqual(bloque.points.map((p) => p.date), ["2026-03-10"]); assert.deepEqual(manquePourCloturer(m, ctx).map((x) => x.type), ["a-completer", "net-imposable", "indemnites"]);
   m = geler(changerHeure(m, ctx, D("2026-03-10"), lea, 0, "depart", H("17:00"))); assert.equal(etapeMois(m, ctx), "presences");
-  for (const s of semainesDuMois(m)) { assert.equal(m.presencesValidees, false); const r = relireSemaine(m, ctx, s.lundi); assert.ok(r.etat === "relue"); m = geler(r.mois); }
+  for (const s of semainesDuMois(m, PERSONNE)) { assert.equal(m.presencesValidees, false); const r = relireSemaine(m, ctx, s.lundi); assert.ok(r.etat === "relue"); m = geler(r.mois); }
   assert.equal(m.presencesValidees, true); assert.ok(etatSemaines(m, ctx).every((s) => s.relue)); assert.equal(etapeMois(m, ctx), "salaire"); assert.deepEqual(manquePourCloturer(m, ctx).map((x) => x.type), ["net-imposable", "indemnites"]);
   m = geler(saisirSalaire(m, ctx, { netImposable: centimes(180000) })); assert.deepEqual(manquePourCloturer(m, ctx).map((x) => x.type), ["indemnites"]); m = geler(saisirSalaire(m, ctx, { indemnites: centimes(0) })); assert.equal(m.presencesValidees, true, "le salaire ne défait pas la relecture"); assert.equal(etapeMois(m, ctx), "a-cloturer");
   const r = cloturer(m, ctx); assert.ok(r.etat === "cloture"); assert.equal(etapeMois(r.mois, ctx), "cloture"); refuse("mois-cloture", () => saisirSalaire(r.mois, ctx, { indemnites: centimes(1) })); refuse("montant-negatif", () => saisirSalaire(m, ctx, { indemnites: centimes(-1) }));
@@ -295,7 +297,7 @@ test("verrous : chaque action refuse un mois clôturé ou une année déclarée"
   assert.deepEqual(absencesDeLAnnee(l, ctx2, 2026).map((a) => [a.dates.length, a.verrouillee]), [[4, false]], "à cheval : encore modifiable en partie");
 });
 test("relecture : une semaine déjà relue mais redevenue incomplète empêche la validation", () => {
-  const ctx = deux(), m = rempli(2026, 3, ctx), lundis = semainesDuMois(m).map((s) => s.lundi), presque = geler({ ...m, jours: m.jours.slice(1), semainesRelues: lundis.slice(0, -1) }), r = relireSemaine(presque, ctx, lundis[lundis.length - 1]!); assert.ok(r.etat === "relue"); assert.equal(r.prochaine, null); assert.equal(r.mois.presencesValidees, false);
+  const ctx = deux(), m = rempli(2026, 3, ctx), lundis = semainesDuMois(m, PERSONNE).map((s) => s.lundi), presque = geler({ ...m, jours: m.jours.slice(1), semainesRelues: lundis.slice(0, -1) }), r = relireSemaine(presque, ctx, lundis[lundis.length - 1]!); assert.ok(r.etat === "relue"); assert.equal(r.prochaine, null); assert.equal(r.mois.presencesValidees, false);
 });
 test("éléments supprimés ignorés ; absences qui se recouvrent ; jour sans accueil contenant des restes", () => {
   const ctx = deux({ absences: [absence("a", "2026-03-02", "2026-03-06"), absence("b", "2026-03-04", "2026-03-04", "formation"), { ...absence("c", "2026-03-10", "2026-03-10"), supprimeLe: "t" }] }), m = rempli(2026, 3, ctx); assert.deepEqual(["2026-03-03", "2026-03-04", "2026-03-10"].map((d) => jourDu(m, D(d))?.sansAccueil), ["conges", "formation", null]);

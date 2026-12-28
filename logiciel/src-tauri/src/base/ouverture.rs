@@ -13,7 +13,11 @@ pub(super) const VERROU: &str = "donnees.verrou";
 
 /// Le numéro n de `PRAGMA user_version` correspond aux n premières montées. Une montée publiée ne
 /// change plus jamais : toute évolution s'ajoute à la fin.
-pub const MONTEES: &[&str] = &[include_str!("001.sql"), include_str!("002.sql")];
+pub const MONTEES: &[&str] = &[
+    include_str!("001.sql"),
+    include_str!("002.sql"),
+    include_str!("003.sql"),
+];
 
 const COPIE: &str = "donnees-avant-montee-v";
 const COPIES_GARDEES: usize = 2;

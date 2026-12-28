@@ -2,6 +2,7 @@
   /** Première ouverture commencée, puis une reprise ou une copie : ce qui avait été tapé est proposé, jamais effacé sans le dire. */
   import { tick } from "svelte";
   import type { Dossier } from "../../core/modele.ts";
+  import { SANS_HORAIRES } from "../../core/horaires.ts";
   import { cleMois } from "../../core/modele.ts";
   import type { Id } from "../../core/types.ts";
   import { Bouton, Carte } from "../composants/index.ts";
@@ -31,7 +32,7 @@
 {#if x}
   <Carte titre="La première ouverture n'a pas été terminée">
     <p>Ces informations ont été tapées, mais ne sont pas enregistrées :</p>
-    <ul>{#each identite as t (t)}<li>{t}</li>{/each}{#each x.enfants as e (e.id)}<li>{e.prenom}, {texteSemaine(e.horaires[0]?.semaine ?? [null, null, null, null, null])}</li>{/each}</ul>
+    <ul>{#each identite as t (t)}<li>{t}</li>{/each}{#each x.enfants as e (e.id)}<li>{e.prenom}, {texteSemaine(e.horaires[0]?.semaine ?? SANS_HORAIRES)}</li>{/each}</ul>
     {#if x.inacheve}<p>{x.inacheve} n'était pas terminé : à ajouter ensuite avec « Ajouter un enfant ».</p>{/if}
     <div class="rangee">
       {#if x.enfants.length || identite.length}<Bouton genre="principal" onclick={() => { void reprendre(); }}>Reprendre ces informations</Bouton>{/if}

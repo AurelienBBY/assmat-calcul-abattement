@@ -1,7 +1,7 @@
 /** Absences de l'assistante maternelle, et périodes d'absence d'un enfant ou d'accueil relais. */
-import { anneeDe, dateDe, joursOuvres, moisDe } from "./calendrier.ts";
+import { anneeDe, dateDe, datesEntre, estWeekend, ferieLe, moisDe } from "./calendrier.ts";
 import { estDeclaree, identique, jourDu, moisVide, remplacerJours, verrou, vivants, type Contexte } from "./contexte.ts";
-import { absenceLe, estHabituelle, jourOuRien, jourSansAccueil, presencesHabituelles } from "./horaires.ts";
+import { absenceLe, estHabituelle, weekendAttendu, jourOuRien, jourSansAccueil, presencesHabituelles } from "./horaires.ts";
 import { preremplir } from "./mois.ts";
 import type { AbsencePrevue, Creneau, Jour, Mois, MotifEnfant, MotifSansAccueil, Presence } from "./modele.ts";
 import type { DateIso, Id } from "./types.ts";
@@ -15,6 +15,16 @@ function verrouLe(mois: readonly Mois[], ctx: Contexte, date: DateIso): "annee-d
   const m = moisDeLaDate(mois, date);
   return m ? verrou(m, ctx.annees) : estDeclaree(ctx.annees, anneeDe(date)) ? "annee-declaree" : null;
 }
+/**
+ * Jours où une absence compte : du lundi au vendredi hors fériés, et le week-end seulement s'il est travaillé : un enfant y est attendu,
+ * une présence y est notée, ou il fait déjà partie d'une absence. Une réunion un samedi n'en fait pas un jour d'accueil.
+ */
+export const joursDAccueil = (mois: readonly Mois[], ctx: Contexte, du: DateIso, au: DateIso): DateIso[] => datesEntre(du, au).filter((d) => {
+  if (ferieLe(d) !== null) return false;
+  if (!estWeekend(d) || weekendAttendu(d, ctx.enfants)) return true;
+  const m = moisDeLaDate(mois, d), j = m && jourDu(m, d);
+  return j !== null && (j.presences.length > 0 || (j.sansAccueil !== null && absenceLe(ctx.absences, d) !== null));
+});
 /** Motif si la journée est sans accueil : lu dans le mois s'il est rempli, sinon dans les absences prévues. */
 function motifLe(mois: readonly Mois[], absences: readonly AbsencePrevue[], date: DateIso): MotifSansAccueil | null {
   const m = moisDeLaDate(mois, date);
@@ -38,14 +48,14 @@ function preparer(mois: readonly Mois[], ctx: Contexte, dates: readonly DateIso[
 }
 function periode(mois: readonly Mois[], ctx: Contexte, du: DateIso, au: DateIso): { readonly etat: "ok"; readonly dates: DateIso[] } | Refus {
   if (au < du) return refus("dates-inversees");
-  const dates = joursOuvres(du, au); if (!dates.length) return refus("aucun-jour-ouvre");
+  const dates = joursDAccueil(mois, ctx, du, au); if (!dates.length) return refus("aucun-jour-ouvre");
   for (const date of dates) { const v = verrouLe(mois, ctx, date); if (v) return { etat: "refuse", raison: "verrouille", date, verrou: v }; }
   return { etat: "ok", dates };
 }
 
 /**
  * Enregistre une absence. Les mois déjà remplis changent tout de suite, les autres au moment du préremplissage.
- * À écrire ensemble : l'absence et les mois rendus. `dates` : jours ouvrés de la période.
+ * À écrire ensemble : l'absence et les mois rendus. `dates` : jours de la période où l'absence compte (`joursDAccueil`).
  * `saisiesEffacees` : jours modifiés à la main ou confirmés dont les présences seraient perdues. S'il y en a, demander avant d'écrire.
  */
 export function poserAbsence(mois: readonly Mois[], ctx: Contexte, a: AbsencePrevue): { readonly etat: "posee"; readonly absence: AbsencePrevue; readonly mois: readonly Mois[]; readonly dates: readonly DateIso[]; readonly saisiesEffacees: readonly DateIso[] } | Refus {
@@ -63,7 +73,7 @@ export function poserAbsence(mois: readonly Mois[], ctx: Contexte, a: AbsencePre
 export function retirerAbsences(mois: readonly Mois[], ctx: Contexte, dates: readonly DateIso[], nouvelId: () => Id): { readonly absences: readonly AbsencePrevue[]; readonly mois: readonly Mois[]; readonly gardees: readonly DateIso[] } {
   const libres = dates.filter((d) => verrouLe(mois, ctx, d) === null), ote = new Set(libres);
   const absences = vivants(ctx.absences).flatMap((a): AbsencePrevue[] => {
-    const l = joursOuvres(a.du, a.au); if (!l.some((d) => ote.has(d))) return [];
+    const l = joursDAccueil(mois, ctx, a.du, a.au); if (!l.some((d) => ote.has(d))) return [];
     const morceaux: { du: DateIso; au: DateIso }[] = []; let suite = false;
     for (const d of l) {
       if (ote.has(d)) { suite = false; continue; }
@@ -78,12 +88,12 @@ export function retirerAbsences(mois: readonly Mois[], ctx: Contexte, dates: rea
   return { absences, mois: change, gardees: dates.filter((d) => !ote.has(d)) };
 }
 
-/** Suite de jours ouvrés de même motif, relue dans les jours : la liste dit toujours la même chose que les mois. */
+/** Suite de jours de travail de même motif, relue dans les jours : la liste dit toujours la même chose que les mois. */
 export interface AbsenceRelue { readonly motif: MotifSansAccueil; readonly du: DateIso; readonly au: DateIso; readonly dates: readonly DateIso[]; /** Aucun de ces jours ne peut plus changer. */ readonly verrouillee: boolean }
 /** De la plus récente à la plus ancienne. */
 export function absencesDeLAnnee(mois: readonly Mois[], ctx: Contexte, annee: number): AbsenceRelue[] {
   const suites: { motif: MotifSansAccueil; dates: DateIso[] }[] = []; let suite = false;
-  for (const d of joursOuvres(dateDe(annee, 1, 1), dateDe(annee, 12, 31))) {
+  for (const d of joursDAccueil(mois, ctx, dateDe(annee, 1, 1), dateDe(annee, 12, 31))) {
     const motif = motifLe(mois, ctx.absences, d), derniere = suites[suites.length - 1];
     if (motif !== null) { if (suite && derniere?.motif === motif) derniere.dates.push(d); else suites.push({ motif, dates: [d] }); }
     suite = motif !== null;
@@ -92,7 +102,7 @@ export function absencesDeLAnnee(mois: readonly Mois[], ctx: Contexte, annee: nu
 }
 
 export type TotauxAbsences = Readonly<Record<MotifSansAccueil, number>>;
-/** Jours ouvrés d'absence par motif, à venir compris. */
+/** Jours de travail d'absence par motif, à venir compris. */
 export function totauxAbsences(mois: readonly Mois[], ctx: Contexte, annee: number): TotauxAbsences {
   const t = { conges: 0, arret: 0, formation: 0, rtt: 0, autre: 0, inconnu: 0 };
   for (const a of absencesDeLAnnee(mois, ctx, annee)) t[a.motif] += a.dates.length;

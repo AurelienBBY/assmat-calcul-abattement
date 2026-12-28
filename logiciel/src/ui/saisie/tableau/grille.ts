@@ -2,11 +2,11 @@
  * Ce que montre le tableau : une colonne par jour, une ligne par enfant ou relais. Rien n'est calculé ici, tout vient de `src/core`.
  * Le calendrier d'une vue par jour lit les mêmes colonnes.
  */
-import { ferieLe, jourSemaine } from "../../../core/calendrier.ts";
+import { estWeekend, ferieLe, jourSemaine } from "../../../core/calendrier.ts";
 import { enfantParId, jourDu, type Contexte } from "../../../core/contexte.ts";
 import { horairesARevoir, type PointHoraire } from "../../../core/controles.ts";
 import { sansPersonne } from "../../../core/mois.ts";
-import { creneauVide, estAccueilli, horaireHabituel, presencesHabituelles } from "../../../core/horaires.ts";
+import { creneauVide, estAccueilli, horaireHabituel, presencesHabituelles, weekendAttendu } from "../../../core/horaires.ts";
 import { ajouterEnfant, ajouterRelais, changerHeure, noterAbsent, noterPresent, retirerPresence, type Cible } from "../../../core/jour.ts";
 import type { Creneau, Enfant, Jour, Mois, MotifEnfant, MotifSansAccueil, Presence } from "../../../core/modele.ts";
 import type { DateIso, Id, Minutes } from "../../../core/types.ts";
@@ -74,27 +74,30 @@ export const texteCreneau = (c: Creneau): string => `${c.arrivee === null ? "?" 
 const remplis = (l: readonly Creneau[]): readonly Creneau[] => { const r = l.filter((c) => !creneauVide(c)); return r.length ? r : l.slice(0, 1); };
 const cleDe = (p: Presence): string => (p.qui.type === "enfant" ? p.qui.enfant : `relais:${p.qui.prenom.trim().toLowerCase()}`);
 
+/** Jours du mois à montrer. Samedi et dimanche : avec le module « week-end » (`tous`), ou s'ils sont saisis, attendus ou choisis. */
+export const joursMontres = (mois: Mois, dates: readonly DateIso[], enfants: readonly Enfant[], tous: boolean, choisi: DateIso | null): DateIso[] =>
+  dates.filter((d) => tous || !estWeekend(d) || d === choisi || jourDu(mois, d) !== null || weekendAttendu(d, enfants));
+
 /** Lignes de tout le mois, pour qu'elles ne changent pas d'une moitié à l'autre. `gardes` : relais vidés de leur dernier jour pendant la saisie. */
 export function lignes(mois: Mois, dates: readonly DateIso[], enfants: readonly Enfant[], gardes: ReadonlyMap<string, string>): Ligne[] {
   const notes = new Set<string>(), relais = new Map(gardes);
   for (const j of mois.jours) for (const p of j.presences) { notes.add(cleDe(p)); if (p.qui.type === "relais" && !relais.has(cleDe(p))) relais.set(cleDe(p), p.qui.prenom.trim() || "Sans prénom"); }
-  const semaine = dates.filter((d) => jourSemaine(d) < 5);
   return [
-    ...enfants.flatMap((e) => (notes.has(e.id) || (e.supprimeLe === null && semaine.some((d) => estAccueilli(e, d))) ? [{ cle: e.id, nom: e.prenom, enfant: e.id, couleur: couleurEnfant(enfants, e.id) }] : [])),
+    ...enfants.flatMap((e) => (notes.has(e.id) || (e.supprimeLe === null && dates.some((d) => estAccueilli(e, d))) ? [{ cle: e.id, nom: e.prenom, enfant: e.id, couleur: couleurEnfant(enfants, e.id) }] : [])),
     ...[...relais].sort(([, a], [, b]) => a.localeCompare(b, "fr")).map(([cle, nom]) => ({ cle, nom, enfant: null, couleur: "var(--enfant-4)" }))
   ];
 }
 
 /** `aUnHoraire` : le jour porte aussi un horaire d'un module actif (une réunion). */
 export interface Lecteur extends Pick<Contexte, "enfants"> { readonly aUnHoraire: (j: Jour) => boolean }
-/** `limite` : seuls les jours d'avant sont signalés à compléter ; null = tout le mois. */
-export function colonne(date: DateIso, note: Jour | null, ctx: Lecteur, limite: DateIso | null): Colonne {
-  const numero = Number(date.slice(8)), weekend = jourSemaine(date) > 4, ferie = ferieLe(date), passe = limite === null || date < limite;
+/** `limite` : seuls les jours d'avant sont signalés à compléter ; null = tout le mois. `tous` : un week-end vide se remplit comme un autre jour. */
+export function colonne(date: DateIso, note: Jour | null, ctx: Lecteur, limite: DateIso | null, tous = false): Colonne {
+  const numero = Number(date.slice(8)), weekend = estWeekend(date), ferie = ferieLe(date), passe = limite === null || date < limite;
   const base = { date, numero, weekend, ferie, motif: null, aCompleter: false, modifie: false, cellules: new Map<string, Cellule>() };
   const attendus = presencesHabituelles(date, ctx.enfants), annexe = note !== null && ctx.aUnHoraire(note);
   // Un jour qui n'existe que pour la donnée d'un module éteint reste ce qu'il est sans elle.
   const j = note && (annexe || attendus.length || !sansPersonne(note)) ? note : null;
-  if (!j) return ferie ? { ...base, etat: "ferie" } : weekend ? { ...base, etat: "repos" } : attendus.length ? { ...base, etat: "a-remplir", aCompleter: passe } : { ...base, etat: "ouvert" };
+  if (!j) return ferie ? { ...base, etat: "ferie" } : attendus.length ? { ...base, etat: "a-remplir", aCompleter: passe } : weekend && !tous ? { ...base, etat: "repos" } : { ...base, etat: "ouvert" };
   if (j.sansAccueil !== null) return { ...base, etat: "sans-accueil", motif: j.sansAccueil };
 
   const points = passe ? horairesARevoir(j) : [], cellules = base.cellules;
@@ -122,13 +125,13 @@ export function colonne(date: DateIso, note: Jour | null, ctx: Lecteur, limite: 
 export const celluleDe = (c: Colonne, l: Ligne): Cellule => c.cellules.get(l.cle) ?? VIDE;
 
 /** Une colonne n'est refaite que si son jour a changé : sinon une frappe redessinerait tout le mois. */
-export function creerColonnes(): (mois: Mois, dates: readonly DateIso[], ctx: Lecteur, limite: DateIso | null) => Colonne[] {
-  const connues = new Map<DateIso, { readonly j: Jour | null; readonly enfants: readonly Enfant[]; readonly aUnHoraire: Lecteur["aUnHoraire"]; readonly limite: DateIso | null; readonly c: Colonne }>();
-  return (mois, dates, ctx, limite) => dates.map((d) => {
+export function creerColonnes(): (mois: Mois, dates: readonly DateIso[], ctx: Lecteur, limite: DateIso | null, tous?: boolean) => Colonne[] {
+  const connues = new Map<DateIso, { readonly j: Jour | null; readonly enfants: readonly Enfant[]; readonly aUnHoraire: Lecteur["aUnHoraire"]; readonly limite: DateIso | null; readonly tous: boolean; readonly c: Colonne }>();
+  return (mois, dates, ctx, limite, tous = false) => dates.map((d) => {
     const j = jourDu(mois, d), vue = connues.get(d);
-    if (vue && vue.j === j && vue.enfants === ctx.enfants && vue.aUnHoraire === ctx.aUnHoraire && vue.limite === limite) return vue.c;
-    const c = colonne(d, j, ctx, limite);
-    connues.set(d, { j, enfants: ctx.enfants, aUnHoraire: ctx.aUnHoraire, limite, c });
+    if (vue && vue.j === j && vue.enfants === ctx.enfants && vue.aUnHoraire === ctx.aUnHoraire && vue.limite === limite && vue.tous === tous) return vue.c;
+    const c = colonne(d, j, ctx, limite, tous);
+    connues.set(d, { j, enfants: ctx.enfants, aUnHoraire: ctx.aUnHoraire, limite, tous, c });
     return c;
   });
 }
@@ -155,7 +158,7 @@ export const ecrireCase = (l: Ligne, date: DateIso, champ: keyof Creneau, v: Val
 // ---------------------------------------------------------------- Mots
 /** « heure de départ manquante (Tom) » */
 export function textePoint(p: PointHoraire, enfants: readonly Enfant[]): string {
-  const nom = p.qui.type === "relais" ? p.qui.prenom.trim() || "relais sans prénom" : enfantParId(enfants, p.qui.enfant)?.prenom ?? "enfant";
+  const nom = p.qui.type === "relais" ? p.qui.prenom.trim() || "enfant sans prénom" : enfantParId(enfants, p.qui.enfant)?.prenom ?? "enfant";
   const quoi = { "horaire-vide": "horaire manquant", "arrivee-manquante": "heure d'arrivée manquante", "depart-manquant": "heure de départ manquante", "depart-avant-arrivee": "le départ est avant l'arrivée", chevauchement: "deux horaires se chevauchent" }[p.defaut];
   return `${quoi} (${nom})`;
 }

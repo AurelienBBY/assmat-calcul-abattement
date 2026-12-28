@@ -9,6 +9,7 @@ import type { HorairesModule } from "../../../modules/ecrans.ts";
 import { ecransDe } from "../../../modules/registre.ts";
 import { dateLongue, heure } from "../../formats.ts";
 import type { MoisOuvert } from "../ouvert.svelte.ts";
+import { semainesAffichees } from "../semaine/jours.ts";
 
 export const MOTIFS: Record<MotifSansAccueil, string> = { conges: "Congés", arret: "Arrêt maladie", formation: "Formation", rtt: "RTT", autre: "Autre absence", inconnu: "Absence" };
 export const ABSENT: Record<MotifEnfant, string> = { malade: "malade", conges: "en congé", autre: "absence", inconnu: "absence" };
@@ -33,7 +34,7 @@ export function lignes(jour: Jour, enfants: readonly Enfant[]): Ligne[] {
   let relais = 0;
   return jour.presences.map((presence, rang): Ligne => {
     const { qui } = presence;
-    if (qui.type === "relais") return { cle: `r:${relais++}`, cible: { type: "relais", rang }, nom: qui.prenom.trim() || "Relais", couleur: RELAIS, enfant: null, presence };
+    if (qui.type === "relais") return { cle: `r:${relais++}`, cible: { type: "relais", rang }, nom: qui.prenom.trim() || "Sans prénom", couleur: RELAIS, enfant: null, presence };
     const enfant = enfantParId(enfants, qui.enfant);
     return { cle: `e:${qui.enfant}`, cible: { type: "enfant", enfant: qui.enfant }, nom: enfant?.prenom ?? "Enfant", couleur: couleurEnfant(enfants, qui.enfant), enfant, presence };
   });
@@ -142,7 +143,7 @@ export function decrire(jour: Jour | null, date: DateIso, etat: EtatAffiche, enf
 }
 
 // --- D'un jour à l'autre
-export const datesDuMoisOuvert = (o: MoisOuvert): DateIso[] => o.semaines.flatMap((s) => s.dates);
+export const datesDuMoisOuvert = (o: MoisOuvert): DateIso[] => semainesAffichees(o).flatMap((s) => s.dates);
 /** Premier jour à regarder : à compléter, sinon différent de l'habitude, sinon le premier. */
 export function jourAVoir(o: MoisOuvert, dates: readonly DateIso[]): DateIso | undefined {
   const genre = (g: Genre) => dates.find((d) => etatAffiche(o, d).genre === g);
@@ -150,7 +151,7 @@ export function jourAVoir(o: MoisOuvert, dates: readonly DateIso[]): DateIso | u
 }
 /** Jour affiché quand `ouvert.jour` est vide ou n'existe plus (un samedi vidé) : même semaine, sinon la première à relire. */
 export function jourParDefaut(o: MoisOuvert): DateIso | undefined {
-  const l = o.semaines, perdu = o.jour, meme = perdu && l.find((s) => s.lundi === lundiDe(perdu));
+  const l = semainesAffichees(o), perdu = o.jour, meme = perdu && l.find((s) => s.lundi === lundiDe(perdu));
   if (meme) return meme.dates[meme.dates.length - 1];
   return jourAVoir(o, (l.find((s) => !s.relue) ?? l[0])?.dates ?? []);
 }

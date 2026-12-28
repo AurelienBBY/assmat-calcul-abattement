@@ -27,7 +27,7 @@ test("première ouverture complète : deux enfants, depuis janvier, puis le bon 
   await clic(p, "Terminer"); await p.getByRole("button", { name: /^Janvier 2026/ }).waitFor(); await message(p).getByText("Tout est prêt.").waitFor();
   const d = await dossier(p);
   assert.deepEqual([d.prenom, d.nom, d.employeur, d.reglages.tailleTexte, d.mois.length], ["Zoé", "", "CCAS", "grande", 13]);
-  assert.deepEqual(d.enfants.map((e) => [e.prenom, e.premierJour, e.horaires[0]?.semaine.map((c) => c && [c.arrivee, c.depart])]), [["Léa", "2026-03-02", [[480, 1050], [480, 1050], null, [480, 1050], [480, 1050]]], ["Tom", null, Array(5).fill([540, 720])]]);
+  assert.deepEqual(d.enfants.map((e) => [e.prenom, e.premierJour, e.horaires[0]?.semaine.map((c) => c && [c.arrivee, c.depart])]), [["Léa", "2026-03-02", [[480, 1050], [480, 1050], null, [480, 1050], [480, 1050], null, null]], ["Tom", null, [...Array(5).fill([540, 720]), null, null]]]);
   assert.ok(d.mois.every((m) => !m.cloture && m.jours.length)); assert.equal(d.mois[0]?.jours[0]?.presences.length, 1); assert.equal(d.mois[2]?.jours[0]?.presences.length, 2);
   assert.equal(await p.evaluate(() => localStorage.length), 0, "le brouillon est effacé");
 });

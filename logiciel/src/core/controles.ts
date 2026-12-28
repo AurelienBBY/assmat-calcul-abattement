@@ -1,9 +1,6 @@
 import type { Creneau, Jour, QuiEstLa } from "./modele.ts";
 import type { DateIso } from "./types.ts";
 
-/** Agrément : enfants présents en même temps, relais compris. */
-export const ENFANTS_MAX = 4;
-
 export type DefautHoraire = "horaire-vide" | "arrivee-manquante" | "depart-manquant" | "depart-avant-arrivee" | "chevauchement";
 /** Horaire d'un enfant à compléter ou à corriger. `rang` : place dans `presences` ; `creneau` : place dans la présence. Les réunions n'en font pas partie : elles ne changent pas la déclaration. */
 export interface PointHoraire { readonly type: "horaire"; readonly date: DateIso; readonly defaut: DefautHoraire; readonly rang: number; readonly creneau: number; readonly qui: QuiEstLa }
@@ -38,9 +35,9 @@ export function presentsEnMemeTemps(jour: Jour): number {
   return Math.max(0, ...enfants.flat().map((c) => enfants.filter((l) => l.some((x) => x.arrivee <= c.arrivee && c.arrivee < x.depart)).length));
 }
 
-/** Signalé sans rien bloquer. */
-export function alertes(jour: Jour): Alerte[] {
-  const nombre = presentsEnMemeTemps(jour), out: Alerte[] = nombre > ENFANTS_MAX ? [{ type: "trop-d-enfants", date: jour.date, nombre }] : [];
+/** Signalé sans rien bloquer. `enfantsMax` : enfants présents en même temps selon l'agrément, relais compris ; null : pas d'alerte. */
+export function alertes(jour: Jour, enfantsMax: number | null): Alerte[] {
+  const nombre = presentsEnMemeTemps(jour), out: Alerte[] = enfantsMax !== null && nombre > enfantsMax ? [{ type: "trop-d-enfants", date: jour.date, nombre }] : [];
   if (jour.sansAccueil === null) for (const [rang, p] of jour.presences.entries()) if (p.qui.type === "relais" && !p.qui.prenom.trim()) out.push({ type: "relais-sans-prenom", date: jour.date, rang });
   return out;
 }

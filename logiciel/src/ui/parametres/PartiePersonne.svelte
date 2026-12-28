@@ -1,11 +1,12 @@
 <script lang="ts">
   import { untrack } from "svelte";
+  import { BORNES } from "../../stockage/contrat.ts";
   import { Bouton, ChampTexte } from "../composants/index.ts";
   import type { Etat } from "../etat.svelte.ts";
   import FenetreAjout from "../saisie/absences/FenetreAjout.svelte";
   import ListeAbsences from "../saisie/absences/ListeAbsences.svelte";
   import { MoisOuvert } from "../saisie/ouvert.svelte.ts";
-  import { changerIdentite } from "./regler.ts";
+  import { changerIdentite, changerReglages } from "./regler.ts";
 
   const { etat }: { etat: Etat } = $props();
   const d = $derived(etat.dossier);
@@ -14,6 +15,13 @@
   const absences = untrack(() => { const o = new MoisOuvert(etat), t = etat.contexte.aujourdhui; o.annee = Number(t.slice(0, 4)); o.numero = Number(t.slice(5, 7)); return o; });
   /** Sans prénom, un dossier encore vide ramènerait à la première ouverture. */
   function changerPrenom(prenom: string): void { if (prenom) changerIdentite(etat, { prenom }); else etat.message = { texte: "Le prénom est nécessaire : il n'a pas changé." }; }
+  /** Seulement pour l'alerte « trop d'enfants » : aucun effet sur les montants. */
+  let fauteAgrement = $state<string | undefined>();
+  function changerAgrement(t: string): void {
+    const n = t === "" ? null : Number(t), [min, max] = BORNES.enfantsMax;
+    if (n !== null && !(Number.isInteger(n) && n >= min && n <= max)) { fauteAgrement = `Écrire un nombre de ${min} à ${max}, ou laisser vide.`; return; }
+    fauteAgrement = undefined; if (n !== d.reglages.enfantsMax) changerReglages(etat, { enfantsMax: n });
+  }
   let ajout = $state(false);
 </script>
 
@@ -23,6 +31,9 @@
   <ChampTexte etiquette="Employeur" exemple="Exemple : CCAS" valeur={d.employeur} onchange={(v) => changerIdentite(etat, { employeur: v })} longueurMax={100} />
 </div>
 <p class="petit doux">Ces informations apparaissent sur les documents imprimés. Chaque champ s'enregistre dès qu'il est rempli.</p>
+<div class="agrement">
+  <ChampTexte etiquette="Enfants accueillis en même temps" exemple="Exemple : 4" aide="Nombre écrit sur l'agrément. Une journée qui le dépasse est signalée. Vide : aucun signalement." valeur={d.reglages.enfantsMax === null ? "" : String(d.reglages.enfantsMax)} onchange={changerAgrement} onfrappe={() => { fauteAgrement = undefined; }} longueurMax={3} erreur={fauteAgrement} />
+</div>
 
 <section class="bloc" aria-labelledby="titre-absences" data-partie="absences">
   <div class="tete">
@@ -36,6 +47,7 @@
 
 <style>
   .champs{ display: grid; grid-template-columns: repeat(auto-fit, minmax(min(14rem, 100%), 1fr)); gap: 1rem; align-items: start; }
+  .agrement{ max-width: 24rem; }
   .bloc{ display: grid; grid-template-columns: minmax(0, 1fr); gap: .7rem; padding-top: 1rem; border-top: 1px solid var(--trait); }
   .tete{ display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: .4rem 1rem; }
   h3:focus:not(:focus-visible){ outline: none; }

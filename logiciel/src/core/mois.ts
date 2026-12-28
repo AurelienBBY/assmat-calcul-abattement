@@ -1,14 +1,14 @@
-import { ajouterJours, bornesMois, datesDuMois, estOuvre, ferieLe, semainesDuMois, type Ferie } from "./calendrier.ts";
-import { identique, jourDu, ModificationRefusee, verrou, vivants, type Contexte, type Verrou } from "./contexte.ts";
+import { ajouterJours, bornesMois, datesDuMois, ferieLe, semainesDuMois, type Ferie } from "./calendrier.ts";
+import { identique, indemnitesManquent, jourDu, ModificationRefusee, verrou, vivants, type Contexte, type Verrou } from "./contexte.ts";
 import { horairesARevoir, type PointHoraire } from "./controles.ts";
-import { absenceLe, estHabituelle, horaireHabituel, jourSansAccueil, presencesHabituelles } from "./horaires.ts";
+import { absenceLe, estHabituelle, estTravaille, horaireHabituel, jourSansAccueil, presencesHabituelles, weekendAttendu } from "./horaires.ts";
 import type { AbsencePrevue, Enfant, Jour, Mois, MotifSansAccueil } from "./modele.ts";
 import type { Centimes, DateIso } from "./types.ts";
 
 // --- Préremplir
-/** Jours ouvrés où un enfant est attendu ; sans accueil si une absence est prévue. */
+/** Jours de travail où un enfant est attendu ; sans accueil si une absence est prévue. */
 export function joursPreremplis(annee: number, mois: number, enfants: readonly Enfant[], absences: readonly AbsencePrevue[]): Jour[] {
-  const ouvres = datesDuMois(annee, mois).filter(estOuvre); if (!ouvres.some((d) => presencesHabituelles(d, enfants).length)) return []; // mois sans personne
+  const ouvres = datesDuMois(annee, mois).filter((d) => estTravaille(d, enfants)); if (!ouvres.some((d) => presencesHabituelles(d, enfants).length)) return []; // mois sans personne
   return ouvres.flatMap((date) => {
     const absence = absenceLe(absences, date); if (absence) return [jourSansAccueil(date, absence.motif)]; // compté même si personne n'était attendu
     const presences = presencesHabituelles(date, enfants); if (!presences.length) return [];
@@ -58,7 +58,7 @@ export function pointsACompleter(mois: Mois, enfants: readonly Enfant[], avant: 
 }
 export const nombreDeJours = (points: readonly Point[]): number => new Set(points.map((p) => p.date)).size;
 
-type Reperes = Pick<Contexte, "enfants" | "aujourdhui">;
+type Reperes = Pick<Contexte, "enfants" | "aujourdhui" | "ficheEmployeur">;
 /** Jours après `depuis` (aujourd'hui par défaut) où un enfant est encore attendu : présence notée, ou jour habituel dont rien n'est dit. */
 export const accueilsRestants = (mois: Mois, ctx: Reperes, depuis: DateIso = ctx.aujourdhui): DateIso[] => datesDuMois(mois.annee, mois.mois).filter((d) => {
   if (d <= depuis) return false;
@@ -75,19 +75,21 @@ export const moisEnCours = (mois: Mois, ctx: Reperes): boolean => ajouterJours(c
  */
 export function aFinirEnAvance(mois: Mois, ctx: Reperes): boolean {
   if (mois.cloture || !mois.jours.length || !commencee(mois, ctx.aujourdhui)) return false;
-  if (mois.presencesValidees) return salaireSaisi(mois) && !moisEnCours(mois, ctx);
+  if (mois.presencesValidees) return salaireSaisi(mois, ctx) && !moisEnCours(mois, ctx);
   if (accueilsRestants(mois, ctx, ajouterJours(ctx.aujourdhui, -1)).length) return false;
-  const dates = datesDuMois(mois.annee, mois.mois), restants = dates.filter((d) => d >= ctx.aujourdhui && estOuvre(d));
+  const dates = datesDuMois(mois.annee, mois.mois), restants = dates.filter((d) => d >= ctx.aujourdhui && estTravaille(d, ctx.enfants));
   const presents = vivants(ctx.enfants).filter((e) => restants.some((d) => (e.premierJour === null || e.premierJour <= d) && (e.dernierJour === null || d <= e.dernierJour)));
   const previsibles = presents.length > 0 && presents.every((e) => dates.some((d) => horaireHabituel(e, d) !== null));
   return previsibles || restants.every((d) => jourDu(mois, d) !== null);
 }
 
 // --- Relecture, semaine par semaine
+/** Semaines à montrer et à relire : samedi et dimanche seulement s'ils sont saisis ou attendus. */
+export const semainesTravaillees = (mois: Mois, enfants: readonly Enfant[]): ReturnType<typeof semainesDuMois> => semainesDuMois(mois, (d) => weekendAttendu(d, enfants));
 export interface EtatSemaine { readonly lundi: DateIso; readonly dates: readonly DateIso[]; readonly relue: boolean; /** Pas encore relisible : elle n'est pas finie et un accueil y reste prévu. */ readonly aVenir: boolean; readonly points: readonly Point[] }
 export function etatSemaines(mois: Mois, ctx: Reperes): EtatSemaine[] {
   const restants = new Set(accueilsRestants(mois, ctx)), ouvert = commencee(mois, ctx.aujourdhui), points = pointsACompleter(mois, ctx.enfants, ctx.aujourdhui);
-  return semainesDuMois(mois).map((s) => { const siens = points.filter((p) => s.dates.includes(p.date)); return { ...s, points: siens, relue: mois.semainesRelues.includes(s.lundi) && !siens.length, aVenir: (s.dates[s.dates.length - 1] ?? s.lundi) > ctx.aujourdhui && (!ouvert || s.dates.some((d) => restants.has(d))) }; });
+  return semainesTravaillees(mois, ctx.enfants).map((s) => { const siens = points.filter((p) => s.dates.includes(p.date)); return { ...s, points: siens, relue: mois.semainesRelues.includes(s.lundi) && !siens.length, aVenir: (s.dates[s.dates.length - 1] ?? s.lundi) > ctx.aujourdhui && (!ouvert || s.dates.some((d) => restants.has(d))) }; });
 }
 
 export type Relecture =
@@ -103,11 +105,11 @@ export function relireSemaine(mois: Mois, ctx: Contexte, lundi: DateIso): Relect
   if (semaine.aVenir) return { etat: "refuse", raison: "semaine-a-venir" };
   const tous = pointsACompleter(mois, ctx.enfants, null), points = tous.filter((p) => semaine.dates.includes(p.date));
   if (points.length) return { etat: "a-completer", points };
-  if (mois.semainesRelues.includes(lundi)) return { etat: "relue", mois, prochaine: prochaine(mois) };
-  const relu: Mois = { ...mois, semainesRelues: [...mois.semainesRelues, lundi].sort(), modifieLe: ctx.maintenant }, suite = prochaine(relu);
+  if (mois.semainesRelues.includes(lundi)) return { etat: "relue", mois, prochaine: prochaine(mois, ctx) };
+  const relu: Mois = { ...mois, semainesRelues: [...mois.semainesRelues, lundi].sort(), modifieLe: ctx.maintenant }, suite = prochaine(relu, ctx);
   return { etat: "relue", mois: suite === null && !tous.length ? { ...relu, presencesValidees: true } : relu, prochaine: suite };
 }
-const prochaine = (mois: Mois): DateIso | null => semainesDuMois(mois).find((s) => !mois.semainesRelues.includes(s.lundi))?.lundi ?? null;
+const prochaine = (mois: Mois, ctx: Reperes): DateIso | null => semainesTravaillees(mois, ctx.enfants).find((s) => !mois.semainesRelues.includes(s.lundi))?.lundi ?? null;
 
 // --- Valider, saisir le salaire, clôturer, rouvrir
 export type Manque =
@@ -122,12 +124,12 @@ function manquePresences(mois: Mois, ctx: Pick<Contexte, "enfants" | "aujourdhui
   return points.length ? [{ type: "a-completer", points }] : [];
 }
 /** Vide : le mois peut être clôturé. */
-export function manquePourCloturer(mois: Mois, ctx: Pick<Contexte, "enfants" | "aujourdhui" | "annees">): Manque[] {
+export function manquePourCloturer(mois: Mois, ctx: Pick<Contexte, "enfants" | "aujourdhui" | "annees" | "ficheEmployeur">): Manque[] {
   const v = verrou(mois, ctx.annees); if (v) return [{ type: v }];
   const l = manquePresences(mois, ctx);
   if (!l.length && !mois.presencesValidees) l.push({ type: "presences-a-valider" });
   if (mois.netImposable === null) l.push({ type: "net-imposable" });
-  if (mois.indemnites === null) l.push({ type: "indemnites" });
+  if (indemnitesManquent(mois, ctx)) l.push({ type: "indemnites" });
   return l;
 }
 
@@ -135,7 +137,7 @@ export type Resultat<Ok extends string> = { readonly etat: Ok; readonly mois: Mo
 /** Validation en une fois, depuis le tableau : toutes les semaines comptent alors comme relues. */
 export function validerPresences(mois: Mois, ctx: Contexte): Resultat<"validees"> {
   const v = verrou(mois, ctx.annees), manque: Manque[] = v ? [{ type: v }] : manquePresences(mois, ctx);
-  return manque.length ? { etat: "refuse", manque } : { etat: "validees", mois: { ...mois, presencesValidees: true, semainesRelues: semainesDuMois(mois).map((s) => s.lundi), modifieLe: ctx.maintenant } };
+  return manque.length ? { etat: "refuse", manque } : { etat: "validees", mois: { ...mois, presencesValidees: true, semainesRelues: semainesTravaillees(mois, ctx.enfants).map((s) => s.lundi), modifieLe: ctx.maintenant } };
 }
 /** null = pas encore saisi, différent de 0. */
 export function saisirSalaire(mois: Mois, ctx: Contexte, montants: { readonly netImposable?: Centimes | null; readonly indemnites?: Centimes | null }): Mois {
@@ -156,15 +158,15 @@ export function rouvrir(mois: Mois, ctx: Contexte): { readonly etat: "rouvert"; 
 
 /** Un mois commencé porte au moins un jour ou un montant. */
 export const commence = (mois: Mois): boolean => mois.jours.length > 0 || mois.netImposable !== null || mois.indemnites !== null;
-export const salaireSaisi = (mois: Mois): boolean => mois.netImposable !== null && mois.indemnites !== null;
+export const salaireSaisi = (mois: Mois, ctx: Pick<Contexte, "ficheEmployeur">): boolean => mois.netImposable !== null && !indemnitesManquent(mois, ctx);
 
 export type EtapeMois = "a-venir" | "vide" | "presences" | "salaire" | "a-cloturer" | "cloture";
 /** Prochaine chose à faire. */
-export function etapeMois(mois: Mois, ctx: Pick<Contexte, "enfants" | "aujourdhui">): EtapeMois {
+export function etapeMois(mois: Mois, ctx: Pick<Contexte, "enfants" | "aujourdhui" | "ficheEmployeur">): EtapeMois {
   if (mois.cloture) return "cloture";
   if (!commence(mois) && !mois.presencesValidees) return bornesMois(mois.annee, mois.mois).premier > ctx.aujourdhui ? "a-venir" : "vide";
   if (!mois.presencesValidees || pointsACompleter(mois, ctx.enfants, ctx.aujourdhui).length) return "presences";
-  return salaireSaisi(mois) ? "a-cloturer" : "salaire";
+  return salaireSaisi(mois, ctx) ? "a-cloturer" : "salaire";
 }
 
 /**

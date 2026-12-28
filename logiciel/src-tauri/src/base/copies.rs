@@ -37,8 +37,8 @@ pub struct ResumeCopie {
     pub prenom: String,
     pub nom: String,
     pub annees: Vec<i64>,
-    pub mois_clotures: usize,
-    pub enfants: usize,
+    pub mois_clotures: u32,
+    pub enfants: u32,
     pub photos: u32,
 }
 
@@ -440,12 +440,13 @@ pub(super) fn preparer(
     let dossier = lecture::dossier(&cx)?;
     lecture::base_reprise(&cx)?;
     lecture::photos_reprises(&cx)?;
-    let photos = photos::verifier_toutes(&cx)?;
+    photos::verifier_toutes(&cx)?;
     let contenu = empreinte_contenu(&cx, &dossier)?;
+    let resume = resumer(&cx, faite_le)?;
     cx.close().map_err(|(_, e)| e)?;
     Ok(Preparee {
         fichier,
-        resume: resumer(&dossier, photos, faite_le),
+        resume,
         empreinte,
         contenu,
         dossier,
@@ -467,10 +468,12 @@ fn schema_attendu(version: usize) -> Resultat<Schema> {
     schema(&cx)
 }
 
-/// Saisies et photos, sans les réglages d'affichage : deux états qui ont la même n'ont rien à s'apprendre.
+/// Saisies et photos, sans l'affichage ; le déclarant et l'agrément sont des saisies : deux états qui ont la même n'ont rien à s'apprendre.
 pub(super) fn empreinte_contenu(cx: &Connection, d: &Dossier) -> Resultat<String> {
     let mut v = serde_json::to_value(d).map_err(|_| Erreur::autre("empreinte du contenu"))?;
-    v["reglages"] = serde_json::Value::Null;
+    if let Some(r) = v["reglages"].as_object_mut() {
+        r.retain(|cle, _| cle == "declarant" || cle == "enfantsMax");
+    }
     let mut h = Sha256::new();
     h.update(v.to_string());
     let mut requete = cx.prepare("SELECT printf('|%d-%d-%s-%s-%s', annee, mois, face, modifie_le, empreinte_sha256) FROM photo ORDER BY annee, mois, face")?;
@@ -481,18 +484,25 @@ pub(super) fn empreinte_contenu(cx: &Connection, d: &Dossier) -> Resultat<String
     Ok(hexa(&h.finalize()))
 }
 
-pub(super) fn resumer(d: &Dossier, photos: u32, faite_le: String) -> ResumeCopie {
-    let mois: Vec<_> = d.mois.iter().filter(|m| m.supprime_le.is_none()).collect();
-    let mut annees: Vec<_> = mois.iter().map(|m| m.annee.valeur()).collect();
-    annees.sort_unstable();
-    annees.dedup();
-    ResumeCopie {
+/// Ces colonnes n'ont pas changé depuis la première version : un état gardé par un logiciel plus ancien se résume aussi, sans être touché.
+pub(super) fn resumer(cx: &Connection, faite_le: String) -> Resultat<ResumeCopie> {
+    let compter = |sql: &str| cx.query_row(sql, [], |l| l.get::<_, u32>(0));
+    let (prenom, nom) = cx.query_row("SELECT prenom, nom FROM assistante", [], |l| {
+        Ok((l.get(0)?, l.get(1)?))
+    })?;
+    let annees = cx
+        .prepare("SELECT DISTINCT annee FROM mois WHERE supprime_le IS NULL ORDER BY annee")?
+        .query_map([], |l| l.get(0))?
+        .collect::<Result<_, _>>()?;
+    Ok(ResumeCopie {
         faite_le,
-        prenom: d.prenom.as_str().to_owned(),
-        nom: d.nom.as_str().to_owned(),
+        prenom,
+        nom,
         annees,
-        mois_clotures: mois.iter().filter(|m| m.cloture).count(),
-        enfants: d.enfants.iter().filter(|e| e.supprime_le.is_none()).count(),
-        photos,
-    }
+        mois_clotures: compter(
+            "SELECT count(*) FROM mois WHERE cloture = 1 AND supprime_le IS NULL",
+        )?,
+        enfants: compter("SELECT count(*) FROM enfant WHERE supprime_le IS NULL")?,
+        photos: compter("SELECT count(*) FROM photo")?,
+    })
 }

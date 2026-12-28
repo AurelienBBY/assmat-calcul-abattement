@@ -5,18 +5,18 @@ import type { Creneau, Enfant, Periode, Semaine } from "../../core/modele.ts";
 import type { DateIso, Id, Minutes } from "../../core/types.ts";
 import { dateComplete, heure } from "../formats.ts";
 
-export const JOURS = ["lundi", "mardi", "mercredi", "jeudi", "vendredi"] as const;
+export const JOURS = ["lundi", "mardi", "mercredi", "jeudi", "vendredi", "samedi", "dimanche"] as const;
 const VIDE: Creneau = { arrivee: null, depart: null };
 
 /** Un horaire commun à plusieurs jours, ou un horaire par jour. Les deux saisies sont gardées : changer d'avis ne perd rien. */
 export interface SaisieSemaine { readonly differents: boolean; readonly jours: readonly boolean[]; readonly commun: Creneau; readonly parJour: readonly Creneau[] }
-export const semaineNeuve = (): SaisieSemaine => ({ differents: false, jours: [true, true, true, true, true], commun: VIDE, parJour: [VIDE, VIDE, VIDE, VIDE, VIDE] });
+export const semaineNeuve = (): SaisieSemaine => ({ differents: false, jours: JOURS.map((_, i) => i < 5), commun: VIDE, parJour: JOURS.map(() => VIDE) });
 
 const rempli = (c: Creneau | null | undefined): c is Creneau => !!c && (c.arrivee !== null || c.depart !== null);
 const meme = (a: Creneau, b: Creneau): boolean => a.arrivee === b.arrivee && a.depart === b.depart;
 export function semaineDe(s: SaisieSemaine): Semaine {
   const j = (i: number): Creneau | null => { const c = s.differents ? s.parJour[i] : s.jours[i] ? s.commun : null; return rempli(c) ? c : null; };
-  return [j(0), j(1), j(2), j(3), j(4)];
+  return [j(0), j(1), j(2), j(3), j(4), j(5), j(6)];
 }
 export function saisieDe(semaine: Semaine): SaisieSemaine {
   const pleins = semaine.filter(rempli), commun = pleins[0]; if (!commun) return semaineNeuve();
@@ -87,12 +87,13 @@ export function lirePeriodes(l: readonly SaisiePeriode[]): { readonly etat: "ok"
 // ---------------------------------------------------------------- Phrases
 const h = (m: Minutes | null): string => (m === null ? "?" : heure(m));
 export const texteHoraire = (c: Creneau | null): string => (rempli(c) ? `${h(c.arrivee)}–${h(c.depart)}` : "—");
+/** « du lundi au vendredi », « lundi, mardi et samedi » : une suite d'au moins cinq jours est réunie. */
+export const texteJours = (l: readonly number[]): string => { const a = l[0] ?? 0, b = l[l.length - 1] ?? 0; return l.length > 4 && b - a === l.length - 1 ? `du ${JOURS[a] ?? ""} au ${JOURS[b] ?? ""}` : enumerer(l.map((i) => JOURS[i] ?? "")); };
 /** « du lundi au vendredi, 8h–17h30 », « lundi et mardi, 8h–17h », « lundi 8h–17h, jeudi 9h–12h » */
 export function texteSemaine(s: Semaine): string {
-  const l = s.flatMap((c, i) => (rempli(c) ? [{ c, jour: JOURS[i] ?? "" }] : [])), un = l[0]; if (!un) return "sans horaires réguliers";
+  const l = s.flatMap((c, i) => (rempli(c) ? [{ c, i, jour: JOURS[i] ?? "" }] : [])), un = l[0]; if (!un) return "sans horaires réguliers";
   if (!l.every((x) => meme(x.c, un.c))) return l.map((x) => `${x.jour} ${texteHoraire(x.c)}`).join(", ");
-  const noms = l.map((x) => x.jour);
-  return `${noms.length === 5 ? "du lundi au vendredi" : enumerer(noms)}, ${texteHoraire(un.c)}`;
+  return `${texteJours(l.map((x) => x.i))}, ${texteHoraire(un.c)}`;
 }
 /** « a, b et c » */
 export const enumerer = (l: readonly string[]): string => (l.length < 2 ? l.join("") : `${l.slice(0, -1).join(", ")} et ${l[l.length - 1]}`);

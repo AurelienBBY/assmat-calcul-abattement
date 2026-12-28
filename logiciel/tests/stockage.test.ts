@@ -8,6 +8,7 @@ import { stockageTauri } from "../src/stockage/tauri.ts";
 import { conformite, dossierInvente } from "./stockage.conformite.ts";
 import { copiesMemoire } from "../src/stockage/copies-memoire.ts";
 import { conformiteCopies } from "./stockage.copies.ts";
+import { monterDossier, type DossierVersion1 } from "../src/core/versions.ts";
 import { brancher, enregistrer, fauxOrdinateur, posteTauri } from "./stockage.parcours.ts";
 
 conformite("mémoire", () => stockageMemoire());
@@ -24,7 +25,10 @@ conformite("tauri.ts, ordinateur qui sert dans le désordre", () => {
 });
 
 const jeu = (nom: string) => new URL(`../src-tauri/tests/jeux/${nom}.json`, import.meta.url);
-for (const [nom, faire] of [["parcours", enregistrer], ["gros-dossier", async () => dossierInvente(100, { annees: 3, joursParMois: 23 })]] as const)
+const lireJeu = <T>(nom: string): T => JSON.parse(readFileSync(jeu(nom), "utf8")) as T;
+for (const [nom, faire] of [["parcours", enregistrer], ["gros-dossier", async () => dossierInvente(100, { annees: 3, joursParMois: 23 })],
+  // Ce que ces vieilles bases doivent devenir : 003.sql et monterDossier font la même chose.
+  ["version-1-montee", async () => monterDossier(lireJeu<DossierVersion1>("version-1"))], ["version-2-montee", async () => monterDossier(lireJeu<{ dossier: DossierVersion1 }>("version-2").dossier)]] as const)
   test(`jeu d'essai de Rust à jour : ${nom}`, async () => {
     const attendu = `${JSON.stringify(await faire())}\n`;
     if (process.env["ECRIRE_JEUX"] === "1") writeFileSync(jeu(nom), attendu);

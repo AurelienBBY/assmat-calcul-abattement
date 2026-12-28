@@ -19,21 +19,21 @@ const J = (t: string) => t as DateIso, M = (n: number) => n as Minutes;
 
 test("effets annoncés = ce que src/core change, mois par mois", () => {
   const d = dossierExemple(J("2027-01-05")), tom = trouver(d, "Tom"), ctx = { ...d, aujourdhui: J("2027-01-05"), maintenant: "2027-01-05T10:00:00Z" };
-  const c = { arrivee: M(500), depart: M(1000) }, apres = changerHoraires(tom, J("2026-12-10"), [c, c, c, c, c], ctx.maintenant), ctx2 = { ...ctx, enfants: d.enfants.map((e) => (e.id === tom.id ? apres : e)) }, e = effetsEnfant(d.mois, ctx2, tom), core = reporterEnfant(d.mois, ctx2, tom);
+  const c = { arrivee: M(500), depart: M(1000) }, apres = changerHoraires(tom, J("2026-12-10"), [c, c, c, c, c, null, null], ctx.maintenant), ctx2 = { ...ctx, enfants: d.enfants.map((e) => (e.id === tom.id ? apres : e)) }, e = effetsEnfant(d.mois, ctx2, tom), core = reporterEnfant(d.mois, ctx2, tom);
   assert.deepEqual(e.mois, core);
   for (const m of e.ouverts) { const v = d.mois.find((x) => x.annee === m.annee && x.mois === m.mois), n = core.find((x) => x.annee === m.annee && x.mois === m.mois); assert.deepEqual(m.changes, n?.jours.filter((j) => JSON.stringify(j) !== JSON.stringify(v?.jours.find((y) => y.date === j.date))).map((j) => j.date)); }
   assert.ok(e.ouverts[0]?.changes.every((x) => x >= "2026-12-10")); assert.equal(e.verrouilles.length, 0);
   // Depuis octobre : les mois clôturés sont nommés, sans jour changé ; validé : à relire.
-  const loin = { ...ctx, enfants: d.enfants.map((x) => (x.id === tom.id ? changerHoraires(tom, J("2026-10-01"), [c, c, c, c, c], ctx.maintenant) : x)) }, l = phrases(effetsEnfant(d.mois.map((m) => (m.annee === 2027 ? { ...m, presencesValidees: true } : m)), loin, tom), () => "changent");
+  const loin = { ...ctx, enfants: d.enfants.map((x) => (x.id === tom.id ? changerHoraires(tom, J("2026-10-01"), [c, c, c, c, c, null, null], ctx.maintenant) : x)) }, l = phrases(effetsEnfant(d.mois.map((m) => (m.annee === 2027 ? { ...m, presencesValidees: true } : m)), loin, tom), () => "changent");
   assert.match(l.join("\n"), /Octobre et novembre 2026 : mois laissés clôturés, rien n'y change\./); assert.match(l.join("\n"), /Janvier 2027 : \d+\sjours changent\. Les présences de ce mois seront à relire\./); assert.match(l.join("\n"), /Décembre 2026 : .*1\sjour noté à la main ne change pas \(le 9\)/);
   assert.deepEqual(plages([{ annee: 2026, mois: 12 }, { annee: 2027, mois: 1 }, { annee: 2026, mois: 1 }, { annee: 2026, mois: 2 }, { annee: 2026, mois: 3 }]), ["janvier à mars 2026", "décembre 2026", "janvier 2027"]);
 });
 
 test("saisie d'une semaine et de périodes : aller-retour, bascule sans perte, chevauchements", () => {
-  const c = { arrivee: M(480), depart: M(1020) }, d = { arrivee: M(540), depart: M(720) }, s = saisieDe([c, null, d, null, c]);
-  assert.equal(s.differents, true); assert.deepEqual(semaineDe(s), [c, null, d, null, c]); assert.equal(texteSemaine(semaineDe(s)), "lundi 8h–17h, mercredi 9h–12h, vendredi 8h–17h");
-  const un = basculer(s, false); assert.deepEqual(semaineDe(un), [c, null, c, null, c]); assert.deepEqual(basculer(un, true), s, "décoché par erreur, recoché : rien de perdu");
-  assert.equal(fauteEnfant({ ...enfantNeuf(), prenom: "Léa", semaine: saisieDe([d, null, null, null, null]) }, [" LEA "])?.champ, "prenom");
+  const c = { arrivee: M(480), depart: M(1020) }, d = { arrivee: M(540), depart: M(720) }, s = saisieDe([c, null, d, null, c, null, null]);
+  assert.equal(s.differents, true); assert.deepEqual(semaineDe(s), [c, null, d, null, c, null, null]); assert.equal(texteSemaine(semaineDe(s)), "lundi 8h–17h, mercredi 9h–12h, vendredi 8h–17h");
+  const un = basculer(s, false); assert.deepEqual(semaineDe(un), [c, null, c, null, c, null, null]); assert.deepEqual(basculer(un, true), s, "décoché par erreur, recoché : rien de perdu");
+  assert.equal(fauteEnfant({ ...enfantNeuf(), prenom: "Léa", semaine: saisieDe([d, null, null, null, null, null, null]) }, [" LEA "])?.champ, "prenom");
   const p = (du: string | null, au: string | null) => ({ du: du as DateIso | null, au: au as DateIso | null }), lu = (...l: ReturnType<typeof p>[]) => { const r = lirePeriodes(l); return r.etat === "ok" ? r.periodes.map((x) => x.du) : r.faute.champ; };
   assert.deepEqual(lu(p("2026-05-01", null), p(null, null), p("2026-01-01", "2026-04-30")), ["2026-01-01", "2026-05-01"]);
   assert.equal(lu(p("2026-01-01", "2026-05-01"), p("2026-05-01", null)), "du-1"); assert.equal(lu(p("2026-01-01", null), p("2026-05-01", null)), "au-0"); assert.equal(lu(p(null, "2026-05-01")), "du-0"); assert.equal(lu(p("2026-05-01", "2026-04-01")), "au-0");
@@ -58,7 +58,7 @@ test("horaires changés en milieu de mois : comme src/core, brouillon abandonné
   await champ(p, "À partir du").fill("10/12/2026"); await champ(p, "Arrivée").fill("8h20"); await valider(p, "Annuler"); await ferme(p); assert.deepEqual(await dossier(p), avant);
   await bouton(p, "Changer les horaires de Tom").click(); assert.equal(await champ(p, "Arrivée").inputValue(), "8h30"); await champ(p, "À partir du").fill("10/12/2026"); await champ(p, "Arrivée").fill("8h20"); await valider(p);
   await p.getByRole("dialog", { name: "Ce qui va changer" }).waitFor(); await valider(p); await ferme(p);
-  const d = await dossier(p), attendu = await p.evaluate(([v, id]) => { const { core } = (window as unknown as Fenetre).essai as unknown as { core: typeof import("../src/core/horaires.ts") }, e = v.enfants.find((x) => x.id === id) as Enfant, c = { arrivee: 500 as Minutes, depart: 990 as Minutes }, n = core.changerHoraires(e, "2026-12-10" as DateIso, [c, c, c, c, c], "x"); return core.reporterEnfant(v.mois, { ...v, enfants: v.enfants.map((x) => (x.id === id ? n : x)), aujourdhui: "2027-01-05" as DateIso, maintenant: "x" }, e).map((m) => ({ ...m, modifieLe: "" })); }, [avant, tom.id] as const);
+  const d = await dossier(p), attendu = await p.evaluate(([v, id]) => { const { core } = (window as unknown as Fenetre).essai as unknown as { core: typeof import("../src/core/horaires.ts") }, e = v.enfants.find((x) => x.id === id) as Enfant, c = { arrivee: 500 as Minutes, depart: 990 as Minutes }, n = core.changerHoraires(e, "2026-12-10" as DateIso, [c, c, c, c, c, null, null], "x"); return core.reporterEnfant(v.mois, { ...v, enfants: v.enfants.map((x) => (x.id === id ? n : x)), aujourdhui: "2027-01-05" as DateIso, maintenant: "x" }, e).map((m) => ({ ...m, modifieLe: "" })); }, [avant, tom.id] as const);
   assert.ok(attendu.length === 2); for (const m of attendu) assert.deepEqual({ ...d.mois.find((x) => x.annee === m.annee && x.mois === m.mois), modifieLe: "" }, m);
   assert.deepEqual(d.mois.filter((m) => m.cloture), avant.mois.filter((m) => m.cloture));
   // Retirer le changement remet les jours comme avant.

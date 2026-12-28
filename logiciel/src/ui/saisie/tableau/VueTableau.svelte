@@ -2,7 +2,7 @@
   /** Le mois comme la fiche papier de la crèche : un jour par colonne, arrivée et départ de chaque enfant en lignes. */
   import { tick, untrack } from "svelte";
   import { retirerAbsences } from "../../../core/absences.ts";
-  import { datesDuMois } from "../../../core/calendrier.ts";
+  import { datesDuMois, jourSemaine } from "../../../core/calendrier.ts";
   import { defautDe } from "../../../core/controles.ts";
   import { identique, jourDu } from "../../../core/contexte.ts";
   import { journeeHabituelle, noterSansAccueil } from "../../../core/jour.ts";
@@ -14,10 +14,11 @@
   import FicheJour from "../jour/FicheJour.svelte";
   import type { MoisOuvert } from "../ouvert.svelte.ts";
   import { secondClic } from "./clic.ts";
+  import { avecWeekend, motsPonctuel } from "../../situations.ts";
   import CaseSaisie from "./CaseSaisie.svelte";
   import { figer } from "./figer.svelte.ts";
   import FinPresences from "./FinPresences.svelte";
-  import { celluleDe, creerColonnes, ecrireCase, etatEnMots, jourCourt, lignes as lignesDe, lireCase, lireCode, MOTIFS, MOTIFS_ENFANT, raison, textePoint, texteCreneau, titreJour, type Cellule, type Colonne, type Ligne, type Valeur } from "./grille.ts";
+  import { celluleDe, creerColonnes, ecrireCase, etatEnMots, jourCourt, joursMontres, lignes as lignesDe, lireCase, lireCode, MOTIFS, MOTIFS_ENFANT, raison, textePoint, texteCreneau, titreJour, type Cellule, type Colonne, type Ligne, type Valeur } from "./grille.ts";
   import MoisVide from "./MoisVide.svelte";
   import ViderMois from "./ViderMois.svelte";
 
@@ -28,7 +29,7 @@
   const R_JOUR = 0, R_MATERNELLE = 1, R_ENFANTS = 2, R_MODULES = 800, R_REMPLIR = 901;
 
   const mois = $derived(ouvert.mois), enfants = $derived(ouvert.etat.dossier.enfants), aujourdhui = $derived(ouvert.ctx.aujourdhui), verrou = $derived(ouvert.verrou);
-  const dates = $derived(datesDuMois(ouvert.annee, ouvert.numero));
+  const weekends = $derived(avecWeekend(ouvert.etat.dossier)), duMois = $derived(datesDuMois(ouvert.annee, ouvert.numero)), dates = $derived(joursMontres(mois, duMois, enfants, weekends, ouvert.jour));
   /** Même borne que l'en-tête : la journée en cours et les suivantes ne sont pas des oublis. */
   const limite = $derived(aujourdhui);
   const points = $derived(verrou ? [] : pointsACompleter(mois, enfants, limite));
@@ -41,14 +42,14 @@
   let gardes = $derived.by<ReadonlyMap<string, string>>(() => { void ouvert.cle; return new Map(); });
 
   const calculer = creerColonnes(), lecteur = $derived({ enfants, aUnHoraire: ouvert.etat.modules.aUnHoraire });
-  const colonnes = $derived(calculer(mois, dates.filter((d) => plage === "mois" || moitie(d) === plage), lecteur, limite));
+  const colonnes = $derived(calculer(mois, dates.filter((d) => plage === "mois" || moitie(d) === plage), lecteur, limite, weekends));
   /** Lignes des modules actifs : leurs horaires (les réunions), puis leurs résultats jour par jour. */
   const horaires = $derived(ouvert.etat.modules.horaires), notes = $derived(ouvert.etat.modules.notes(ouvert)), aRemplir = $derived(!verrou && colonnes.some((c) => c.etat === "a-remplir"));
   let avant: readonly Ligne[] = [];
   const lignes = $derived.by(() => { const l = lignesDe(mois, dates, enfants, gardes); if (!identique(l, avant)) avant = l; return avant; });
   const entier = $derived(plage === "mois");
   const nombre = (p: Plage): string => { const n = new Set(liste.valeur.filter((x) => moitie(x.date) === p).map((x) => x.date)).size; return n ? ` · ${n} à compléter` : ""; };
-  const plages = $derived([{ valeur: "debut" as const, texte: `1–15${nombre("debut")}` }, { valeur: "fin" as const, texte: `16–${dates.length}${nombre("fin")}` }, { valeur: "mois" as const, texte: "Mois entier" }]);
+  const plages = $derived([{ valeur: "debut" as const, texte: `1–15${nombre("debut")}` }, { valeur: "fin" as const, texte: `16–${duMois.length}${nombre("fin")}` }, { valeur: "mois" as const, texte: "Mois entier" }]);
 
   let zone: HTMLElement | undefined = $state(), table: HTMLTableElement | undefined = $state();
   let fiche = $state(false);
@@ -143,7 +144,7 @@
   }
   function traiter(p: Point): void {
     if (p.type === "jour-vide") { void remplir(p.date); return; }
-    const l = lignes.findIndex((x) => x.cle === (p.qui.type === "enfant" ? p.qui.enfant : `relais:${p.qui.prenom.trim().toLowerCase()}`)), ligne = lignes[l], c = calculer(mois, [p.date], lecteur, limite)[0];
+    const l = lignes.findIndex((x) => x.cle === (p.qui.type === "enfant" ? p.qui.enfant : `relais:${p.qui.prenom.trim().toLowerCase()}`)), ligne = lignes[l], c = calculer(mois, [p.date], lecteur, limite, weekends)[0];
     const x = ligne && c ? celluleDe(c, ligne) : null;
     if (!x || x.genre === "fiche") ouvrirFiche(p.date); else void allerJour(p.date, R_ENFANTS + l * 2 + (x.manque.arrivee ? 0 : 1));
   }
@@ -158,14 +159,14 @@
   <Segment legende="Partie du mois" valeur={plage} options={plages} onchange={(p) => { if (peutQuitter(zone)) plage = p; }} />
   <!-- svelte-ignore a11y_no_noninteractive_element_interactions (déplacements entre les cases, qui sont de vrais champs) -->
   <div class="defile">
-    <table class={["nombre", { entier }]} bind:this={table} onkeydown={clavier} onfocusin={entrer} aria-describedby={verrou ? undefined : `${id}-aide`}>
-      <caption class="lecteur">Présences {de(moisAnnee(ouvert.annee, ouvert.numero))}, {entier ? "mois entier" : plage === "debut" ? "du 1er au 15" : `du 16 au ${dates.length}`}</caption>
+    <table class={["nombre", { entier, sept: weekends }]} bind:this={table} onkeydown={clavier} onfocusin={entrer} aria-describedby={verrou ? undefined : `${id}-aide`}>
+      <caption class="lecteur">Présences {de(moisAnnee(ouvert.annee, ouvert.numero))}, {entier ? "mois entier" : plage === "debut" ? "du 1er au 15" : `du 16 au ${duMois.length}`}</caption>
       <colgroup><col class="l-nom" /><col class="l-champ" />{#each colonnes as c (c.date)}<col class={{ etroite: c.etat === "repos" }} />{/each}</colgroup>
       <thead>
         <tr>
           <td colspan="2" class="coin"></td>
           {#each colonnes as c (c.date)}
-            <th scope="col" class={{ alerte: c.aCompleter, repos: c.etat === "repos", choisi: ouvert.jour === c.date }}>
+            <th scope="col" class={{ lundi: jourSemaine(c.date) === 0, alerte: c.aCompleter, repos: c.etat === "repos", choisi: ouvert.jour === c.date }}>
               {#if c.etat === "repos"}<span class="petit">{c.numero}</span>
               {:else}
                 {const etat = $derived(etatEnMots(c))}
@@ -202,7 +203,7 @@
         <tbody class="enfant" style:--k={l.couleur}>
           {#each CHAMPS as champ, j (champ)}
             <tr class={{ fin: j === 1 }}>
-              {#if j === 0}<th scope="rowgroup" rowspan="2" class="nom fin"><span>{l.nom}</span>{#if !l.enfant}<small>relais</small>{/if}</th>{/if}
+              {#if j === 0}<th scope="rowgroup" rowspan="2" class="nom fin"><span>{l.nom}</span>{#if !l.enfant}<small>{motsPonctuel(ouvert.etat.dossier).court}</small>{/if}</th>{/if}
               <th scope="row" class="champ">{champ === "arrivee" ? "Arrivée" : "Départ"}</th>
               {#each colonnes as c (c.date)}
                 {const x = $derived(celluleDe(c, l))}
@@ -320,6 +321,8 @@
 
   thead button{ display: grid; place-content: center; width: 100%; height: 100%; padding: 0; border: 0; background: transparent; line-height: 1.15; }
   thead small{ color: var(--doux); font-size: var(--t-note); font-weight: 500; }
+  /* Le week-end n'est pas toujours montré : ce trait sépare les semaines. */
+  thead .lundi:not(.alerte){ box-shadow: inset 2px 0 0 var(--trait-champ); }
   thead .alerte{ box-shadow: inset 0 0 0 3px var(--alerte); }
   thead .alerte :is(small, b){ color: var(--alerte); }
   button:hover{ background: var(--survol); }
@@ -345,6 +348,8 @@
   .remplir{ color: var(--alerte); font-weight: 800; text-decoration: underline; text-underline-offset: .15em; }
 
   .entier{ min-width: 66rem; font-size: .77rem; letter-spacing: -.035em; }
+  /* Sept jours par semaine : chaque colonne garde sa largeur, le tableau défile. */
+  .sept{ min-width: 61rem; } .sept.entier{ min-width: 77rem; }
   .entier .etroite{ width: 1rem; }
   .entier :is(.nom, .champ){ font-size: .8rem; }
   .entier .nom{ padding-inline: .35rem; }

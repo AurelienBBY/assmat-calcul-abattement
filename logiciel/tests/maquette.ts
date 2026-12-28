@@ -56,7 +56,7 @@ export const c = (a: string, b: string): Creneau => ({ arrivee: a ? H(a) : null,
 export const ID = (t: string): Id => t as Id;
 const QUAND = "2026-01-01T00:00:00.000Z";
 const suivi = { modifieLe: QUAND, supprimeLe: null };
-export const semaine = (a: string, b: string): Enfant["horaires"][number]["semaine"] => [c(a, b), c(a, b), c(a, b), c(a, b), c(a, b)];
+export const semaine = (a: string, b: string): Enfant["horaires"][number]["semaine"] => [c(a, b), c(a, b), c(a, b), c(a, b), c(a, b), null, null];
 export const enfant = (id: string, x: Partial<Enfant> = {}): Enfant => ({ id: ID(id), prenom: id, premierJour: null, dernierJour: null, horaires: [{ du: null, semaine: semaine("08:00", "17:00") }], salaireMajore: [], repasFournis: [], ancienId: null, ...suivi, ...x });
 export const annee = (n: number, x: Partial<Annee> = {}): Annee => ({ annee: n, declaree: false, regleSmic: "jour", smicImpose: null, forfaitRepas: null, rtt: null, montantsDeclares: null, ...suivi, ...x });
 export const absence = (id: string, du: string, au: string, motif: AbsencePrevue["motif"] = "conges"): AbsencePrevue => ({ id: ID(id), du: D(du), au: D(au), motif, ...suivi });
@@ -72,7 +72,7 @@ export function geler<T>(x: T): T { if (typeof x === "object" && x !== null && !
 /** Dossier d'une année au hasard : arrivées et départs, horaires qui changent, absences, relais, réunions, oublis. */
 export function dossierHasard(r: () => number, an: number, x: { readonly majore?: boolean; readonly repas?: boolean; readonly oublis?: boolean; readonly clos?: number } = {}): Dossier {
   const entre = (a: number, b: number) => a + Math.floor(r() * (b - a + 1)), jourDe = () => D(`${an}-${P(entre(1, 12))}-${P(entre(1, 28))}`), heure = (a: number, b: number) => entre(a, b) as Minutes;
-  const sem = () => [0, 1, 2, 3, 4].map(() => (r() < .15 ? null : { arrivee: heure(420, 560), depart: heure(800, 1100) })) as unknown as Enfant["horaires"][number]["semaine"];
+  const sem = () => [...[0, 1, 2, 3, 4].map(() => (r() < .15 ? null : { arrivee: heure(420, 560), depart: heure(800, 1100) })), null, null] as unknown as Enfant["horaires"][number]["semaine"];
   const enfants = Array.from({ length: entre(1, 4) }, (_, i) => {
     const bornes = [jourDe(), jourDe()].sort(), change = jourDe();
     return enfant(`c${i + 1}`, { premierJour: r() < .3 ? bornes[0] ?? null : null, dernierJour: r() < .3 ? bornes[1] ?? null : null, horaires: [{ du: null, semaine: sem() }, ...(r() < .4 ? [{ du: change, semaine: sem() }] : [])],

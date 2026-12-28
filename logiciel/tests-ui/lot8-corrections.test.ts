@@ -69,7 +69,7 @@ test("2. tout effacer : photo en préparation, base de reprise, brouillon, panne
 });
 
 test("3. enfant revenu après une interruption : src/core n'attend personne dans l'intervalle", () => {
-  const d = dossierExemple(J("2027-01-05")), ines = trouver(d, "Inès"), s = [h(540, 960), null, h(540, 960), null, null] as const, r = reprendreAccueil(ines, J("2026-12-07"), s, "x"), avec = [r];
+  const d = dossierExemple(J("2027-01-05")), ines = trouver(d, "Inès"), s = [h(540, 960), null, h(540, 960), null, null, null, null] as const, r = reprendreAccueil(ines, J("2026-12-07"), s, "x"), avec = [r];
   assert.equal(r.dernierJour, null); assert.deepEqual(interruptions(r), [{ du: "2026-07-11", au: "2026-12-06" }]);
   for (const n of [8, 9, 10, 11]) assert.deepEqual(joursPreremplis(2026, n, avec, []), []);
   assert.equal(joursPreremplis(2026, 7, avec, []).at(-1)?.date, "2026-07-10"); assert.deepEqual(joursPreremplis(2026, 12, avec, []).map((j) => j.date), ["2026-12-07", "2026-12-09", "2026-12-14", "2026-12-16", "2026-12-21", "2026-12-23", "2026-12-28", "2026-12-30"]);

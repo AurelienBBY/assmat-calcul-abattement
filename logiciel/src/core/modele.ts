@@ -7,8 +7,8 @@ export const VERSION_DONNEES = 2;
 export interface Suivi { readonly modifieLe: string; readonly supprimeLe: string | null }
 
 export interface Creneau { readonly arrivee: Minutes | null; readonly depart: Minutes | null }
-/** Du lundi (0) au vendredi (4). */
-export type Semaine = readonly [Creneau | null, Creneau | null, Creneau | null, Creneau | null, Creneau | null];
+/** Du lundi (0) au dimanche (6). Samedi et dimanche restent vides chez qui ne travaille pas le week-end. */
+export type Semaine = readonly [Creneau | null, Creneau | null, Creneau | null, Creneau | null, Creneau | null, Creneau | null, Creneau | null];
 
 export interface Periode { readonly du: DateIso; readonly au: DateIso | null }
 
@@ -95,6 +95,8 @@ export interface Reglages {
   readonly chercherMisesAJour: boolean;
 }
 export const REGLAGES_DEPART: Reglages = { tailleTexte: "normale", animations: true, vueSaisie: "tableau", declarant: 1, enfantsMax: 4, chercherMisesAJour: true };
+/** Seuls réglages gardés quand tout est effacé : ceux de l'affichage. */
+export const reglagesAffichage = (r: Reglages): Reglages => ({ ...REGLAGES_DEPART, tailleTexte: r.tailleTexte, animations: r.animations });
 
 /** Ce que l'employeur change dans la lecture de la fiche de paie et dans les cases à remplir. Jamais dans le calcul de l'abattement. */
 export interface Employeur {

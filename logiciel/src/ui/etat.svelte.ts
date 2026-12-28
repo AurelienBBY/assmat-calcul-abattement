@@ -1,5 +1,5 @@
 /** Ce que les écrans partagent : les données lues, la page ouverte, le message du bas. Les écritures passent toutes par `enregistrer`. */
-import { dossierVide, type Dossier } from "../core/modele.ts";
+import { dossierVide, reglagesAffichage, type Dossier } from "../core/modele.ts";
 import { lireDate, type DateIso } from "../core/types.ts";
 import { estExemple } from "../exemple/exemple.ts";
 import type { Contexte } from "../core/contexte.ts";
@@ -79,7 +79,7 @@ export class Etat {
    */
   async toutEffacer(effacees: () => void = () => {}): Promise<boolean> {
     await this.terminer();
-    const reglages = this.dossier.reglages, fait = await this.enregistrer(this.dossier, (s) => s.toutEffacer());
+    const reglages = reglagesAffichage(this.dossier.reglages), fait = await this.enregistrer(this.dossier, (s) => s.toutEffacer());
     if (fait) { effacees(); this.dossier = { ...dossierVide(), reglages }; this.photos = []; this.#echecsPhoto.clear(); this.saisie.oublier(); this.page = "accueil"; }
     return fait;
   }

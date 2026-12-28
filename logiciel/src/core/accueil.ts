@@ -1,5 +1,5 @@
 import { anneeDe } from "./calendrier.ts";
-import { estDeclaree, moisVide, reglagesAnnee, vivants, type Contexte } from "./contexte.ts";
+import { estDeclaree, indemnitesManquent, moisVide, reglagesAnnee, vivants, type Contexte } from "./contexte.ts";
 import { bilanAnnee, estPrete } from "./bilan.ts";
 import { cleMois, type Mois } from "./modele.ts";
 import { commence, etatSemaines, joursPreremplis, nombreDeJours, pointsACompleter, aFinirEnAvance } from "./mois.ts";
@@ -16,6 +16,7 @@ export interface MoisAFinir {
   readonly semainesRelues: number;
   readonly semaines: number;
   readonly netImposableSaisi: boolean;
+  /** Vrai aussi quand l'employeur les a déjà comprises dans le net imposable : rien à demander. */
   readonly indemnitesSaisies: boolean;
 }
 export interface PointATraiter { readonly type: "mois-a-finir"; readonly annee: number; readonly mois: number }
@@ -62,7 +63,7 @@ export function donneesAccueil(mois: readonly Mois[], ctx: Contexte, bareme: Bar
   const ouverts = tries.filter((m) => !m.cloture && commence(m) && (cleMois(m.annee, m.mois) < ctx.aujourdhui.slice(0, 7) || aFinirEnAvance(m, ctx)));
   const moisAFinir = [...ouverts, ...moisOublies(mois, ctx)].sort((a, b) => a.annee - b.annee || a.mois - b.mois).map((m): MoisAFinir => {
     const semaines = etatSemaines(m, ctx), jours = nombreDeJours(pointsACompleter(m, ctx.enfants, ctx.aujourdhui));
-    return { annee: m.annee, mois: m.mois, vide: !commence(m), presencesValidees: m.presencesValidees && !jours, joursACompleter: jours, semainesRelues: semaines.filter((s) => s.relue).length, semaines: semaines.length, netImposableSaisi: m.netImposable !== null, indemnitesSaisies: m.indemnites !== null };
+    return { annee: m.annee, mois: m.mois, vide: !commence(m), presencesValidees: m.presencesValidees && !jours, joursACompleter: jours, semainesRelues: semaines.filter((s) => s.relue).length, semaines: semaines.length, netImposableSaisi: m.netImposable !== null, indemnitesSaisies: !indemnitesManquent(m, ctx) };
   });
   const bilan = (annee: number) => bilanAnnee(mois, reglagesAnnee(ctx.annees, annee, ctx.maintenant), ctx, bareme), closes = anneesCloses(mois, ctx), prete = (a: number) => estPrete(bilan(a));
   const aDeclarer = closes.find(prete) ?? null, aVerifier = closes.find((a) => !prete(a)) ?? null, annee = moisAFinir[moisAFinir.length - 1]?.annee ?? aDeclarer ?? aVerifier ?? anneeDe(ctx.aujourdhui), b = bilan(annee);
