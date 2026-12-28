@@ -5,20 +5,25 @@
 import { cleMois } from "../../core/modele.ts";
 import { lireDate, type DateIso, type Minutes } from "../../core/types.ts";
 import type { Creneau } from "../../core/modele.ts";
+import { SANS_REPONSE, type ReponseEmployeur } from "../../employeurs/choix.ts";
 import type { SaisieEnfant, SaisieSemaine } from "../parametres/enfant.ts";
 
-export const ETAPES = ["identite", "enfants", "depart", "affichage", "verification"] as const;
+export const ETAPES = ["identite", "employeur", "situation", "enfants", "depart", "affichage", "verification"] as const;
 export type EtapeOuverture = (typeof ETAPES)[number];
 export interface Brouillon {
   readonly etape: EtapeOuverture | null;
   readonly prenom: string; readonly nom: string; readonly employeur: string;
+  /** « Qui vous emploie ? » ; `employeur` est le nom, libre. */
+  readonly employe: ReponseEmployeur;
+  /** Modules cochés, activés à la fin. */
+  readonly modules: readonly string[];
   readonly enfants: readonly SaisieEnfant[];
   /** Enfant en cours de saisie ; `rang` : sa place s'il est déjà dans la liste. */
   readonly enCours: { readonly enfant: SaisieEnfant; readonly rang: number | null } | null;
   /** « 2026-01 » ; null : pas choisi, le mois en cours sert. */
   readonly depart: string | null;
 }
-export const brouillonVide = (): Brouillon => ({ etape: null, prenom: "", nom: "", employeur: "", enfants: [], enCours: null, depart: null });
+export const brouillonVide = (): Brouillon => ({ etape: null, prenom: "", nom: "", employeur: "", employe: SANS_REPONSE, modules: [], enfants: [], enCours: null, depart: null });
 
 const CLE = "abassmat:premiere-ouverture";
 let memoire: string | null = null; // si l'ordinateur refuse le stockage : au moins le temps de la séance
@@ -39,12 +44,15 @@ const creneau = (x: unknown): Creneau => { const o = objet(x); return { arrivee:
 const cinq = <T>(x: unknown, f: (x: unknown) => T): readonly T[] => { const l = liste(x); if (l.length !== 5) throw new Illisible(); return l.map(f); };
 const semaine = (x: unknown): SaisieSemaine => { const o = objet(x); return { differents: o["differents"] === true, jours: cinq(o["jours"], (y) => y === true), commun: creneau(o["commun"]), parJour: cinq(o["parJour"], creneau) }; };
 const enfant = (x: unknown): SaisieEnfant => { const o = objet(x); return { prenom: texte(o["prenom"]), premierJour: ouNul(o["premierJour"], date), dernierJour: ouNul(o["dernierJour"], date), semaine: semaine(o["semaine"]) }; };
+const parmi = <T extends string>(x: unknown, l: readonly T[]): T => { const v = l.find((y) => y === x); if (v === undefined) throw new Illisible(); return v; };
+/** Absent d'un brouillon commencé avec une version d'avant : pas de réponse. */
+const employe = (x: unknown): ReponseEmployeur => { if (x === undefined) return SANS_REPONSE; const o = objet(x); return { choix: ouNul(o["choix"], texte), type: ouNul(o["type"], (y) => parmi(y, ["collectivite", "parents"])), indemnites: ouNul(o["indemnites"], (y) => parmi(y, ["a-part", "comprises", "inconnu"])) }; };
 export function lireTexte(t: string): Brouillon | null {
   try {
     const o = objet(JSON.parse(t)), enfants = liste(o["enfants"]).map(enfant), c = ouNul(o["enCours"], objet), rang = c ? c["rang"] : null;
     return {
       etape: ouNul(o["etape"], (x) => { const e = ETAPES.find((y) => y === x); if (!e) throw new Illisible(); return e; }),
-      prenom: texte(o["prenom"]), nom: texte(o["nom"]), employeur: texte(o["employeur"]), enfants,
+      prenom: texte(o["prenom"]), nom: texte(o["nom"]), employeur: texte(o["employeur"]), employe: employe(o["employe"]), modules: o["modules"] === undefined ? [] : liste(o["modules"]).map(texte), enfants,
       enCours: c ? { enfant: enfant(c["enfant"]), rang: typeof rang === "number" && enfants[rang] ? rang : null } : null,
       depart: ouNul(o["depart"], (x) => { const m = texte(x); if (!/^20\d\d-(0[1-9]|1[0-2])$/.test(m)) throw new Illisible(); return m; })
     };

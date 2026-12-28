@@ -5,9 +5,11 @@
   import FenetreAjout from "../saisie/absences/FenetreAjout.svelte";
   import ListeAbsences from "../saisie/absences/ListeAbsences.svelte";
   import { MoisOuvert } from "../saisie/ouvert.svelte.ts";
+  import BlocEmployeur from "./BlocEmployeur.svelte";
+  import type { Demande } from "./demande.svelte.ts";
   import { changerIdentite } from "./regler.ts";
 
-  const { etat }: { etat: Etat } = $props();
+  const { etat, demande }: { etat: Etat; demande: Demande } = $props();
   const d = $derived(etat.dossier);
 
   // --- Absences : les fenêtres de la saisie, sur un mois à part pour ne pas changer celui qui est ouvert dans « Saisie ».
@@ -24,6 +26,7 @@
 </div>
 <p class="petit doux">Ces informations apparaissent sur les documents imprimés. Chaque champ s'enregistre dès qu'il est rempli.</p>
 
+<BlocEmployeur {etat} {demande} />
 <section class="bloc" aria-labelledby="titre-absences" data-partie="absences">
   <div class="tete">
     <h3 id="titre-absences" tabindex="-1">Congés et absences</h3>

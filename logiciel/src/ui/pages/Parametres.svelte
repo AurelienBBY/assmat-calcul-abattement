@@ -63,7 +63,7 @@
 <TitrePage page="parametres" titre="Paramètres" />
 <div class="contenu" bind:this={zone} onfocusin={suivre}>
   <EnAttente {etat} />
-  <div data-partie="personne"><Repliable titre="Assistante maternelle" resume={personne} bind:ouvert={ouvertes.personne}><div class="partie"><PartiePersonne {etat} /></div></Repliable></div>
+  <div data-partie="personne"><Repliable titre="Assistante maternelle" resume={personne} bind:ouvert={ouvertes.personne}><div class="partie"><PartiePersonne {etat} {demande} /></div></Repliable></div>
   <div data-partie="enfants"><Repliable titre="Enfants accueillis" resume={enfants} bind:ouvert={ouvertes.enfants}><div class="partie"><PartieEnfants {etat} {demande} /></div></Repliable></div>
   <div data-partie="smic"><Repliable titre="SMIC" resume={smic} bind:ouvert={ouvertes.smic}><div class="partie"><PartieSmic {etat} {demande} /></div></Repliable></div>
   <div data-partie="modules"><VersBibliotheque {etat} onouvrir={() => { void basculer(true); }} /></div>

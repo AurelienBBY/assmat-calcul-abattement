@@ -1,11 +1,16 @@
 <script lang="ts">
-  /** Affichée à la place de l'accueil tant que rien n'est saisi. Trois entrées, puis cinq étapes courtes. Seul le prénom est obligatoire ; aucune autre page ne s'ouvre avant la fin. */
+  /** Affichée à la place de l'accueil tant que rien n'est saisi. Trois entrées, puis des étapes courtes. Seul le prénom est obligatoire ; aucune autre page ne s'ouvre avant la fin. */
   import { tick, untrack } from "svelte";
   import type { Id } from "../../core/types.ts";
   import { dossierExemple } from "../../exemple/exemple.ts";
   import { Bouton, Carte, ChampTexte, Icone, TitrePage, peutQuitter, type NomIcone } from "../composants/index.ts";
   import type { Etat } from "../etat.svelte.ts";
   import { dateComplete, majuscule, moisAnnee, pluriel } from "../formats.ts";
+  import { ficheDe } from "../../employeurs/liste.ts";
+  import { FAMILLES, type Module } from "../../modules/contrat.ts";
+  import { imageDe, imageTableau } from "../bibliotheque/images.ts";
+  import ChoixEmployeur from "../parametres/ChoixEmployeur.svelte";
+  import Option from "../parametres/Option.svelte";
   import ChampsEnfant from "../parametres/ChampsEnfant.svelte";
   import ChoixAffichage from "../parametres/ChoixAffichage.svelte";
   import { commenceEnfant, enfantNeuf, fauteEnfant, semaineDe, texteDates, texteSemaine, type Faute, type SaisieEnfant } from "../parametres/enfant.ts";
@@ -14,10 +19,11 @@
   import { bouleverser } from "../saisie/jour/clics.ts";
   import { brouillonVide, ETAPES, garderBrouillon, lireBrouillon, moisPossibles, oublierBrouillon, type Brouillon, type EtapeOuverture } from "./brouillon.ts";
   import { signalerBrouillon } from "./signaler.svelte.ts";
+  import { choisirEmployeur, reglagesOuverts } from "./reponses.ts";
   import { departDe, dossierOuvert } from "./terminer.ts";
 
   const { etat }: { etat: Etat } = $props();
-  const TITRES: Record<EtapeOuverture, string> = { identite: "Assistante maternelle", enfants: "Enfants accueillis", depart: "Mois de départ", affichage: "Affichage", verification: "Vérification" };
+  const TITRES: Record<EtapeOuverture, string> = { identite: "Assistante maternelle", employeur: "Employeur", situation: "Votre situation", enfants: "Enfants accueillis", depart: "Mois de départ", affichage: "Affichage", verification: "Vérification" };
   const garde = lireBrouillon();
   let b = $state.raw<Brouillon>(garde ?? brouillonVide()), faute = $state.raw<Faute | null>(null), zone: HTMLElement | undefined = $state(), autreMois = $state(false);
   /** Affiché une fois, quand on revient au milieu. */
@@ -76,7 +82,7 @@
   async function terminer(): Promise<void> {
     bouleverser();
     if (!b.prenom.trim()) { await aller("identite"); demanderPrenom(); return; } // brouillon d'une version où le prénom pouvait manquer
-    const { dossier, mois } = dossierOuvert(b, etat.dossier, etat.contexte, () => crypto.randomUUID() as Id), premier = mois[0];
+    const { dossier, mois } = dossierOuvert(b, etat.dossier, reglagesOuverts(b, etat.dossier, MODULES), etat.contexte, () => crypto.randomUUID() as Id), premier = mois[0];
     // L'écran avance tout de suite ; le brouillon n'est effacé qu'une fois tout sur l'ordinateur, sinon on y revient.
     encours = true;
     const fini = etat.remplacer(dossier);
@@ -92,7 +98,15 @@
     if (e.key !== "Enter" || e.defaultPrevented || !(e.target instanceof HTMLInputElement) || e.target.type !== "text") return;
     e.preventDefault(); if (etape === "enfants" && formulaire && commenceEnfant(formulaire.enfant)) void ajouter(); else continuer();
   }
-  const identite = $derived([`${b.prenom} ${b.nom}`.trim(), b.employeur.trim()].filter(Boolean).join(", ") || "Non indiqué");
+  const identite = $derived(`${b.prenom} ${b.nom}`.trim() || "Non indiqué");
+  // --- Modules : cochés ici, activés à la fin seulement.
+  const situations = MODULES.filter((m) => m.famille === "situation"), vues = MODULES.filter((m) => m.famille === "saisie");
+  /** Faire venir des données d'ailleurs est déjà proposé sur le premier écran. */
+  const utiles = MODULES.filter((m) => m.famille !== "situation" && m.famille !== "saisie" && !ecransDe(m.id).ouverture);
+  const fiche = $derived(ficheDe(b.employe.choix)), proposes = $derived(fiche !== null && fiche.modules.some((x) => utiles.some((m) => m.id === x.id)));
+  const cocher = (id: string, oui: boolean): void => poser({ modules: oui ? [...b.modules.filter((x) => x !== id), id] : b.modules.filter((x) => x !== id) });
+  const nomsDe = (l: readonly Module[]): string[] => l.filter((m) => b.modules.includes(m.id)).map((m) => m.nom);
+  const employeur = $derived.by(() => { const quoi = fiche?.nom ?? (b.employe.choix === null ? "" : b.employe.type === "parents" ? "Des parents" : "Autre employeur"), nom = b.employeur.trim(); return [...new Set([nom, quoi].filter(Boolean))].join(", ") || "Non indiqué"; });
   const TAILLES = { normale: "normale", grande: "grande", "tres-grande": "très grande" } as const;
   /** Entrées des modules qui font venir des données d'ailleurs : elles n'ont de sens que maintenant, donc proposées même éteintes. */
   const entrees = MODULES.flatMap((m) => { const o = ecransDe(m.id).ouverture; return o ? [{ ...o, id: m.id }] : []; });
@@ -130,11 +144,26 @@
     <div class="colonne"><Carte>
       {#if revenu}<p class="note" role="status">Reprise là où la première ouverture s'était arrêtée.</p>{/if}
       {#if etape === "identite"}
-        <p>Ces informations apparaissent sur les documents imprimés. Le nom et l'employeur peuvent attendre.</p>
+        <p>Ces informations apparaissent sur les documents imprimés. Le nom peut attendre.</p>
         <div class="champs">
           <div data-champ="prenom"><ChampTexte etiquette="Prénom" valeur={b.prenom} onchange={(v) => poser({ prenom: v })} longueurMax={100} erreur={faute?.champ === "prenom" ? faute.texte : undefined} /></div>
           <ChampTexte etiquette="Nom" valeur={b.nom} onchange={(v) => poser({ nom: v })} longueurMax={100} />
-          <ChampTexte etiquette="Employeur" exemple="Exemple : CCAS" valeur={b.employeur} onchange={(v) => poser({ employeur: v })} longueurMax={100} />
+        </div>
+      {:else if etape === "employeur"}
+        <p>Cette réponse donne la case de la déclaration et les mots de la fiche de paie. Elle ne change pas le calcul.</p>
+        <ChoixEmployeur valeur={b.employe} onchange={(r) => poser(choisirEmployeur(b, r, MODULES))} />
+        <div class="nom"><ChampTexte etiquette="Nom de l'employeur" aide="Il apparaît sur les documents imprimés. Facultatif." valeur={b.employeur} onchange={(v) => poser({ employeur: v })} longueurMax={100} /></div>
+      {:else if etape === "situation"}
+        <p>Tout est facultatif. Ces choix se changent à tout moment dans les Paramètres, « Bibliothèque ».</p>
+        <div class="groupes" data-partie="modules">
+          {#if situations.length}
+            <section aria-labelledby="titre-situations"><h2 id="titre-situations">Une de ces situations vous concerne ?</h2><p class="petit doux">Elles changent le montant à déclarer.</p>
+              <div class="options">{#each situations as m (m.id)}<Option titre={m.nom} detail={m.presentation.resume} choisi={b.modules.includes(m.id)} onchange={(v) => cocher(m.id, v)} />{/each}</div></section>
+          {/if}
+          {#if utiles.length}
+            <section aria-labelledby="titre-utiles"><h2 id="titre-utiles">Aussi utile</h2><p class="petit doux">{proposes ? `Déjà cochés pour ${fiche?.nom ?? ""} : décocher ce qui ne sert pas.` : ""} Sans effet sur la déclaration.</p>
+              <div class="options">{#each utiles as m (m.id)}<Option titre={m.nom} detail={m.presentation.resume} choisi={b.modules.includes(m.id)} onchange={(v) => cocher(m.id, v)} />{/each}</div></section>
+          {/if}
         </div>
       {:else if etape === "enfants"}
         <p>Les horaires habituels servent à préremplir chaque mois. Tout pourra être modifié ensuite.</p>
@@ -165,17 +194,24 @@
         </fieldset>
         {#if autreMois}<label class="liste">Mois de départ <select value={depart} onchange={(e) => poser({ depart: e.currentTarget.value })}>{#each choix as m (m)}<option value={m}>{majuscule(nomDe(m))}</option>{/each}</select></label>{/if}
       {:else if etape === "affichage"}
-        <p>Chaque choix s'applique tout de suite. Il se retrouve dans les Paramètres.</p>
+        {#if vues.length}
+          <section aria-labelledby="titre-vues" data-partie="modules"><h2 id="titre-vues">Comment préférez-vous saisir ?</h2><p class="petit doux">{FAMILLES.saisie.resume} Le tableau reste toujours disponible.</p>
+            <div class="options images"><Option titre="Tableau" detail="Le mois entier, au clavier. Toujours là." image={imageTableau} choisi toujours onchange={() => {}} />
+              {#each vues as m (m.id)}<Option titre={m.nom} detail={m.presentation.resume} image={imageDe(m.id, m.presentation.captures[0]?.nom ?? "")} choisi={b.modules.includes(m.id)} onchange={(v) => cocher(m.id, v)} />{/each}</div></section>
+        {/if}
+        <p>La taille du texte et les animations changent tout de suite. Ces choix se retrouvent dans les Paramètres.</p>
         <ChoixAffichage {etat} />
       {:else}
         <p>Tout pourra être modifié ensuite dans les Paramètres.</p>
         {@render ligne("Assistante maternelle", [identite], "identite")}
+        {@render ligne("Employeur", [employeur], "employeur")}
+        <div data-partie="modules">{@render ligne("Votre situation", nomsDe([...situations, ...utiles]).length ? nomsDe([...situations, ...utiles]) : ["Rien de particulier"], "situation")}</div>
         {@render ligne("Enfants", b.enfants.length ? b.enfants.map((e) => `${e.prenom} : ${texteSemaine(semaineDe(e.semaine))}`) : ["Aucun"], "enfants")}
         {#if oublie}<p class="alerte">Un enfant commencé n'est pas ajouté ({oublie}). « Modifier » permet de le terminer.</p>
         {:else if !b.enfants.length}<p class="note">Sans enfant, il n'y a rien à saisir pour l'instant. Les enfants s'ajoutent ici ou plus tard, dans les Paramètres.</p>{/if}
         {@render ligne(b.enfants.length ? "Mois préremplis" : "Mois de départ", [duree > 1 ? `De ${nomDe(depart)} à ${nomDe(ceMois)} (${pluriel(duree, "mois", "mois")})` : majuscule(nomDe(depart))], "depart")}
         {#if premiers}<p class="note">Aucun enfant n'était encore accueilli en {nomDe(depart)} : les premiers mois resteront vides, jusqu'au {dateComplete(b.enfants.map((e) => e.premierJour).filter((x) => x !== null).sort()[0] ?? aujourdhui)}.</p>{/if}
-        {@render ligne("Affichage", [`Taille du texte ${TAILLES[etat.dossier.reglages.tailleTexte]}${etat.modules.vues.length ? `, saisie ${etat.modules.vue?.texte.toLowerCase() ?? "tableau"}` : ""}`], "affichage")}
+        <div data-partie="modules">{@render ligne("Affichage", [`Taille du texte ${TAILLES[etat.dossier.reglages.tailleTexte]}`, ...(nomsDe(vues).length ? [`Saisie : tableau, ${nomsDe(vues).join(", ").toLowerCase()}`] : [])], "affichage")}</div>
       {/if}
       <div class="pied">
         <Bouton onclick={reculer}>Retour</Bouton>
@@ -195,6 +231,11 @@
   .chemin > span{ flex: 1; display: grid; min-width: 0; font-size: var(--t-petit); }
   .chemin b{ font-size: var(--t-moyen); }
   .premier, .premier:hover{ background: var(--plein); color: var(--sur-plein); border-color: transparent; }
+  .nom{ max-width: 24rem; }
+  .groupes{ display: grid; grid-template-columns: minmax(0, 1fr); gap: 1.4rem; }
+  section{ display: grid; grid-template-columns: minmax(0, 1fr); gap: .5rem; min-width: 0; }
+  .options{ display: grid; grid-template-columns: repeat(auto-fit, minmax(min(15rem, 100%), 1fr)); gap: .7rem; }
+  .images{ grid-template-columns: repeat(auto-fit, minmax(min(11rem, 100%), 1fr)); }
   .rang{ font-weight: 650; }
   .avance{ display: flex; gap: .35rem; width: min(24rem, 100%); }
   .avance span{ flex: 1; height: .4rem; border-radius: 1rem; background: rgb(255 255 255 / .55); }

@@ -15,7 +15,8 @@ export interface FicheEmployeur {
   /** Mots écrits sur la fiche de paie. `aide` : où les trouver. */
   readonly lignes: {
     readonly netImposable: { readonly nom: string; readonly aide: string };
-    readonly indemnites: { readonly nom: string; readonly aide: string };
+    /** `surLaFiche` : les lignes à additionner, telles qu'elles sont écrites sur la fiche de paie. */
+    readonly indemnites: { readonly nom: string; readonly aide: string; readonly surLaFiche: readonly [string, ...string[]] };
   };
   /** Proposés d'un coup au choix de cet employeur, jamais activés sans le dire. */
   readonly modules: readonly { readonly id: string; readonly reglages?: Json }[];

@@ -1,5 +1,6 @@
 <script lang="ts">
   import { untrack } from "svelte";
+  import { motsPaie } from "../../../employeurs/choix.ts";
   import { saisirSalaire, salaireSaisi } from "../../../core/mois.ts";
   import type { Centimes } from "../../../core/types.ts";
   import { Bouton, Carte, peutQuitter } from "../../composants/index.ts";
@@ -13,10 +14,12 @@
 
   const { ouvert }: { ouvert: MoisOuvert } = $props();
   type Champ = "netImposable" | "indemnites";
-  const CHAMPS = [
-    { champ: "netImposable", rang: 1, titre: "1. Net imposable du mois", aide: "Pas le net payé, ni le cumul. 0 s'il n'y en a pas." },
-    { champ: "indemnites", rang: 2, titre: "2. Indemnités (entretien et repas)", aide: "Les deux additionnées. 0 s'il n'y en a pas." }
-  ] as const;
+  /** Les mots de la fiche de paie de l'employeur choisi : « IRF » au CCAS de Grenoble. */
+  const mots = $derived(motsPaie(ouvert.etat.dossier.ficheEmployeur));
+  const CHAMPS = $derived([
+    { champ: "netImposable", rang: 1, titre: `1. ${mots.netImposable.nom} du mois`, aide: `${mots.netImposable.aide} Pas le net payé, ni le cumul. 0 s'il n'y en a pas.` },
+    { champ: "indemnites", rang: 2, titre: `2. ${mots.indemnites.nom} du mois`, aide: `${mots.indemnites.aide} 0 s'il n'y en a pas.` }
+  ] as const);
   const b = $derived(bilanDe(ouvert)), saisi = $derived(salaireSaisi(ouvert.mois));
   let actif = $state<1 | 2 | null>(null), calcul = $state(false);
   const saisir = (champ: Champ, v: Centimes | null): void => { void garder(ouvert, champ, () => ouvert.changer((m, ctx) => saisirSalaire(m, ctx, { [champ]: v }))); };
@@ -48,7 +51,7 @@
             </div>
           {/each}
         </div>
-        <ExempleFiche {actif} />
+        <ExempleFiche {actif} net={mots.netImposable.nom} indemnites={mots.indemnites.surLaFiche} />
       </div>
     {/if}
   </Carte>
