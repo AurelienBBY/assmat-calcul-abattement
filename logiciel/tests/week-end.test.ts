@@ -39,7 +39,7 @@ test("préremplir : le samedi habituel est rempli, le dimanche non ; congés pr�
 test("samedi oublié : signalé, visible dans sa semaine, et il empêche de valider", () => {
   const ctx = faire([samedi], "2026-04-02"), plein = preremplir(mois(2026, 3), ctx), trou: Mois = { ...plein, jours: plein.jours.filter((j) => j.date !== "2026-03-14") };
   assert.deepEqual(pointsACompleter(trou, ctx.enfants, null), [{ type: "jour-vide", date: "2026-03-14" }]); assert.deepEqual(etatJour(trou, D("2026-03-14"), ctx), { etat: "rien-note", attendu: true, aVenir: false }); assert.equal(etatJour(plein, D("2026-03-14"), ctx).etat, "habituel");
-  const s = etatSemaines(trou, ctx).find((x) => x.lundi === "2026-03-09"); assert.ok(s?.dates.includes(D("2026-03-14"))); assert.equal(s.points.length, 1); assert.ok(!s.dates.includes(D("2026-03-15")));
+  const s = etatSemaines(trou, ctx).find((x) => x.lundi === "2026-03-09"); assert.ok(s); assert.ok(s.dates.includes(D("2026-03-14"))); assert.equal(s.points.length, 1); assert.ok(!s.dates.includes(D("2026-03-15")));
   assert.equal(relireSemaine(trou, ctx, D("2026-03-09")).etat, "a-completer"); assert.equal(validerPresences(trou, ctx).etat, "refuse"); assert.equal(validerPresences(plein, ctx).etat, "validees");
   let m = plein; for (const x of etatSemaines(plein, ctx)) { const r = relireSemaine(m, ctx, x.lundi); assert.ok(r.etat === "relue"); m = r.mois; } assert.equal(m.presencesValidees, true);
 });

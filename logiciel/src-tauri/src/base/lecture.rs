@@ -2,6 +2,8 @@ use std::collections::HashMap;
 use std::hash::Hash;
 
 use rusqlite::{Connection, OptionalExtension, Row};
+use serde::Deserialize;
+use serde_json::Value;
 
 use super::modele::*;
 use super::{Base, Erreur, Resultat};
@@ -47,8 +49,8 @@ impl Base {
         dossier(&self.cx)
     }
 
-    /// `None` : aucune reprise, ou base d'un ancien modèle ; toute différence est alors à décider.
-    pub fn lire_base_reprise(&self) -> Resultat<Option<Dossier>> {
+    /// Telle qu'elle a été écrite, peut-être par une version plus ancienne. `None` : aucune reprise.
+    pub fn lire_base_reprise(&self) -> Resultat<Option<Value>> {
         base_reprise(&self.cx)
     }
 
@@ -73,7 +75,7 @@ pub(super) fn photos_reprises(cx: &Connection) -> Resultat<Vec<PhotoReprise>> {
     )
 }
 
-pub(super) fn base_reprise(cx: &Connection) -> Resultat<Option<Dossier>> {
+pub(super) fn base_reprise(cx: &Connection) -> Resultat<Option<Value>> {
     let Some(texte) = cx
         .query_row("SELECT base FROM reprise", [], |l| l.get::<_, String>(0))
         .optional()?
@@ -81,30 +83,39 @@ pub(super) fn base_reprise(cx: &Connection) -> Resultat<Option<Dossier>> {
         return Ok(None);
     };
     let illisible = |_| Erreur::abime("base de reprise illisible");
-    let v: serde_json::Value = serde_json::from_str(&texte).map_err(illisible)?;
-    if v["version"]
-        .as_u64()
-        .is_some_and(|n| n < u64::from(VERSION_DONNEES))
-    {
-        return Ok(None);
+    let v: Value = serde_json::from_str(&texte).map_err(illisible)?;
+    if v["version"] == 1 {
+        DossierVersion1::deserialize(&v).map_err(illisible)?;
+    } else {
+        Dossier::deserialize(&v).map_err(illisible)?;
     }
-    serde_json::from_value(v).map(Some).map_err(illisible)
+    Ok(Some(v))
 }
 
 pub(super) fn dossier(cx: &Connection) -> Resultat<Dossier> {
-    let (prenom, nom, employeur) =
-        cx.query_row("SELECT prenom, nom, employeur FROM assistante", [], |l| {
-            Ok((l.get(0)?, l.get(1)?, l.get(2)?))
-        })?;
+    let (prenom, nom, employeur, fiche_employeur) = cx.query_row(
+        "SELECT prenom, nom, employeur, employeur_fiche, employeur_type, employeur_indemnites FROM assistante",
+        [],
+        |l| {
+            let fiche = Employeur {
+                fiche: l.get(3)?,
+                type_: l.get(4)?,
+                indemnites: l.get(5)?,
+            };
+            Ok((l.get(0)?, l.get(1)?, l.get(2)?, fiche))
+        },
+    )?;
     let reglages = cx.query_row(
-        "SELECT taille_texte, animations, vue_saisie, chercher_mises_a_jour FROM reglages",
+        "SELECT taille_texte, animations, vue_saisie, declarant, enfants_max, chercher_mises_a_jour FROM reglages",
         [],
         |l| {
             Ok(Reglages {
                 taille_texte: l.get(0)?,
                 animations: l.get(1)?,
                 vue_saisie: l.get(2)?,
-                chercher_mises_a_jour: l.get(3)?,
+                declarant: l.get(3)?,
+                enfants_max: l.get(4)?,
+                chercher_mises_a_jour: l.get(5)?,
             })
         },
     )?;
@@ -113,6 +124,7 @@ pub(super) fn dossier(cx: &Connection) -> Resultat<Dossier> {
         prenom,
         nom,
         employeur,
+        fiche_employeur,
         enfants: enfants(cx)?,
         absences: liste(
             cx,
@@ -141,6 +153,29 @@ pub(super) fn dossier(cx: &Connection) -> Resultat<Dossier> {
         reglages,
         annees: annees(cx)?,
         mois: mois(cx)?,
+        modules: liste(
+            cx,
+            "SELECT id, actif, reglages FROM module ORDER BY rang",
+            |l| {
+                Ok(ModuleRegle {
+                    id: l.get(0)?,
+                    actif: l.get(1)?,
+                    reglages: l.get(2)?,
+                })
+            },
+        )?,
+        donnees_modules: liste(
+            cx,
+            "SELECT module, cle, valeur, modifie_le FROM module_donnee ORDER BY rang",
+            |l| {
+                Ok(DonneeModule {
+                    module: l.get(0)?,
+                    cle: l.get(1)?,
+                    valeur: l.get(2)?,
+                    modifie_le: l.get(3)?,
+                })
+            },
+        )?,
     })
 }
 

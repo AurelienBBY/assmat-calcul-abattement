@@ -235,11 +235,26 @@ export const EXIGENCES: readonly { readonly nom: string; readonly verifier: (s: 
     const d = dossierInvente(56); await s.remplacerDossier(d); await refuse(s.repartirDeZero(), "autre"); assert.deepEqual(await s.lireDossier(), d);
   } },
 
+  { nom: "modules, employeur et réglages non valables : refusés, rien ne change", verifier: async (s) => {
+    const long = "é".repeat(BORNES.json - 2), d: Dossier = { ...dossierVide(), modules: [{ id: "x".repeat(BORNES.identifiant), actif: true, reglages: profond(BORNES.jsonNiveaux) }], donneesModules: [{ module: "m", cle: "\\ud800 en toutes lettres", valeur: "\\ud800", modifieLe: LE }] };
+    await s.remplacerDossier(d); assert.deepEqual(await s.lireDossier(), d, "les limites elles-mêmes sont acceptées");
+    const module: ModuleRegle = { id: "m", actif: true, reglages: null }, donnee: DonneeModule = { module: "m", cle: "c", valeur: 1, modifieLe: LE }, faux = "\ud83d", mauvais: unknown[] = [profond(BORNES.jsonNiveaux + 1), faux, { [faux]: 1 }, [NaN], { a: undefined }, undefined];
+    const modules: unknown[] = [{ ...module, id: "" }, { ...module, id: "x".repeat(101) }, { ...module, actif: 1 }, ...mauvais.map((reglages) => ({ ...module, reglages }))], donnees: unknown[] = [{ ...donnee, module: "" }, { ...donnee, cle: "" }, { ...donnee, cle: "x".repeat(101) }, { ...donnee, modifieLe: "" }, ...mauvais.map((valeur) => ({ ...donnee, valeur }))];
+    for (const x of modules as ModuleRegle[]) { await refuse(s.ecrireModules([module, x]), "autre"); await refuse(s.remplacerDossier({ ...d, modules: [x] }), "autre"); }
+    for (const x of donnees as DonneeModule[]) { await refuse(s.ecrireDonneeModule(x), "autre"); await refuse(s.remplacerDossier({ ...d, donneesModules: [x] }), "autre"); }
+    await refuse(s.ecrireModules([module, module]), "autre");
+    for (const x of [{ fiche: "" }, { type: "mairie" }, { type: undefined }, { indemnites: null }, { indemnites: "peut-être" }]) await refuse(s.ecrireEmployeur({ ...d.ficheEmployeur, ...x } as Employeur), "autre");
+    for (const x of [{ vueSaisie: "" }, { vueSaisie: "x".repeat(101) }, { declarant: 3 }, { declarant: "1" }, { enfantsMax: 0 }, { enfantsMax: 13 }, { enfantsMax: 2.5 }, { animations: 1 }, { chercherMisesAJour: null }, { tailleTexte: "petite" }]) await refuse(s.ecrireReglages({ ...d.reglages, ...x } as Reglages), "autre");
+    for (const x of [{ modules: [module, module] }, { donneesModules: [donnee, donnee] }, { donneesModules: [{ ...donnee, valeur: null }] }]) await refuse(s.remplacerDossier({ ...d, ...x }), "autre");
+    assert.deepEqual(await s.lireDossier(), d);
+    await s.ecrireDonneeModule({ ...donnee, valeur: long }); await refuse(s.ecrireDonneeModule({ ...donnee, valeur: `${long}é` }), "autre"); assert.equal((await s.lireDossier()).donneesModules[1]?.valeur, long);
+  } },
+
   { nom: "données non valables : refusées en bloc", verifier: async (s) => {
     const D = (t: string) => t as DateIso, C = (n: number) => n as Centimes, M = (n: number) => n as Minutes, long = "é".repeat(BORNES.texte), e = { ...enfantSimple("e", long), ancienId: "x".repeat(BORNES.identifiant) }, max = C(BORNES.montant[1]);
     const jour = (date: string, plus: Partial<Jour> = {}): Jour => ({ date: D(date), sansAccueil: null, confirme: false, presences: [], reunions: [], ...plus });
     const m = moisSimple(2026, 2, { netImposable: max, jours: [jour("2026-02-02", { presences: [{ qui: { type: "enfant", enfant: e.id }, absent: false, creneaux: [{ arrivee: M(0), depart: M(1439) }] }] })] });
-    const a = anneeSimple(2100, { smicImpose: C(1), forfaitRepas: max, rtt: { actif: true, jours: 366, du: D("2028-02-29"), au: D("2028-12-31") } }), limites: Dossier = { ...dossierVide(), modules: [{ id: "x".repeat(BORNES.identifiant), actif: true, reglages: "é".repeat(BORNES.json - 2) }], donneesModules: [{ module: "m", cle: "\\ud800 en toutes lettres", valeur: profond(BORNES.jsonNiveaux), modifieLe: LE }], reglages: { ...REGLAGES_DEPART, enfantsMax: BORNES.enfantsMax[1] }, nom: long, enfants: [e], annees: [anneeSimple(2000), a], mois: [m] };
+    const a = anneeSimple(2100, { smicImpose: C(1), forfaitRepas: max, rtt: { actif: true, jours: 366, du: D("2028-02-29"), au: D("2028-12-31") } }), limites: Dossier = { ...dossierVide(), reglages: { ...REGLAGES_DEPART, enfantsMax: BORNES.enfantsMax[1] }, nom: long, enfants: [e], annees: [anneeSimple(2000), a], mois: [m] };
     await s.remplacerDossier(limites); assert.deepEqual(await s.lireDossier(), limites, "les limites elles-mêmes sont acceptées");
     const relais = (prenom: string, ancienId: string | null): Presence => ({ qui: { type: "relais", prenom, ancienId }, absent: true, motif: "malade" }), rtt = { actif: true, jours: 1, du: D("2026-01-01"), au: D("2026-01-31") }, zero = C(0);
     const enfants: Enfant[] = [{ ...e, id: "" as Id }, { ...e, id: "x".repeat(101) as Id }, { ...e, prenom: `${long}é` }, { ...e, prenom: "\ud83d" }, { ...e, ancienId: "" }, { ...e, premierJour: D("2026-02-29") }, { ...e, dernierJour: D("") }, { ...e, modifieLe: "" }, { ...e, supprimeLe: "x".repeat(65) },
@@ -257,14 +272,7 @@ export const EXIGENCES: readonly { readonly nom: string; readonly verifier: (s: 
     for (const x of absences) await refuse(s.ecrireEnsemble({ ...bon, absences: [b, x] }), "autre");
     await refuse(s.ecrireIdentite({ prenom: "", nom: "", employeur: `${long}é` }), "autre");
     for (const x of [{ du: D("2026-01-01"), montant: zero }, { du: D("2026-1-1"), montant: C(1) }]) await refuse(s.ecrireSmicAjoutes([{ du: D("2026-01-01"), montant: C(1) }, x]), "autre");
-    const module: ModuleRegle = { id: "m", actif: true, reglages: null }, donnee: DonneeModule = { module: "m", cle: "c", valeur: 1, modifieLe: LE }, faux = "\ud83d", mauvais: unknown[] = ["x".repeat(BORNES.json - 1), profond(BORNES.jsonNiveaux + 1), faux, { [faux]: 1 }, [NaN], { a: undefined }, undefined];
-    const modules: unknown[] = [{ ...module, id: "" }, { ...module, id: "x".repeat(101) }, { ...module, actif: 1 }, ...mauvais.map((reglages) => ({ ...module, reglages }))], donnees: unknown[] = [{ ...donnee, module: "" }, { ...donnee, cle: "" }, { ...donnee, cle: "x".repeat(101) }, { ...donnee, modifieLe: "" }, ...mauvais.map((valeur) => ({ ...donnee, valeur }))];
-    for (const x of modules as ModuleRegle[]) { await refuse(s.ecrireModules([module, x]), "autre"); await refuse(s.remplacerDossier({ ...limites, modules: [x] }), "autre"); }
-    for (const x of donnees as DonneeModule[]) { await refuse(s.ecrireDonneeModule(x), "autre"); await refuse(s.remplacerDossier({ ...limites, donneesModules: [x] }), "autre"); }
-    await refuse(s.ecrireModules([module, module]), "autre");
-    for (const x of [{ fiche: "" }, { type: "mairie" }, { type: undefined }, { indemnites: null }, { indemnites: "peut-être" }]) await refuse(s.ecrireEmployeur({ ...limites.ficheEmployeur, ...x } as Employeur), "autre");
-    for (const x of [{ vueSaisie: "" }, { vueSaisie: "x".repeat(101) }, { declarant: 3 }, { declarant: "1" }, { enfantsMax: 0 }, { enfantsMax: 13 }, { enfantsMax: 2.5 }, { animations: 1 }, { chercherMisesAJour: null }, { tailleTexte: "petite" }]) await refuse(s.ecrireReglages({ ...limites.reglages, ...x } as Reglages), "autre");
-    for (const x of [{ modules: [module, module] }, { donneesModules: [donnee, donnee] }, { donneesModules: [{ ...donnee, valeur: null }] }, { enfants: [e, e] }, { annees: [a, a] }, { mois: [m, m] }, { absences: [b, b] }, { enfants: [] }, { version: 0 }]) await refuse(s.remplacerDossier({ ...limites, prenom: "faux", ...x }), "autre");
+    for (const x of [{ enfants: [e, e] }, { annees: [a, a] }, { mois: [m, m] }, { absences: [b, b] }, { enfants: [] }, { version: 0 }]) await refuse(s.remplacerDossier({ ...limites, prenom: "faux", ...x }), "autre");
     await refuse(s.remplacerDossier({ ...limites, version: VERSION_DONNEES + 1 }), "version-recente");
     const p = photoInventee("image/jpeg", 10, 0);
     await refuse(s.ecrirePhoto(2026, 13, "recto", p, LE), "autre"); await refuse(s.ecrirePhoto(1999, 1, "recto", p, LE), "autre"); await refuse(s.ecrirePhoto(2026, 1, "recto", p, ""), "autre");
