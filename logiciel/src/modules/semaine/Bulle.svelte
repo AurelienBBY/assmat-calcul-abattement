@@ -1,8 +1,8 @@
 <script lang="ts">
   /** Heure à côté de la poignée : pendant le geste, puis avec − et + pour ajuster à la minute. */
-  import { duree as ecrireDuree, heure } from "../../formats.ts";
-  import type { Minutes } from "../../../core/types.ts";
-  import { tirage } from "../jour/tirage.svelte.ts";
+  import { duree as ecrireDuree, heure } from "../../ui/formats.ts";
+  import type { Minutes } from "../../core/types.ts";
+  import { tirage } from "../../ui/saisie/jour/tirage.svelte.ts";
 
   interface Props {
     nom: string;

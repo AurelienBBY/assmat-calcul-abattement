@@ -1,6 +1,6 @@
 <script lang="ts">
   /** Jouée en entier dans le vrai ancien outil par tests-ui/lot9-ancien-outil.test.ts : garder les deux d'accord. */
-  import { Repliable } from "../../composants/index.ts";
+  import { Repliable } from "../../../ui/composants/index.ts";
 </script>
 
 <div class="aide">

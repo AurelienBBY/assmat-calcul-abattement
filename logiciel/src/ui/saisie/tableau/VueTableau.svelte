@@ -14,7 +14,7 @@
   import FicheJour from "../jour/FicheJour.svelte";
   import type { MoisOuvert } from "../ouvert.svelte.ts";
   import { secondClic } from "./clic.ts";
-  import { avecWeekend, motsPonctuel } from "../../situations.ts";
+  import { motsPonctuel } from "../../../employeurs/mots.ts";
   import CaseSaisie from "./CaseSaisie.svelte";
   import { figer } from "./figer.svelte.ts";
   import FinPresences from "./FinPresences.svelte";
@@ -29,7 +29,7 @@
   const R_JOUR = 0, R_MATERNELLE = 1, R_ENFANTS = 2, R_MODULES = 800, R_REMPLIR = 901;
 
   const mois = $derived(ouvert.mois), enfants = $derived(ouvert.etat.dossier.enfants), aujourdhui = $derived(ouvert.ctx.aujourdhui), verrou = $derived(ouvert.verrou);
-  const weekends = $derived(avecWeekend(ouvert.etat.dossier)), duMois = $derived(datesDuMois(ouvert.annee, ouvert.numero)), dates = $derived(joursMontres(mois, duMois, enfants, weekends, ouvert.jour));
+  const weekends = $derived(ouvert.etat.modules.permet("week-end")), duMois = $derived(datesDuMois(ouvert.annee, ouvert.numero)), dates = $derived(joursMontres(mois, duMois, enfants, weekends, ouvert.etat.modules.aUnHoraire, ouvert.jour));
   /** Même borne que l'en-tête : la journée en cours et les suivantes ne sont pas des oublis. */
   const limite = $derived(aujourdhui);
   const points = $derived(verrou ? [] : pointsACompleter(mois, enfants, limite));
@@ -50,6 +50,9 @@
   const entier = $derived(plage === "mois");
   const nombre = (p: Plage): string => { const n = new Set(liste.valeur.filter((x) => moitie(x.date) === p).map((x) => x.date)).size; return n ? ` · ${n} à compléter` : ""; };
   const plages = $derived([{ valeur: "debut" as const, texte: `1–15${nombre("debut")}` }, { valeur: "fin" as const, texte: `16–${duMois.length}${nombre("fin")}` }, { valeur: "mois" as const, texte: "Mois entier" }]);
+
+  /** Début de semaine : un trait à gauche, sauf en première colonne. */
+  const lundi = (c: Colonne): boolean => jourSemaine(c.date) === 0 && c !== colonnes[0];
 
   let zone: HTMLElement | undefined = $state(), table: HTMLTableElement | undefined = $state();
   let fiche = $state(false);
@@ -152,7 +155,7 @@
   const pluriels = (x: Extract<Cellule, { genre: "fiche" }>): string => `${x.horaires.length} fois`;
 </script>
 
-{#snippet rien(c: Colonne)}<td class={c.etat === "repos" ? "repos" : c.etat === "ferie" ? "ferie" : c.etat === "sans-accueil" ? "absente" : c.etat === "a-remplir" && c.aCompleter ? "oubli" : ""}></td>{/snippet}
+{#snippet rien(c: Colonne)}<td class={[c.etat === "repos" ? "repos" : c.etat === "ferie" ? "ferie" : c.etat === "sans-accueil" ? "absente" : c.etat === "a-remplir" && c.aCompleter ? "oubli" : "", { lundi: lundi(c) }]}></td>{/snippet}
 
 {#if !mois.jours.length}<MoisVide {ouvert} />{:else}
 <div class="vue" bind:this={zone}>
@@ -166,7 +169,7 @@
         <tr>
           <td colspan="2" class="coin"></td>
           {#each colonnes as c (c.date)}
-            <th scope="col" class={{ lundi: jourSemaine(c.date) === 0, alerte: c.aCompleter, repos: c.etat === "repos", choisi: ouvert.jour === c.date }}>
+            <th scope="col" class={{ lundi: lundi(c), alerte: c.aCompleter, repos: c.etat === "repos", choisi: ouvert.jour === c.date }}>
               {#if c.etat === "repos"}<span class="petit">{c.numero}</span>
               {:else}
                 {const etat = $derived(etatEnMots(c))}
@@ -183,9 +186,9 @@
           <th scope="row" colspan="2" class="nom">{entier ? "Ass. mat." : "Ass. maternelle"}</th>
           {#each colonnes as c (c.date)}
             {#if c.etat === "repos"}{@render rien(c)}
-            {:else if c.etat === "ferie"}<td class="ferie"><small class="pastille">Férié</small></td>
+            {:else if c.etat === "ferie"}<td class={["ferie", { lundi: lundi(c) }]}><small class="pastille">Férié</small></td>
             {:else}
-              <td class={{ absente: c.motif, oubli: c.etat === "a-remplir" && c.aCompleter }}>
+              <td class={{ lundi: lundi(c), absente: c.motif, oubli: c.etat === "a-remplir" && c.aCompleter }}>
                 {#if verrou}{#if c.motif}<b class="pastille">{MOTIFS[c.motif].code}</b>{/if}
                 {:else}
                   {const nom = $derived(`Absence de l'assistante maternelle, ${dateLongue(c.date)}`)}
@@ -203,14 +206,14 @@
         <tbody class="enfant" style:--k={l.couleur}>
           {#each CHAMPS as champ, j (champ)}
             <tr class={{ fin: j === 1 }}>
-              {#if j === 0}<th scope="rowgroup" rowspan="2" class="nom fin"><span>{l.nom}</span>{#if !l.enfant}<small>{motsPonctuel(ouvert.etat.dossier).court}</small>{/if}</th>{/if}
+              {#if j === 0}<th scope="rowgroup" rowspan="2" class="nom fin"><span>{l.nom}</span>{#if !l.enfant}<small>{motsPonctuel(ouvert.etat.dossier.ficheEmployeur).court}</small>{/if}</th>{/if}
               <th scope="row" class="champ">{champ === "arrivee" ? "Arrivée" : "Départ"}</th>
               {#each colonnes as c (c.date)}
                 {const x = $derived(celluleDe(c, l))}
                 {#if c.etat !== "ouvert"}{@render rien(c)}
                 {:else if x.genre === "fiche"}
                   {#if j === 0}
-                    <td rowspan="2" class={["fin", { manque: x.manque, modifie: !x.manque }]}>
+                    <td rowspan="2" class={["fin", { lundi: lundi(c), manque: x.manque, modifie: !x.manque }]}>
                       <button type="button" class="plusieurs" tabindex="-1" data-rang={R_ENFANTS + i * 2} data-date={c.date} data-etape="true" aria-label={`${l.nom}, ${dateLongue(c.date)} : ${x.horaires.join(", ")}${x.manque ? ", à compléter" : ""}. Ouvrir la journée`} onclick={() => ouvrirFiche(c.date)}>
                         {#if entier}{pluriels(x)}{:else}{#each x.horaires as t, n (n)}<span>{t}</span>{/each}{/if}
                       </button>
@@ -218,7 +221,7 @@
                   {/if}
                 {:else}
                   {const v = $derived(x.motif ? (j === 0 ? x.motif : null) : x[champ])}
-                  <td class={{ "enfant-absent": x.motif, manque: x.manque[champ], modifie: !x.motif && !x.manque[champ] && x.modifie[champ] }} title={x.motif ? `${l.nom} : ${MOTIFS_ENFANT[x.motif].nom}` : undefined}>
+                  <td class={{ lundi: lundi(c), "enfant-absent": x.motif, manque: x.manque[champ], modifie: !x.motif && !x.manque[champ] && x.modifie[champ] }} title={x.motif ? `${l.nom} : ${MOTIFS_ENFANT[x.motif].nom}` : undefined}>
                     {#if verrou}{v === null ? "" : montrer(v)}
                     {:else}
                       {const nom = $derived(`${l.nom}, ${dateLongue(c.date)}, ${champ === "arrivee" ? "arrivée" : "départ"}`)}
@@ -240,7 +243,7 @@
               {const note = $derived(jourDu(mois, c.date))} {const l = $derived(note ? h.lire(note) : [])}
               {#if c.etat !== "ouvert"}{@render rien(c)}
               {:else}
-                <td class={{ manque: c.date < limite && l.some(defautDe) }}>
+                <td class={{ lundi: lundi(c), manque: c.date < limite && l.some(defautDe) }}>
                   {#if l.length}<button type="button" class="plusieurs" tabindex="-1" data-rang={R_MODULES + k} data-date={c.date} aria-label={`${h.nom}, ${dateLongue(c.date)} : ${l.map(texteCreneau).join(", ")}. Ouvrir la journée`} onclick={() => ouvrirFiche(c.date)}>{#if entier}{l.length} fois{:else}{#each l as t, n (n)}<span>{texteCreneau(t)}</span>{/each}{/if}</button>
                   {:else if !verrou}<button type="button" class="plus" tabindex="-1" data-rang={R_MODULES + k} data-date={c.date} title={h.phrases.ajouter} aria-label={`${h.phrases.ajouter}, ${dateLongue(c.date)}`} onclick={() => ouvrirFiche(c.date)}><Icone nom="plus" /></button>{/if}
                 </td>
@@ -249,14 +252,14 @@
           </tr>
         {/each}
         {#each notes as x (x.id)}
-          <tr><th scope="row" colspan="2" class="nom">{x.titre}</th>{#each colonnes as c (c.date)}{const t = $derived(x.notes.get(c.date)?.court)}{#if t}<td><b>{t}</b></td>{:else}{@render rien(c)}{/if}{/each}</tr>
+          <tr><th scope="row" colspan="2" class="nom">{x.titre}</th>{#each colonnes as c (c.date)}{const t = $derived(x.notes.get(c.date)?.court)}{#if t}<td class={{ lundi: lundi(c) }}><b>{t}</b></td>{:else}{@render rien(c)}{/if}{/each}</tr>
         {/each}
         {#if aRemplir}
           <tr>
             <th scope="row" colspan="2" class="nom">Rien de noté</th>
             {#each colonnes as c (c.date)}
               {#if c.etat === "a-remplir"}
-                <td class={{ oubli: c.aCompleter }}><button type="button" class="remplir" tabindex="-1" data-rang={R_REMPLIR} data-date={c.date} data-etape="true" title="Appliquer l'horaire habituel" aria-label={`Remplir avec l'horaire habituel, ${dateLongue(c.date)}`} onclick={() => { void remplir(c.date); }}>{#if entier}<Icone nom="plus" />{:else}Remplir{/if}</button></td>
+                <td class={{ lundi: lundi(c), oubli: c.aCompleter }}><button type="button" class="remplir" tabindex="-1" data-rang={R_REMPLIR} data-date={c.date} data-etape="true" title="Appliquer l'horaire habituel" aria-label={`Remplir avec l'horaire habituel, ${dateLongue(c.date)}`} onclick={() => { void remplir(c.date); }}>{#if entier}<Icone nom="plus" />{:else}Remplir{/if}</button></td>
               {:else}{@render rien(c)}{/if}
             {/each}
           </tr>
@@ -321,8 +324,8 @@
 
   thead button{ display: grid; place-content: center; width: 100%; height: 100%; padding: 0; border: 0; background: transparent; line-height: 1.15; }
   thead small{ color: var(--doux); font-size: var(--t-note); font-weight: 500; }
-  /* Le week-end n'est pas toujours montré : ce trait sépare les semaines. */
-  thead .lundi:not(.alerte){ box-shadow: inset 2px 0 0 var(--trait-champ); }
+  /* Le week-end n'est pas toujours montré : ce trait sépare les semaines, sur toute la hauteur. */
+  :is(th, td).lundi{ border-left: 2px solid var(--doux); }
   thead .alerte{ box-shadow: inset 0 0 0 3px var(--alerte); }
   thead .alerte :is(small, b){ color: var(--alerte); }
   button:hover{ background: var(--survol); }

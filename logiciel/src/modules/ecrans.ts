@@ -65,7 +65,14 @@ export interface NotesModule {
   readonly du: (ouvert: MoisOuvert) => ReadonlyMap<DateIso, Note>;
 }
 
+/**
+ * Écrans de la base qu'une situation ouvre : ils servent au calcul, donc restent dans la base, mais ne se montrent qu'avec elle.
+ * La base demande `etat.modules.permet("week-end")`, sans savoir quel module répond.
+ */
+export type Permission = "week-end" | "salaire-majore" | "repas-fournis" | "relais";
+
 export type EcransModule = { readonly [K in keyof Endroits]?: Component<Endroits[K]> } & {
+  readonly permet?: readonly Permission[];
   readonly vue?: VueModule;
   readonly horaires?: HorairesModule;
   readonly notes?: NotesModule;

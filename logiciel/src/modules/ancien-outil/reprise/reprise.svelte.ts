@@ -7,10 +7,10 @@ import { anneesADemander, appliquer, comparer, planifier, sansDouteDeclaree, typ
 import { estDeclaree, vivants } from "../../../core/contexte.ts";
 import type { Dossier } from "../../../core/modele.ts";
 import { ErreurStockage, type PhotoReprise } from "../../../stockage/contrat.ts";
-import type { Etat } from "../../etat.svelte.ts";
-import { PhotoRefusee, preparer } from "../../photo.ts";
-import { pluriel } from "../../formats.ts";
-import { lirePhoto, lireStockage, phraseErreur, toutEcrire } from "../outils.ts";
+import type { Etat } from "../../../ui/etat.svelte.ts";
+import { PhotoRefusee, preparer } from "../../../ui/photo.ts";
+import { pluriel } from "../../../ui/formats.ts";
+import { lirePhoto, lireStockage, phraseErreur, toutEcrire } from "../../../ui/copies/outils.ts";
 
 export type EtapeReprise = "fichiers" | "declarees" | "ecarts" | "comparaison" | "resultat";
 /** Un fichier de photos d'une année pleine pèse une dizaine de mégaoctets. */

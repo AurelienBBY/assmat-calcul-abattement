@@ -1,11 +1,11 @@
 <script lang="ts">
   /** Reprise de l'ancien outil, en quelques étapes. Rien n'est écrit avant la confirmation. */
   import { tick, untrack } from "svelte";
-  import { Bouton, Case, Fenetre } from "../composants/index.ts";
-  import type { Etat } from "../etat.svelte.ts";
+  import { Bouton, Case, Fenetre } from "../../ui/composants/index.ts";
+  import type { Etat } from "../../ui/etat.svelte.ts";
   import { photosManquantes } from "../../bascule/photos.ts";
-  import { pluriel } from "../formats.ts";
-  import { lireStockage } from "./outils.ts";
+  import { pluriel } from "../../ui/formats.ts";
+  import { lireStockage } from "../../ui/copies/outils.ts";
   import Comparaison from "./reprise/Comparaison.svelte";
   import Ecarts from "./reprise/Ecarts.svelte";
   import Fichiers from "./reprise/Fichiers.svelte";

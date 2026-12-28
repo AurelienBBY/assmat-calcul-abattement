@@ -10,7 +10,7 @@ import { BORNES } from "../../stockage/contrat.ts";
 import type { CleEtape, EtatEtiquette, MoisBarre } from "../composants/index.ts";
 import type { Etat } from "../etat.svelte.ts";
 import { nomMois } from "../formats.ts";
-import { motsPonctuel } from "../situations.ts";
+import { motsPonctuel } from "../../employeurs/mots.ts";
 
 export const DOUZE = Array.from({ length: 12 }, (_, i) => i + 1);
 export const anneeEnCours = (etat: Etat): number => Number(etat.contexte.aujourdhui.slice(0, 4));
@@ -88,7 +88,7 @@ export function moisSansActivite(etat: Etat, annee: number): Mois[] {
 }
 
 export function nomDe(etat: Etat, q: Beneficiaire): string {
-  if (q.type === "relais") { const m = motsPonctuel(etat.dossier); return q.prenom ? `${q.prenom} (${m.court})` : `${m.titre} sans prénom`; }
+  if (q.type === "relais") { const m = motsPonctuel(etat.dossier.ficheEmployeur); return q.prenom ? `${q.prenom} (${m.court})` : `${m.titre} sans prénom`; }
   return enfantParId(etat.dossier.enfants, q.enfant)?.prenom || "Enfant sans prénom";
 }
 /** « janvier », « janvier et mars », « janvier à août », « janvier, mars à mai et août » */

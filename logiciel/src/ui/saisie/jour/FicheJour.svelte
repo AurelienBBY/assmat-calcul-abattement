@@ -18,14 +18,15 @@
   import CarteEnfant from "./CarteEnfant.svelte";
   import { suivreCles } from "./cles.ts";
   import { bouleverser } from "./clics.ts";
-  import { avecPonctuel, motsPonctuel } from "../../situations.ts";
+  import { motsPonctuel } from "../../../employeurs/mots.ts";
   import Heures from "./Heures.svelte";
+  import { semainesAffichees } from "./semaines.ts";
   import { arrets, aUnArret, couleurEnfant, datesDuMoisOuvert, etatAffiche, lignes, MOTIFS } from "./outils.ts";
 
   /** `large` : plein écran (vue jour par jour), avec la frise horizontale. Sinon colonne de droite de la semaine. */
   const { ouvert, date, large = false }: { ouvert: MoisOuvert; date: DateIso; large?: boolean } = $props();
   const NOMS_JOURS = ["lundi", "mardi", "mercredi", "jeudi", "vendredi", "samedi", "dimanche"] as const;
-  const mots = $derived(motsPonctuel(ouvert.etat.dossier));
+  const mots = $derived(motsPonctuel(ouvert.etat.dossier.ficheEmployeur));
   let fiche: HTMLElement | undefined = $state();
 
   const enfants = $derived(ouvert.etat.dossier.enfants), jour = $derived(jourDu(ouvert.mois, date)), lecture = $derived(ouvert.verrou !== null);
@@ -72,7 +73,7 @@
     if (!peutQuitter(fiche)) return; // l'erreur vient d'apparaître : Tab mène à « Annuler la frappe »
     const sens = e.shiftKey ? -1 : 1, liste = arrets(fiche), ici = liste.findIndex((x) => arret.contains(x)), suivant = ici < 0 ? undefined : liste[ici + sens];
     if (suivant) { e.preventDefault(); suivant.focus(); return; }
-    const dansSemaine = large ? dates : ouvert.semaines.find((s) => s.dates.includes(date))?.dates ?? [];
+    const dansSemaine = large ? dates : semainesAffichees(ouvert).find((s) => s.dates.includes(date))?.dates ?? [];
     const voisin = sens > 0 ? dansSemaine.find((d) => d > date && aUnArret(ouvert, d)) : dansSemaine.findLast((d) => d < date && aUnArret(ouvert, d));
     // Plus de jour : le foyer sort de la fiche, comme si elle finissait ici.
     if (!voisin) { fiche.querySelector<HTMLElement>(`[data-bout="${sens}"]`)?.focus({ preventScroll: true }); return; }
@@ -170,7 +171,7 @@
     {/if}
     {#if !lecture && jour?.sansAccueil == null}
       <div class="ajouts">
-        <div role="group" aria-label="Ajouter à cette journée"><span aria-hidden="true">Ajouter</span>{#each horaires as h (h.id)}<Bouton onclick={() => ajouterHoraire(h)}>{h.nom}</Bouton>{/each}{#if avecPonctuel(ouvert.etat.dossier)}<Bouton onclick={relais}>{mots.bouton}</Bouton>{/if}</div>
+        <div role="group" aria-label="Ajouter à cette journée"><span aria-hidden="true">Ajouter</span>{#each horaires as h (h.id)}<Bouton onclick={() => ajouterHoraire(h)}>{h.nom}</Bouton>{/each}{#if ouvert.etat.modules.permet("relais")}<Bouton onclick={relais}>{mots.bouton}</Bouton>{/if}</div>
         {#if accueil || !ferie}
           <div role="group" aria-label="Pas d'accueil ce jour-là"><span aria-hidden="true">Pas d'accueil</span>{#each motifs as [m, t] (m)}<Bouton onclick={() => sansAccueil(m)}>{t}</Bouton>{/each}</div>
         {/if}

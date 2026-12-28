@@ -9,7 +9,7 @@ import type { HorairesModule } from "../../../modules/ecrans.ts";
 import { ecransDe } from "../../../modules/registre.ts";
 import { dateLongue, heure } from "../../formats.ts";
 import type { MoisOuvert } from "../ouvert.svelte.ts";
-import { semainesAffichees } from "../semaine/jours.ts";
+import { semainesAffichees } from "./semaines.ts";
 
 export const MOTIFS: Record<MotifSansAccueil, string> = { conges: "Congés", arret: "Arrêt maladie", formation: "Formation", rtt: "RTT", autre: "Autre absence", inconnu: "Absence" };
 export const ABSENT: Record<MotifEnfant, string> = { malade: "malade", conges: "en congé", autre: "absence", inconnu: "absence" };

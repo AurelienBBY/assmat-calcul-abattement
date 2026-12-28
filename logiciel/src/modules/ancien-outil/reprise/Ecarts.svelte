@@ -1,7 +1,7 @@
 <script lang="ts">
-  import { Bouton, Segment } from "../../composants/index.ts";
-  import type { Etat } from "../../etat.svelte.ts";
-  import { majuscule, moisAnnee } from "../../formats.ts";
+  import { Bouton, Segment } from "../../../ui/composants/index.ts";
+  import type { Etat } from "../../../ui/etat.svelte.ts";
+  import { majuscule, moisAnnee } from "../../../ui/formats.ts";
   import { ecrire, type EcartEcrit } from "./ecarts.ts";
   import type { RepriseEnCours } from "./reprise.svelte.ts";
   const { r, etat }: { r: RepriseEnCours; etat: Etat } = $props();

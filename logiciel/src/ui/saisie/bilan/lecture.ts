@@ -7,7 +7,7 @@ import { etapeMois, montantInhabituel, moisEnCours, nombreDeJours, pointsAComple
 import { smicAVerifier } from "../../../core/smic.ts";
 import type { Centimes, DateIso } from "../../../core/types.ts";
 import type { MoisBarre } from "../../composants/index.ts";
-import { motsPonctuel } from "../../situations.ts";
+import { motsPonctuel } from "../../../employeurs/mots.ts";
 import type { MoisOuvert } from "../ouvert.svelte.ts";
 
 export const bilanDe = (o: MoisOuvert): BilanMois => bilanMois(o.mois, o.reglages, o.etat.dossier.enfants, o.bareme, o.etat.dossier.ficheEmployeur);
@@ -37,7 +37,7 @@ export function periodesSmic(o: MoisOuvert): PeriodeSmic[] {
 }
 
 export function nomDe(o: MoisOuvert, q: Beneficiaire): string {
-  if (q.type === "relais") { const m = motsPonctuel(o.etat.dossier); return q.prenom ? `${q.prenom} (${m.court})` : `${m.titre} sans prénom`; }
+  if (q.type === "relais") { const m = motsPonctuel(o.etat.dossier.ficheEmployeur); return q.prenom ? `${q.prenom} (${m.court})` : `${m.titre} sans prénom`; }
   return enfantParId(o.etat.dossier.enfants, q.enfant)?.prenom || "Enfant sans prénom";
 }
 

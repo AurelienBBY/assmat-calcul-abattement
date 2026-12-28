@@ -75,8 +75,8 @@ const remplis = (l: readonly Creneau[]): readonly Creneau[] => { const r = l.fil
 const cleDe = (p: Presence): string => (p.qui.type === "enfant" ? p.qui.enfant : `relais:${p.qui.prenom.trim().toLowerCase()}`);
 
 /** Jours du mois à montrer. Samedi et dimanche : avec le module « week-end » (`tous`), ou s'ils sont saisis, attendus ou choisis. */
-export const joursMontres = (mois: Mois, dates: readonly DateIso[], enfants: readonly Enfant[], tous: boolean, choisi: DateIso | null): DateIso[] =>
-  dates.filter((d) => tous || !estWeekend(d) || d === choisi || jourDu(mois, d) !== null || weekendAttendu(d, enfants));
+export const joursMontres = (mois: Mois, dates: readonly DateIso[], enfants: readonly Enfant[], tous: boolean, aUnHoraire: (j: Jour) => boolean, choisi: DateIso | null): DateIso[] =>
+  dates.filter((d) => { const j = jourDu(mois, d); return tous || !estWeekend(d) || d === choisi || (j !== null && (!sansPersonne(j) || aUnHoraire(j))) || weekendAttendu(d, enfants); });
 
 /** Lignes de tout le mois, pour qu'elles ne changent pas d'une moitié à l'autre. `gardes` : relais vidés de leur dernier jour pendant la saisie. */
 export function lignes(mois: Mois, dates: readonly DateIso[], enfants: readonly Enfant[], gardes: ReadonlyMap<string, string>): Ligne[] {

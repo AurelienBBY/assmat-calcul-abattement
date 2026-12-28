@@ -6,7 +6,6 @@
   import { Bouton, Carte, ChampTexte, Icone, TitrePage, peutQuitter, type NomIcone } from "../composants/index.ts";
   import type { Etat } from "../etat.svelte.ts";
   import { dateComplete, majuscule, moisAnnee, pluriel } from "../formats.ts";
-  import { avecWeekend } from "../situations.ts";
   import ChampsEnfant from "../parametres/ChampsEnfant.svelte";
   import ChoixAffichage from "../parametres/ChoixAffichage.svelte";
   import { commenceEnfant, enfantNeuf, fauteEnfant, semaineDe, texteDates, texteSemaine, type Faute, type SaisieEnfant } from "../parametres/enfant.ts";
@@ -148,7 +147,7 @@
         {#if formulaire}
           <div class="enfant" role="group" aria-label={formulaire.rang === null ? "Enfant à ajouter" : "Enfant à modifier"}>
             <h2>{formulaire.rang !== null ? "Modifier" : b.enfants.length ? "Autre enfant" : "Premier enfant"}</h2>
-            <ChampsEnfant weekend={avecWeekend(etat.dossier)} valeur={formulaire.enfant} onchange={poserEnfant} repere={aujourdhui} {faute} />
+            <ChampsEnfant weekend={etat.modules.permet("week-end")} valeur={formulaire.enfant} onchange={poserEnfant} repere={aujourdhui} {faute} />
             <div class="rangee">
               <Bouton onclick={() => { void ajouter(); }}>{formulaire.rang === null ? "Ajouter cet enfant" : "Enregistrer"}</Bouton>
               {#if b.enCours && b.enfants.length}<Bouton genre="discret" onclick={() => { poser({ enCours: null }); faute = null; void viser(zone, "autre"); }}>Annuler</Bouton>{/if}

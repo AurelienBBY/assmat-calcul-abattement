@@ -1,6 +1,6 @@
 <script lang="ts">
-  import { Etiquette, Repliable } from "../../composants/index.ts";
-  import { majuscule, montant, nomMois, pluriel } from "../../formats.ts";
+  import { Etiquette, Repliable } from "../../../ui/composants/index.ts";
+  import { majuscule, montant, nomMois, pluriel } from "../../../ui/formats.ts";
   import type { RepriseEnCours } from "./reprise.svelte.ts";
   const { r }: { r: RepriseEnCours } = $props();
   const annees = $derived(r.comparaison), change = $derived(annees.some((a) => a.lignes.some((l) => l.nouveau !== null && l.nouveau !== l.ancien)));

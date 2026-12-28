@@ -9,6 +9,8 @@ export default decrire({
   nom: "Week-end",
   famille: "situation",
   presentation: {
+    couleur: "#ff9d86",
+    picto: '<circle cx="39" cy="36" r="17" fill="#fff"/><path d="M39 6v8M39 58v8M9 36h8M61 36h8M18 15l6 6M54 51l6 6M60 15l-6 6M24 51l-6 6" stroke="#201b2e" stroke-width="6" stroke-linecap="round"/>',
     resume: "Accueillir des enfants le samedi ou le dimanche.",
     pour: "Les accueils réguliers ou occasionnels le week-end.",
     inutile: "L'accueil du lundi au vendredi seulement. Une simple réunion un samedi n'en a pas besoin.",
@@ -25,6 +27,7 @@ export default decrire({
     ],
     sources: SOURCES
   },
+  mots: ["Samedi", "samedi"],
   reglages: SANS_REGLAGE,
   utilise: (d) => {
     const attendus = vivants(d.enfants).filter((e) => e.horaires.some((h) => [h.semaine[5], h.semaine[6]].some((c) => c && !creneauVide(c))));

@@ -32,7 +32,7 @@ test("indemnités comprises : ni demandées ni exigées ; un montant saisi compt
   assert.deepEqual(manquePourCloturer(m, comprises), []); assert.deepEqual(manquePourCloturer(m, aPart).map((x) => x.type), ["indemnites"]); assert.deepEqual([etapeMois(m, comprises), etapeMois(m, aPart)], ["a-cloturer", "salaire"]);
   assert.equal(cloturer(m, aPart).etat, "refuse"); const clos = cloturer(m, comprises); assert.ok(clos.etat === "cloture"); assert.equal(clos.mois.indemnites, null, "rien n'est écrit à la place de la personne");
   assert.deepEqual([bilanMois(m, annee(2026), comprises.enfants, B, comprises.ficheEmployeur).salaireSaisi, bilanMois(m, annee(2026), comprises.enfants, B).salaireSaisi], [true, false]);
-  const ici = (x: typeof comprises | typeof aPart) => donneesAccueil([m], x, B, []).moisAFinir.find((y) => y.annee === 2026 && y.mois === 3)?.indemnitesSaisies; assert.deepEqual([ici(comprises), ici(aPart)], [true, false]);
+  const ici = (x: typeof comprises | typeof aPart) => donneesAccueil([m], x, B).moisAFinir.find((y) => y.annee === 2026 && y.mois === 3)?.indemnitesSaisies; assert.deepEqual([ici(comprises), ici(aPart)], [true, false]);
   const avec = saisirSalaire(m, comprises, { indemnites: centimes(5000) }); assert.equal(bilanMois(avec, annee(2026), comprises.enfants, B, FICHE).recu, 185000);
 });
 

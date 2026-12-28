@@ -1,8 +1,8 @@
 <script lang="ts">
   import { nomAnnee, type FichierTrie } from "../../../bascule/fichiers.ts";
-  import { BoutonRond, Icone } from "../../composants/index.ts";
-  import { pluriel } from "../../formats.ts";
-  import { moment } from "../outils.ts";
+  import { BoutonRond, Icone } from "../../../ui/composants/index.ts";
+  import { pluriel } from "../../../ui/formats.ts";
+  import { moment } from "../../../ui/copies/outils.ts";
   import AideCopie from "./AideCopie.svelte";
   import type { RepriseEnCours } from "./reprise.svelte.ts";
   const { r }: { r: RepriseEnCours } = $props();

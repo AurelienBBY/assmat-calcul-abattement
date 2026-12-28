@@ -7,7 +7,6 @@
   import { dateComplete, de, majuscule } from "../formats.ts";
   import type { Etat } from "../etat.svelte.ts";
   import { JOURS, textePeriode, texteDates, texteHoraire, texteSemaine } from "./enfant.ts";
-  import { avecRepas, avecSalaireMajore, avecWeekend } from "../situations.ts";
   import type { Action } from "./FenetreEnfant.svelte";
   import type { Genre } from "./FenetrePeriodes.svelte";
   const { etat, enfant, onaction, onperiodes }: { etat: Etat; enfant: Enfant; onaction: (a: Action) => void; onperiodes: (g: Genre) => void } = $props();
@@ -17,10 +16,10 @@
   const enPause = $derived(actuel !== null && estCoupure(actuel));
   const avant = $derived(enfant.horaires.filter((h) => !estCoupure(h) && h !== actuel && (h.du ?? "") < (actuel?.du ?? ""))), prevus = $derived(enfant.horaires.filter((h) => h.du !== null && h.du > aujourdhui));
   const periodes = $derived([
-    { genre: "repasFournis" as const, montre: avecRepas(etat.dossier), titre: "Repas", l: enfant.repasFournis, oui: "fournis par les parents", non: "fournis par l'assistante maternelle" },
-    { genre: "salaireMajore" as const, montre: avecSalaireMajore(etat.dossier), titre: "Abattement", l: enfant.salaireMajore, oui: "majoré (4 SMIC)", non: "normal (3 SMIC)" }
+    { genre: "repasFournis" as const, montre: etat.modules.permet("repas-fournis"), titre: "Repas", l: enfant.repasFournis, oui: "fournis par les parents", non: "fournis par l'assistante maternelle" },
+    { genre: "salaireMajore" as const, montre: etat.modules.permet("salaire-majore"), titre: "Abattement", l: enfant.salaireMajore, oui: "majoré (4 SMIC)", non: "normal (3 SMIC)" }
   ].filter((p) => p.montre));
-  const nombre = $derived(avecWeekend(etat.dossier) ? 7 : 5);
+  const nombre = $derived(etat.modules.permet("week-end") ? 7 : 5);
 </script>
 
 <section class="enfant" aria-label={nom} data-enfant={enfant.id}>

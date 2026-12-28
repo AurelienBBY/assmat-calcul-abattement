@@ -12,7 +12,7 @@ import accueilPonctuel from "../src/modules/accueil-ponctuel/module.ts";
 import repasFournis from "../src/modules/repas-fournis/module.ts";
 import salaireMajore from "../src/modules/salaire-majore/module.ts";
 import weekEnd from "../src/modules/week-end/module.ts";
-import { motsPonctuel } from "../src/ui/situations.ts";
+import { motsPonctuel } from "../src/employeurs/mots.ts";
 import { monterDossier, type DossierVersion1 } from "../src/core/versions.ts";
 import { fusionner } from "../src/bascule/fusion.ts";
 import { hasard } from "./ancien.ts";
@@ -57,7 +57,7 @@ test("allumer ou éteindre une situation ne change aucun montant", () => {
 });
 
 test("le mot de l'employeur : relais au CCAS de Grenoble, ponctuel ailleurs", () => {
-  assert.equal(motsPonctuel({ ...dossierVide(), ficheEmployeur: FICHE_ANCIENNE }).titre, "Accueil relais"); for (const fiche of [null, "parents", "inconnue"]) assert.equal(motsPonctuel({ ...dossierVide(), ficheEmployeur: { ...FICHE_ANCIENNE, fiche } }).titre, "Accueil ponctuel");
+  assert.equal(motsPonctuel(FICHE_ANCIENNE).titre, "Accueil relais"); for (const fiche of [null, "parents", "inconnue"]) assert.equal(motsPonctuel({ ...FICHE_ANCIENNE, fiche }).titre, "Accueil ponctuel");
 });
 
 test("dossier de version 1 : rempli, il garde tout ; vide, il commence avec la base seule ; autre version refusée", () => {

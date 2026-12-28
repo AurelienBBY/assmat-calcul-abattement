@@ -1,31 +1,30 @@
 <script lang="ts">
   /** Une semaine d'un coup d'œil : barres à tirer, fiche du jour à côté, relecture semaine après semaine. */
   import { tick } from "svelte";
-  import { jourSemaine } from "../../../core/calendrier.ts";
-  import type { Creneau } from "../../../core/modele.ts";
-  import { nombreDeJours, pointsACompleter, relireSemaine, validerPresences, type EtatSemaine } from "../../../core/mois.ts";
-  import type { DateIso } from "../../../core/types.ts";
-  import { mouvementPermis } from "../../affichage.ts";
-  import { Bouton, peutQuitter } from "../../composants/index.ts";
-  import { pluriel } from "../../formats.ts";
-  import FicheJour from "../jour/FicheJour.svelte";
-  import { bouleverser } from "../jour/clics.ts";
-  import { arrets, creneauxDe, echelle, etatAffiche, jourAVoir, jourParDefaut, limites, poserHeure, type Bord } from "../jour/outils.ts";
-  import { tirage } from "../jour/tirage.svelte.ts";
-  import type { MessageBref } from "../../composants/index.ts";
-  import type { MoisOuvert } from "../ouvert.svelte.ts";
-  import MoisVide from "../tableau/MoisVide.svelte";
+  import { jourSemaine } from "../../core/calendrier.ts";
+  import type { Creneau } from "../../core/modele.ts";
+  import { nombreDeJours, pointsACompleter, relireSemaine, validerPresences, type EtatSemaine } from "../../core/mois.ts";
+  import type { DateIso } from "../../core/types.ts";
+  import { mouvementPermis } from "../../ui/affichage.ts";
+  import { Bouton, peutQuitter } from "../../ui/composants/index.ts";
+  import { pluriel } from "../../ui/formats.ts";
+  import FicheJour from "../../ui/saisie/jour/FicheJour.svelte";
+  import { bouleverser } from "../../ui/saisie/jour/clics.ts";
+  import { arrets, creneauxDe, echelle, etatAffiche, jourAVoir, jourParDefaut, limites, poserHeure, type Bord } from "../../ui/saisie/jour/outils.ts";
+  import { tirage } from "../../ui/saisie/jour/tirage.svelte.ts";
+  import type { MessageBref } from "../../ui/composants/index.ts";
+  import type { MoisOuvert } from "../../ui/saisie/ouvert.svelte.ts";
+  import MoisVide from "../../ui/saisie/tableau/MoisVide.svelte";
   import BarreSemaines from "./BarreSemaines.svelte";
   import ColonneJour from "./ColonneJour.svelte";
   import { enCours, periode } from "./textes.ts";
-  import { avecWeekend } from "../../situations.ts";
-  import { semainesAffichees } from "./jours.ts";
+  import { semainesAffichees } from "../../ui/saisie/jour/semaines.ts";
   import { heuresDe, tracer, type Barre } from "./trace.ts";
 
   const { ouvert }: { ouvert: MoisOuvert } = $props();
   let vue: HTMLElement | undefined = $state(), sens = $state<"avant" | "apres" | null>(null);
 
-  const semaines = $derived(semainesAffichees(ouvert)), plein = $derived(avecWeekend(ouvert.etat.dossier) ? 7 : 5);
+  const semaines = $derived(semainesAffichees(ouvert)), plein = $derived(ouvert.etat.modules.permet("week-end") ? 7 : 5);
   const jour = $derived(ouvert.jour && semaines.some((s) => s.dates.some((d) => d === ouvert.jour)) ? ouvert.jour : jourParDefaut(ouvert));
   // Fixé dès qu'il est connu : sinon il changerait tout seul au fil des corrections.
   $effect(() => { if (jour && ouvert.jour !== jour) ouvert.jour = jour; });
@@ -38,6 +37,7 @@
   const largeurs = $derived([...Array<number>(decalage).fill(1), ...jours.map((j) => Math.max(1, (j.colonnes.length + (j.aCote ? 1 : 0)) / 3)), ...Array<number>(Math.max(0, plein - jours.length - decalage)).fill(1)].map((n) => `minmax(0, ${n.toFixed(2)}fr)`).join(" "));
   const resume = $derived.by(() => {
     if (!semaine) return "";
+    if (semaine.sansRelecture) return "Aucun accueil ces jours-là : rien à relire.";
     const debut = semaine.relue ? "Semaine relue. " : enCours(semaine, ouvert.ctx.aujourdhui) ? "Semaine en cours. " : "";
     if (semaine.aVenir && !debut) return "Semaine à venir, préremplie avec les horaires habituels.";
     if (jours.every((j) => j.etat.genre === "ferme")) return `${debut}Aucun accueil cette semaine.`;
@@ -162,7 +162,8 @@
       <div class="place-fiche"><FicheJour {ouvert} date={jour} /></div>
       {#if !ouvert.verrou}
         <div class="fin">
-          {#if semaine.aVenir}<p class="doux">{pasCommence ? "Relecture possible une fois le mois commencé." : "Relecture possible après le dernier accueil de la semaine."}</p>
+          {#if semaine.sansRelecture}<span></span>
+          {:else if semaine.aVenir}<p class="doux">{pasCommence ? "Relecture possible une fois le mois commencé." : "Relecture possible après le dernier accueil de la semaine."}</p>
           {:else}<Bouton genre="principal" gros onclick={() => { void relire(); }}>{derniere ? "Conforme, terminer les présences" : "Conforme, semaine suivante"}</Bouton>{/if}
           <Bouton onclick={arreter}>Arrêter ici</Bouton>
         </div>

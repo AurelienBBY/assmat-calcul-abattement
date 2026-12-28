@@ -14,7 +14,7 @@
   import type { Ensemble, MoisOuvert } from "../ouvert.svelte.ts";
   import { MOTIFS, MOTIFS_ENFANT, texteCreneau, titreJour } from "../tableau/grille.ts";
   import { secondClic } from "../tableau/clic.ts";
-  import { avecPonctuel, avecWeekend, motsPonctuel } from "../../situations.ts";
+  import { motsPonctuel } from "../../../employeurs/mots.ts";
   import ChampDate from "./ChampDate.svelte";
   import ListeAbsences from "./ListeAbsences.svelte";
   import { expliquer, type Faute } from "./refus.ts";
@@ -24,7 +24,7 @@
   type Motif = AbsencePrevue["motif"];
   const TITRES: Record<Etape, string> = { choix: "Ajouter", absence: "Absence de l'assistante maternelle", enfant: "Absence d'un enfant", relais: "Accueil ponctuel", confirmer: "Effacer ces présences ?", liste: "Absences de l'année" };
 
-  const mots = $derived(motsPonctuel(ouvert.etat.dossier));
+  const mots = $derived(motsPonctuel(ouvert.etat.dossier.ficheEmployeur));
   let etape = $state<Etape>("choix"), faute = $state.raw<Faute | null>(null), zone: HTMLElement | undefined = $state();
   // --- Brouillon
   let du = $state.raw<DateIso | null>(null), au = $state.raw<DateIso | null>(null), motif = $state<Motif>("conges");
@@ -129,12 +129,12 @@
     {#if etape === "choix"}
       {@render choix("absence", "Absence de l'assistante maternelle", "Congés, arrêt maladie, formation, RTT : aucun accueil ces jours-là")}
       {#if enfants.length}{@render choix("enfant", "Absence d'un enfant", "Malade ou en congé, un jour ou plusieurs")}{/if}
-      {#if avecPonctuel(dossier)}{@render choix("relais", mots.titre, "Enfant accueilli quelques jours")}{/if}
+      {#if ouvert.etat.modules.permet("relais")}{@render choix("relais", mots.titre, "Enfant accueilli quelques jours")}{/if}
       {@render choix("liste", "Absences de l'année", "Voir ou retirer les absences de l'assistante maternelle")}
     {:else if etape === "absence"}
       <Segment legende="Motif" legendeVisible valeur={motif} options={motifs} onchange={(m) => { motif = m; faute = null; }} />
       {@render dates(true)}
-      <p class="petit doux">{jours ? `${pluriel(jours, "jour")} sans accueil. ` : ""}{avecWeekend(dossier) ? "Les jours fériés et les week-ends sans accueil sont ignorés." : "Les week-ends et les jours fériés sont ignorés."}</p>
+      <p class="petit doux">{jours ? `${pluriel(jours, "jour")} sans accueil. ` : ""}{ouvert.etat.modules.permet("week-end") ? "Les jours fériés et les week-ends sans accueil sont ignorés." : "Les week-ends et les jours fériés sont ignorés."}</p>
     {:else if etape === "enfant"}
       <Segment legende="Enfant" legendeVisible valeur={enfant ?? ""} options={enfants.map((e) => ({ valeur: e.id as string, texte: e.prenom }))} onchange={(v) => { enfant = v as Id; faute = null; }} />
       <Segment legende="Motif" legendeVisible valeur={motifEnfant} options={[{ valeur: "malade", texte: "Malade" }, { valeur: "conges", texte: "En congé" }, { valeur: "autre", texte: "Autre" }]} onchange={(m) => { motifEnfant = m; }} />

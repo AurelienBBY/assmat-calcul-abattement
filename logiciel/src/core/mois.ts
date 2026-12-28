@@ -85,7 +85,7 @@ export function aFinirEnAvance(mois: Mois, ctx: Reperes): boolean {
 
 // --- Relecture, semaine par semaine
 /** Semaines à montrer et à relire : samedi et dimanche seulement s'ils sont saisis ou attendus. */
-export const semainesTravaillees = (mois: Mois, enfants: readonly Enfant[]): ReturnType<typeof semainesDuMois> => semainesDuMois(mois, (d) => weekendAttendu(d, enfants));
+export const semainesTravaillees = (mois: Mois, enfants: readonly Enfant[]): ReturnType<typeof semainesDuMois> => semainesDuMois({ ...mois, jours: mois.jours.filter((j) => !sansPersonne(j)) } /* une réunion seule un samedi n'est pas un accueil à relire */, (d) => weekendAttendu(d, enfants));
 export interface EtatSemaine { readonly lundi: DateIso; readonly dates: readonly DateIso[]; readonly relue: boolean; /** Pas encore relisible : elle n'est pas finie et un accueil y reste prévu. */ readonly aVenir: boolean; readonly points: readonly Point[] }
 export function etatSemaines(mois: Mois, ctx: Reperes): EtatSemaine[] {
   const restants = new Set(accueilsRestants(mois, ctx)), ouvert = commencee(mois, ctx.aujourdhui), points = pointsACompleter(mois, ctx.enfants, ctx.aujourdhui);

@@ -2,8 +2,8 @@
 import type { Ecart } from "../../../bascule/fusion.ts";
 import { enfantParId } from "../../../core/contexte.ts";
 import type { Creneau, Dossier, Enfant, Mois } from "../../../core/modele.ts";
-import { texteJours } from "../../parametres/enfant.ts";
-import { dateComplete, heure, majuscule, moisAnnee, montant, pluriel } from "../../formats.ts";
+import { texteJours } from "../../../ui/parametres/enfant.ts";
+import { dateComplete, heure, majuscule, moisAnnee, montant, pluriel } from "../../../ui/formats.ts";
 
 const creneau = (c: Creneau | null): string => (c ? `${c.arrivee === null ? "?" : heure(c.arrivee)}–${c.depart === null ? "?" : heure(c.depart)}` : "");
 function semaine(s: Enfant["horaires"][number]["semaine"]): string {

@@ -1,6 +1,6 @@
 /** Les modules, vus par les écrans : lesquels sont actifs, leurs réglages, leurs données. Tout s'enregistre par `etat.enregistrer`. */
 import { estActif, reglagesDe, type Module } from "../../modules/contrat.ts";
-import type { EcransModule, HorairesModule, Note, NotesModule, VueModule } from "../../modules/ecrans.ts";
+import type { EcransModule, HorairesModule, Note, NotesModule, Permission, VueModule } from "../../modules/ecrans.ts";
 import { ecransDe, MODULES } from "../../modules/registre.ts";
 import type { DonneeModule, Dossier, Jour, Json, ModuleRegle } from "../../core/modele.ts";
 import type { DateIso } from "../../core/types.ts";
@@ -37,6 +37,9 @@ export class Modules {
 
   // --- Ce que les modules actifs ajoutent
   #part<C extends keyof EcransModule>(cle: C): AvecId<{ readonly part: NonNullable<EcransModule[C]> }>[] { return this.#actifs.flatMap((m) => { const part = ecransDe(m.id)[cle]; return part === undefined ? [] : [{ id: m.id, part: part as NonNullable<EcransModule[C]> }]; }); }
+  readonly #permis: readonly Permission[] = $derived.by(() => this.#part("permet").flatMap((x) => x.part));
+  /** Une situation active, ou déjà utilisée, ouvre ces écrans de la base. */
+  permet(x: Permission): boolean { return this.#permis.includes(x); }
   readonly vues: readonly AvecId<VueModule>[] = $derived.by(() => this.#part("vue").map(({ id, part }) => ({ ...part, id })));
   /** Vue choisie. null : le tableau, y compris quand la vue enregistrée n'est plus active. */
   readonly vue: AvecId<VueModule> | null = $derived.by(() => this.vues.find((v) => v.id === this.#etat.dossier.reglages.vueSaisie) ?? null);

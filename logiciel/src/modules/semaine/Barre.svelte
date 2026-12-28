@@ -1,10 +1,10 @@
 <script lang="ts">
   /** Une barre et ses deux poignées. Pendant le geste, elle seule est redessinée. */
-  import type { Creneau } from "../../../core/modele.ts";
-  import type { DateIso } from "../../../core/types.ts";
-  import { heure } from "../../formats.ts";
-  import { cleBord, pourcent, type Echelle } from "../jour/outils.ts";
-  import { tirage } from "../jour/tirage.svelte.ts";
+  import type { Creneau } from "../../core/modele.ts";
+  import type { DateIso } from "../../core/types.ts";
+  import { heure } from "../../ui/formats.ts";
+  import { cleBord, pourcent, type Echelle } from "../../ui/saisie/jour/outils.ts";
+  import { tirage } from "../../ui/saisie/jour/tirage.svelte.ts";
   import type { Barre } from "./trace.ts";
 
   interface Props { date: DateIso; barre: Barre; nom: string; e: Echelle; gras?: boolean; reunion?: boolean; lecture: boolean; ontirer: (ev: PointerEvent & { currentTarget: HTMLElement }, b: Barre, champ: keyof Creneau) => void }

@@ -1,25 +1,25 @@
 <script lang="ts">
   /** Un petit calendrier à gauche, la journée choisie à droite. */
   import { tick } from "svelte";
-  import { datesDuMois, jourSemaine } from "../../../core/calendrier.ts";
-  import { pointsACompleter } from "../../../core/mois.ts";
-  import type { DateIso } from "../../../core/types.ts";
-  import { Bouton, peutQuitter } from "../../composants/index.ts";
-  import { dateLongue, pluriel } from "../../formats.ts";
-  import FicheJour from "../jour/FicheJour.svelte";
-  import type { MoisOuvert } from "../ouvert.svelte.ts";
-  import { figer } from "../tableau/figer.svelte.ts";
-  import FinPresences from "../tableau/FinPresences.svelte";
-  import { creerColonnes, etatEnMots, MOTIFS, MOTIFS_ENFANT, type Colonne } from "../tableau/grille.ts";
-  import { secondClic } from "../tableau/clic.ts";
-  import MoisVide from "../tableau/MoisVide.svelte";
-  import ViderMois from "../tableau/ViderMois.svelte";
+  import { datesDuMois, jourSemaine } from "../../core/calendrier.ts";
+  import { pointsACompleter } from "../../core/mois.ts";
+  import type { DateIso } from "../../core/types.ts";
+  import { Bouton, peutQuitter } from "../../ui/composants/index.ts";
+  import { dateLongue, pluriel } from "../../ui/formats.ts";
+  import FicheJour from "../../ui/saisie/jour/FicheJour.svelte";
+  import type { MoisOuvert } from "../../ui/saisie/ouvert.svelte.ts";
+  import { figer } from "../../ui/saisie/tableau/figer.svelte.ts";
+  import FinPresences from "../../ui/saisie/tableau/FinPresences.svelte";
+  import { creerColonnes, etatEnMots, MOTIFS, MOTIFS_ENFANT, type Colonne } from "../../ui/saisie/tableau/grille.ts";
+  import { secondClic } from "../../ui/saisie/tableau/clic.ts";
+  import MoisVide from "../../ui/saisie/tableau/MoisVide.svelte";
+  import ViderMois from "../../ui/saisie/tableau/ViderMois.svelte";
 
   const { ouvert }: { ouvert: MoisOuvert } = $props();
   const mois = $derived(ouvert.mois), enfants = $derived(ouvert.etat.dossier.enfants), aujourdhui = $derived(ouvert.ctx.aujourdhui);
   const limite = $derived(aujourdhui); // même borne que l'en-tête
   const calculer = creerColonnes();
-  const tous = $derived(calculer(mois, datesDuMois(ouvert.annee, ouvert.numero), { enfants, aUnHoraire: ouvert.etat.modules.aUnHoraire }, limite));
+  const tous = $derived(calculer(mois, datesDuMois(ouvert.annee, ouvert.numero), { enfants, aUnHoraire: ouvert.etat.modules.aUnHoraire }, limite, ouvert.etat.modules.permet("week-end")));
   const aCompleter = $derived(ouvert.verrou ? [] : [...new Set(pointsACompleter(mois, enfants, limite).map((p) => p.date))]);
 
   const reste = figer(() => aCompleter);

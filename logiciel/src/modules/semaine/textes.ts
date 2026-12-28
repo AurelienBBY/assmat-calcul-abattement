@@ -1,5 +1,5 @@
-import type { DateIso } from "../../../core/types.ts";
-import { dateLongue, nomMois } from "../../formats.ts";
+import type { DateIso } from "../../core/types.ts";
+import { dateLongue, nomMois } from "../../ui/formats.ts";
 /** Commencée mais pas finie. */
 export const enCours = (s: { readonly dates: readonly DateIso[]; readonly aVenir: boolean }, aujourdhui: DateIso): boolean => s.aVenir && (s.dates[0] ?? aujourdhui) <= aujourdhui;
 /** « du 7 au 11 décembre », « du jeudi 31 décembre » pour une semaine d'un seul jour. */
