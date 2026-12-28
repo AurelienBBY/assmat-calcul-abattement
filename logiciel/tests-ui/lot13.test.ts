@@ -73,7 +73,9 @@ test("accueil ponctuel : le mot de l'employeur, et rien si la situation ne sert 
 test("déclaration : case selon l'employeur et le déclarant, gardé dans les réglages", async () => {
   const p = await ouvrir({}, { page: "annees" }); await p.getByText("Case").first().waitFor(); assert.match(await p.locator("main").innerText(), /1AJ/); await p.getByRole("group", { name: "Place de l'assistante maternelle sur la déclaration" }).getByText("Déclarant 2").click(); await message(p).waitFor();
   assert.equal((await dossier(p)).reglages.declarant, 2); const t = await p.locator("main").innerText(); assert.match(t, /1BJ/); assert.match(t, /1HA/); assert.match(t, /versé par des parents irait en 1BA/); assert.match(t, /1HH/);
-  const q = await ouvrir({ ficheEmployeur: { fiche: null, type: "parents", indemnites: "a-part" } }, { page: "annees" }); await q.getByText("Case").first().waitFor(); const u = await q.locator("main").innerText(); assert.match(u, /La case 1AA vaut pour un salaire versé par des parents/); assert.match(u, /irait en 1AJ/); assert.match(u, /1GA/); await photo(q, "cases-parents");
+  const q = await ouvrir({ ficheEmployeur: { fiche: null, type: "parents", indemnites: "a-part" } }, { page: "annees" }); await q.getByText("Case").first().waitFor();
+  // 2025 est déclarée : elle garde sa case, sauf si elle a été déclarée pour des parents.
+  assert.match(await q.locator("main").innerText(), /1AJ/); await q.evaluate(() => { const e = (window as unknown as Fenetre).etat; e.dossier = { ...e.dossier, annees: e.dossier.annees.map((x) => (x.declaree ? { ...x, employeurDeclare: "parents" as const } : x)) }; }); await q.getByText(/^La case 1AA vaut/).waitFor(); const u = await q.locator("main").innerText(); assert.match(u, /La case 1AA vaut pour un salaire versé par des parents/); assert.match(u, /irait en 1AJ/); assert.match(u, /1GA/); await photo(q, "cases-parents");
 });
 
 test("indemnités comprises : un seul montant demandé, rien à saisir pour clôturer ; un montant déjà saisi reste", async () => {
