@@ -36,8 +36,9 @@ const ouNul = <T>(x: unknown, f: (x: unknown) => T): T | null => (x === null ? n
 const date = (x: unknown): DateIso => { const d = lireDate(texte(x)); if (!d) throw new Illisible(); return d; };
 const minutes = (x: unknown): Minutes => { if (typeof x !== "number" || !Number.isInteger(x) || x < 0 || x > 1439) throw new Illisible(); return x as Minutes; };
 const creneau = (x: unknown): Creneau => { const o = objet(x); return { arrivee: ouNul(o["arrivee"], minutes), depart: ouNul(o["depart"], minutes) }; };
-const cinq = <T>(x: unknown, f: (x: unknown) => T): readonly T[] => { const l = liste(x); if (l.length !== 5) throw new Illisible(); return l.map(f); };
-const semaine = (x: unknown): SaisieSemaine => { const o = objet(x); return { differents: o["differents"] === true, jours: cinq(o["jours"], (y) => y === true), commun: creneau(o["commun"]), parJour: cinq(o["parJour"], creneau) }; };
+/** Du lundi au dimanche ; un brouillon d'avant s'arrête au vendredi. */
+const sept = <T>(x: unknown, f: (x: unknown) => T, vide: T): readonly T[] => { const l = liste(x); if (l.length !== 7 && l.length !== 5) throw new Illisible(); return Array.from({ length: 7 }, (_, i) => (i < l.length ? f(l[i]) : vide)); };
+const semaine = (x: unknown): SaisieSemaine => { const o = objet(x); return { differents: o["differents"] === true, jours: sept(o["jours"], (y) => y === true, false), commun: creneau(o["commun"]), parJour: sept(o["parJour"], creneau, { arrivee: null, depart: null }) }; };
 const enfant = (x: unknown): SaisieEnfant => { const o = objet(x); return { prenom: texte(o["prenom"]), premierJour: ouNul(o["premierJour"], date), dernierJour: ouNul(o["dernierJour"], date), semaine: semaine(o["semaine"]) }; };
 export function lireTexte(t: string): Brouillon | null {
   try {

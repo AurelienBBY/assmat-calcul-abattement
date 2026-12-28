@@ -1,11 +1,11 @@
 import { abattementPresence } from "./abattement.ts";
-import { identique, vivants, type Contexte } from "./contexte.ts";
+import { identique, indemnitesManquent, vivants, type Contexte } from "./contexte.ts";
 import { defautPresence } from "./controles.ts";
 import { heuresSup } from "./heures-sup.ts";
 import { commence, etapeMois, type EtapeMois } from "./mois.ts";
 import { repasDuMois, totalRepas, type Repas } from "./repas.ts";
 import { smicAVerifier, smicPour, type Bareme } from "./smic.ts";
-import type { Annee, Enfant, Mois } from "./modele.ts";
+import type { Annee, Employeur, Enfant, Mois } from "./modele.ts";
 import { arrondirEuro, centimes, somme, type Centimes, type DateIso, type Euros, type Id } from "./types.ts";
 
 /** Les relais du même prénom sont réunis sur une ligne. */
@@ -66,12 +66,13 @@ export interface Totaux {
 export interface BilanMois extends Totaux {
   readonly annee: number;
   readonly mois: number;
-  /** false : un des deux montants n'est pas saisi, `recu` est partiel. */
+  /** false : il manque un montant demandé, `recu` est partiel. */
   readonly salaireSaisi: boolean;
   /** Négatif si l'abattement dépasse le reçu : il se déduit alors des autres mois. */
   readonly resteImposable: Centimes;
 }
-export function bilanMois(mois: Mois, annee: Annee, enfants: readonly Enfant[], bareme: Bareme): BilanMois {
+/** `ficheEmployeur` : dit si les indemnités sont à saisir. N'a aucun effet sur les montants. */
+export function bilanMois(mois: Mois, annee: Annee, enfants: readonly Enfant[], bareme: Bareme, ficheEmployeur?: Employeur): BilanMois {
   const details: DetailEnfant[] = []; let joursAccueil = 0, horairesIncomplets = 0, smicManquant = false;
   for (const j of mois.jours) {
     if (j.sansAccueil !== null) continue;
@@ -86,7 +87,7 @@ export function bilanMois(mois: Mois, annee: Annee, enfants: readonly Enfant[], 
     }
   }
   const netImposable = mois.netImposable ?? centimes(0), indemnites = mois.indemnites ?? centimes(0), repas = repasDuMois(mois, annee, enfants), recu = somme([netImposable, indemnites, repas.montant]), abattement = somme(details.map((d) => d.montant));
-  return { annee: mois.annee, mois: mois.mois, netImposable, indemnites, recu, abattement, resteImposable: centimes(recu - abattement), salaireSaisi: mois.netImposable !== null && mois.indemnites !== null, parEnfant: reunir(details), joursAccueil, horairesIncomplets, smicManquant, repas };
+  return { annee: mois.annee, mois: mois.mois, netImposable, indemnites, recu, abattement, resteImposable: centimes(recu - abattement), salaireSaisi: mois.netImposable !== null && !indemnitesManquent(mois, ficheEmployeur ? { ficheEmployeur } : {}), parEnfant: reunir(details), joursAccueil, horairesIncomplets, smicManquant, repas };
 }
 
 export type Montants = NonNullable<Annee["montantsDeclares"]>;
@@ -122,9 +123,9 @@ export interface BilanAnnee extends Totaux {
   readonly heuresSupMinutes: number;
 }
 /** `seulementClotures` : montant provisoire d'une année en cours. */
-export function bilanAnnee(mois: readonly Mois[], reglages: Annee, ctx: Pick<Contexte, "enfants" | "aujourdhui">, bareme: Bareme, seulementClotures = false): BilanAnnee {
+export function bilanAnnee(mois: readonly Mois[], reglages: Annee, ctx: Pick<Contexte, "enfants" | "aujourdhui" | "ficheEmployeur">, bareme: Bareme, seulementClotures = false): BilanAnnee {
   const tous = vivants(mois).filter((m) => m.annee === reglages.annee).sort((a, b) => a.mois - b.mois);
-  const l = tous.filter((m) => m.cloture || (!seulementClotures && commence(m))).map((m): LigneMois => ({ bilan: bilanMois(m, reglages, ctx.enfants, bareme), etape: etapeMois(m, ctx), heuresSup: heuresSupMois(m, m.cloture ? null : ctx.aujourdhui) }));
+  const l = tous.filter((m) => m.cloture || (!seulementClotures && commence(m))).map((m): LigneMois => ({ bilan: bilanMois(m, reglages, ctx.enfants, bareme, ctx.ficheEmployeur), etape: etapeMois(m, ctx), heuresSup: heuresSupMois(m, m.cloture ? null : ctx.aujourdhui) }));
   const b = l.map((x) => x.bilan), calcul = totaliser(b), net = somme(b.map((x) => x.netImposable)), meilleur: Choix = calcul.resteImposable <= net ? "avec" : "sans", garde = reglages.declaree ? reglages.montantsDeclares : null, montants = garde ?? calcul, total = (f: (x: BilanMois) => number) => b.reduce((t, x) => t + f(x), 0);
   // Montants gardés sous leur forme « sans abattement ». Les plus anciens gardent ceux de l'abattement même s'il n'a pas servi.
   const sans = garde !== null && calcul.recu > net && identique(garde, montantsDuChoix(garde, net, "sans")), choix: Choix = garde ? (sans || garde.resteImposable > net ? "sans" : "avec") : meilleur;
@@ -167,7 +168,9 @@ export const estProvisoire = (b: BilanAnnee): boolean => !b.declaree && (!estPre
 export const montantsAGarder = (b: BilanAnnee): Montants => montantsDuChoix(b.calcul, b.netImposable, b.choix);
 /** Place de l'assistante maternelle sur la déclaration : premier ou second nom. */
 export type Declarant = 1 | 2;
-export type CaseRevenu = "1AJ" | "1BJ";
+/** Employeur personne morale (mairie, CCAS, crèche, association) : 1AJ ou 1BJ. Un ou plusieurs particuliers : 1AA ou 1BA. Source : notice 2041-GJ. */
+export type CaseRevenu = "1AJ" | "1BJ" | "1AA" | "1BA";
+/** La même pour tous les employeurs. */
 export type CaseAbattement = "1GA" | "1HA";
 export interface Declaration {
   /** Il manque encore quelque chose (`manqueAuBilan`). Jamais pour une année déclarée. */
@@ -183,11 +186,11 @@ export interface Declaration {
   readonly papier: { readonly revenu: Euros; readonly abattement: Euros | null };
 }
 /** null si un SMIC manque : aucun montant à déclarer ne peut être donné. */
-export function declaration(b: BilanAnnee, declarant: Declarant = 1): Declaration | null {
+export function declaration(b: BilanAnnee, declarant: Declarant = 1, employeur: Employeur["type"] = null): Declaration | null {
   if (b.smicManquant && !b.declaree) return null;
   // Déclarée sans abattement : la comparaison garde les montants de l'abattement, recalculés.
   const m: Montants = b.choix === "sans" && b.declaree ? b.calcul : b, recu = arrondirEuro(m.recu), abattement = arrondirEuro(centimes(Math.min(m.abattement, m.recu))), reste = Math.max(0, recu - abattement) as Euros, sans = arrondirEuro(b.netImposable);
-  const avecAbattement = b.choix === "avec", revenu: CaseRevenu = declarant === 2 ? "1BJ" : "1AJ", abatt: CaseAbattement = declarant === 2 ? "1HA" : "1GA";
+  const avecAbattement = b.choix === "avec", revenu: CaseRevenu = employeur === "parents" ? (declarant === 2 ? "1BA" : "1AA") : declarant === 2 ? "1BJ" : "1AJ", abatt: CaseAbattement = declarant === 2 ? "1HA" : "1GA";
   return {
     provisoire: !b.declaree && manqueAuBilan(b).length > 0, choix: avecAbattement ? "avec" : "sans",
     avec: { recu, abattement, resteImposable: reste }, sans: { resteImposable: sans },

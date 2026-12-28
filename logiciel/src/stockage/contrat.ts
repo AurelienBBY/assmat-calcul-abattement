@@ -41,7 +41,7 @@ export interface PhotoReprise { readonly annee: number; readonly mois: number; r
 export const PHOTO_MAX = 12 * 1024 * 1024;
 
 /** Valeurs acceptées. La reprise d'anciennes copies les contrôle elle-même, pour dire où est le problème. */
-export const BORNES = { annee: [2000, 2100], montant: [0, 100_000_000], texte: 1000, identifiant: 100, rttJours: [0, 366], enfantsMax: [1, 12], json: 100_000 } as const;
+export const BORNES = { annee: [2000, 2100], montant: [0, 100_000_000], texte: 1000, identifiant: 100, rttJours: [0, 366], enfantsMax: [1, 12], json: 100_000, jsonNiveaux: 50 } as const;
 
 export interface Stockage {
   lireDossier(): Promise<Dossier>;
@@ -50,7 +50,7 @@ export interface Stockage {
   ecrireIdentite(i: Identite): Promise<void>;
   ecrireReglages(r: Reglages): Promise<void>;
   ecrireEmployeur(e: Employeur): Promise<void>;
-  /** Remplace toute la liste. Identifiants uniques. `reglages` : au plus `BORNES.json` caractères une fois écrit. */
+  /** Remplace toute la liste. Identifiants uniques. `reglages` : au plus `BORNES.json` caractères une fois écrit, et `BORNES.jsonNiveaux` niveaux. */
   ecrireModules(l: readonly ModuleRegle[]): Promise<void>;
   /** Ajoute la donnée ou remplace celle du même module et de la même clé. `valeur` null : la retire. Le module n'a pas besoin d'être activé. */
   ecrireDonneeModule(d: DonneeModule): Promise<void>;
@@ -69,11 +69,11 @@ export interface Stockage {
 
   /**
    * Efface vraiment tout, en une seule fois : données, photos, base de reprise, états d'avant restauration, fichiers mis de côté.
-   * Rien ne doit rester lisible dans les fichiers du logiciel. Seuls les réglages d'affichage sont gardés. Les copies faites ailleurs ne sont pas touchées.
+   * Rien ne doit rester lisible dans les fichiers du logiciel. Seuls la taille du texte et les animations sont gardées (`reglagesAffichage`). Les copies faites ailleurs ne sont pas touchées.
    */
   toutEffacer(): Promise<void>;
 
-  /** Dernière reprise de l'ancien outil, telle qu'elle a été lue (`base` de `fusionner`). null s'il n'y en a pas eu. */
+  /** Dernière reprise de l'ancien outil, telle qu'elle a été lue (`base` de `fusionner`), au format d'aujourd'hui. null s'il n'y en a pas eu. */
   lireBaseReprise(): Promise<Dossier | null>;
   /** Photos vues par la dernière reprise ; vide après `remplacerDossier`. */
   lirePhotosReprises(): Promise<readonly PhotoReprise[]>;

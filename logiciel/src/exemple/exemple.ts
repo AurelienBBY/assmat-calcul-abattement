@@ -14,7 +14,7 @@ import { bareme } from "../core/smic.ts";
 import { centimes, lireHeure, type DateIso, type Id, type Minutes } from "../core/types.ts";
 
 const h = (t: string): Minutes => { const m = lireHeure(t); if (m === null) throw new Error(`Heure d'exemple : ${t}`); return m; };
-const semaine = (a: string, b: string, sans = -1): Semaine => { const c = (n: number) => (n === sans ? null : { arrivee: h(a), depart: h(b) }); return [c(0), c(1), c(2), c(3), c(4)]; };
+const semaine = (a: string, b: string, sans = -1): Semaine => { const c = (n: number) => (n === sans ? null : { arrivee: h(a), depart: h(b) }); return [c(0), c(1), c(2), c(3), c(4), null, null]; };
 
 export function dossierExemple(aujourdhui: DateIso): Dossier {
   const an = anneeDe(aujourdhui), m0 = moisDe(aujourdhui), maintenant = `${aujourdhui}T08:00:00.000Z`, suivi = { modifieLe: maintenant, supprimeLe: null };

@@ -95,7 +95,7 @@ export function reprendre(fichiers: readonly { readonly nom: string; readonly te
     if (enfants.has(id)) { dire("Profil", `L'enfant ${id} figure deux fois : seul le premier est repris.`); continue; }
     const prenom = mot(o["name"], "Profil", `Prénom de l'enfant ${id}`), ou = `Profil, ${prenom || id}`, connu = connus.get(id);
     if (!prenom) dire("Profil", `L'enfant ${id} n'a pas de prénom.`);
-    const horaires = (Array.isArray(o["periods"]) ? (o["periods"] as unknown[]) : []).map((p) => { const x = objet(p), w = objet(x?.["week"]) ?? {}; return { du: date(x?.["from"], ou, "Début des horaires"), semaine: [1, 2, 3, 4, 5].map((n) => creneau(w[String(n)], `Horaires de ${prenom || id}`)) as unknown as Semaine }; });
+    const horaires = (Array.isArray(o["periods"]) ? (o["periods"] as unknown[]) : []).map((p) => { const x = objet(p), w = objet(x?.["week"]) ?? {}; return { du: date(x?.["from"], ou, "Début des horaires"), semaine: [...[1, 2, 3, 4, 5].map((n) => creneau(w[String(n)], `Horaires de ${prenom || id}`)), null, null] as unknown as Semaine }; });
     enfants.set(id, { id: connu?.id ?? (nouvelId() as Id), prenom: prenom || id, premierJour: date(o["from"], ou, "Premier jour"), dernierJour: date(o["to"], ou, "Dernier jour"), horaires, salaireMajore: connu?.salaireMajore ?? [], repasFournis: connu?.repasFournis ?? [], ancienId: id, ...suivi(profil) });
   }
   /** Enfant noté dans un jour ; absent du profil, il garde ce que l'on sait déjà de lui. */

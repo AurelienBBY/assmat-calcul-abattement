@@ -1,5 +1,6 @@
 import { invoke, type InvokeArgs, type InvokeOptions } from "@tauri-apps/api/core";
 import type { Dossier } from "../core/modele.ts";
+import { monterDossier, type DossierVersion1 } from "../core/versions.ts";
 import { ErreurStockage, type CodeErreur, type InfoPhoto, type PhotoReprise, type Stockage } from "./contrat.ts";
 
 const CODES: Readonly<Record<CodeErreur, true>> = { "fichier-abime": true, "version-recente": true, "deja-ouvert": true, "donnees-disparues": true, "lecture-seule": true, "disque-plein": true, "photo-refusee": true, introuvable: true, autre: true };
@@ -61,7 +62,8 @@ export function stockageTauri(): Stockage {
     ecrireAnnee: (a) => ensemble({ annees: [a] }),
     ecrireMois: (m) => ensemble({ mois: [m] }),
     ecrireEnsemble: ensemble,
-    lireBaseReprise: () => demander<Dossier | null>("lire_base_reprise"),
+    // L'ordinateur la garde telle qu'elle a été écrite, parfois par une version plus ancienne.
+    lireBaseReprise: async () => { const b = await demander<Dossier | DossierVersion1 | null>("lire_base_reprise"); return b && monterDossier(b); },
     lirePhotosReprises: () => demander<PhotoReprise[]>("lire_photos_reprises"),
     enregistrerReprise: (dossier, base, photos) => demander("enregistrer_reprise", { dossier, base, photos }),
     remplacerDossier: (dossier) => demander("remplacer_dossier", { dossier }),

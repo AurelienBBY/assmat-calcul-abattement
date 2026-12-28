@@ -5,7 +5,7 @@ import { absencesDeLAnnee, poserAbsence, retirerAbsences, totauxAbsences } from 
 import { donneesAccueil } from "../src/core/accueil.ts";
 import { abattementPresence, duree } from "../src/core/abattement.ts";
 import { bilanAnnee, declaration } from "../src/core/bilan.ts";
-import { joursFeries, lundiDe, semainesDuMois } from "../src/core/calendrier.ts";
+import { estWeekend, joursFeries, lundiDe, semainesDuMois } from "../src/core/calendrier.ts";
 import { presentsEnMemeTemps } from "../src/core/controles.ts";
 import { presencesHabituelles, changerHoraires, reporterEnfant } from "../src/core/horaires.ts";
 import { journeeHabituelle } from "../src/core/jour.ts";
@@ -16,6 +16,8 @@ import { bareme, smicPour } from "../src/core/smic.ts";
 import type { Centimes } from "../src/core/types.ts";
 import { ancien, hasard } from "./ancien.ts";
 import { absence, D, dossierHasard, geler, jourAncien, maquette, moisAncien, motifNouveau, profilAncien, semaine, verser } from "./maquette.ts";
+/** Personne n'est attendu le week-end. */
+const PERSONNE = (): boolean => false;
 
 const q = maquette(), juge = ancien(), B = bareme([]), cents = (x: number) => Math.round(x * 100);
 // Les objets de la maquette viennent d'un autre contexte : la copie JSON permet de les comparer.
@@ -98,8 +100,8 @@ test("semaines, états des jours, points à compléter, accueil : identiques à 
     verser(q, d, aujourdhui);
     for (const m of d.mois) {
       const i = m.mois - 1, data = q.A.loadMonth(an, i), feries = joursFeries(an);
-      assert.deepEqual(semainesDuMois(m).map((s) => s.dates), nu(q.semaine.weeks(an, i)));
-      for (const s of semainesDuMois(m)) for (const date of s.dates) {
+      assert.deepEqual(semainesDuMois(m, PERSONNE).map((s) => s.dates), nu(q.semaine.weeks(an, i)));
+      for (const s of semainesDuMois(m, PERSONNE)) for (const date of s.dates) {
         assert.equal(lundiDe(date), q.semaine.monday(date));
         const n = etatJour(m, date, ctx), j = m.jours.find((x) => x.date === date), vieux = q.semaine.dayState(data, q.A.profile(), date).k;
         // Écarts voulus : enfant habituel non noté ce jour-là, et accueil un jour férié, sont « modifiés ».
@@ -137,7 +139,7 @@ test("changement d'horaires reporté, 60 années : identique à l'ancien outil, 
 test("journée habituelle : identique à l'ancien outil", () => {
   for (let g = 1; g <= 10; g++) {
     const d = geler(dossierHasard(hasard(500 + g), 2026, { clos: 0 })), ctx = ctxDe(d);
-    for (const m of d.mois) for (const date of semainesDuMois(m).flatMap((s) => s.dates)) {
+    for (const m of d.mois) for (const date of semainesDuMois(m, PERSONNE).flatMap((s) => s.dates)) {
       const data = moisAncien(m); juge.ABMAT.compute.setDayUsual(data, date, profilAncien(d.enfants));
       assert.deepEqual(jours(journeeHabituelle(m, ctx, date).jours), nu(data.days), date);
     }
@@ -147,7 +149,8 @@ test("journée habituelle : identique à l'ancien outil", () => {
 test("absences posées, relues, comptées, retirées : identiques à la maquette", () => {
   let poses = 0, refus = 0;
   for (let g = 1; g <= 40; g++) {
-    const an = 2026, r = hasard(600 + g), brut = dossierHasard(r, an, { clos: 2 }), garde = 9;
+    // Écart voulu, essayé dans week-end.test.ts : un samedi où un enfant est venu fait partie de l'absence. Ici, sans samedis.
+    const an = 2026, r = hasard(600 + g), tout = dossierHasard(r, an, { clos: 2 }), brut = { ...tout, mois: tout.mois.map((m) => ({ ...m, jours: m.jours.filter((j) => !estWeekend(j.date)) })) }, garde = 9;
     // Mois 10 à 12 pas encore remplis : seules les absences prévues comptent.
     let d: Dossier = geler({ ...brut, mois: brut.mois.filter((m) => m.mois <= garde), annees: [{ ...brut.annees[0]!, /* la maquette, elle, exige un droit */ rtt: { actif: true, jours: 12, du: D(`${an}-01-01`), au: D(`${an}-12-31`) } }] });
     const ctx = () => ctxDe(d); verser(q, d, D("2030-01-01"));

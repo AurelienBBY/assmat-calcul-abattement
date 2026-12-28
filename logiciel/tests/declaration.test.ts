@@ -12,7 +12,7 @@ import { cloturer, preremplir, saisirSalaire, validerPresences } from "../src/co
 
 const D = (t: string) => t as DateIso, suivi = { modifieLe: "t", supprimeLe: null };
 const c = { arrivee: 480 as Minutes, depart: 1020 as Minutes };
-const enfant = (du: string | null, au: string | null = null, plus: Partial<Enfant> = {}): Enfant => ({ id: "e" as Id, prenom: "Zoé", premierJour: du ? D(du) : null, dernierJour: au ? D(au) : null, horaires: [{ du: null, semaine: [c, c, c, c, c] }], salaireMajore: [], repasFournis: [], ancienId: null, ...suivi, ...plus });
+const enfant = (du: string | null, au: string | null = null, plus: Partial<Enfant> = {}): Enfant => ({ id: "e" as Id, prenom: "Zoé", premierJour: du ? D(du) : null, dernierJour: au ? D(au) : null, horaires: [{ du: null, semaine: [c, c, c, c, c, null, null] }], salaireMajore: [], repasFournis: [], ancienId: null, ...suivi, ...plus });
 const ctx = (d: Dossier, jour: string) => ({ ...d, aujourdhui: D(jour), maintenant: "t2" });
 function clos(d: Dossier, jour: string, a: number, m: number, net = 150000, ind = 15000): Dossier {
   const x = ctx(d, jour), v = validerPresences(preremplir(moisVide(a, m, "t"), x), x); assert.ok(v.etat === "validees");

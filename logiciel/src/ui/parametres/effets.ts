@@ -1,5 +1,5 @@
 /** Ce qu'un changement d'enfant fait aux mois déjà remplis, dit avant d'enregistrer. Les mois changés viennent de `reporterEnfant`. */
-import { bornesMois, joursOuvres } from "../../core/calendrier.ts";
+import { datesDuMois } from "../../core/calendrier.ts";
 import { identique, jourDu, verrou, vivants, type Contexte, type Verrou } from "../../core/contexte.ts";
 import { estAccueilli, horaireHabituel, memesCreneaux, reporterEnfant } from "../../core/horaires.ts";
 import { preremplir } from "../../core/mois.ts";
@@ -29,7 +29,7 @@ export function effetsEnfant(mois: readonly Mois[], ctx: Contexte, avant: Enfant
   const apres = ctx.enfants.find((e) => e.id === avant.id) ?? avant, change: Mois[] = [], ouverts: EffetMois[] = [], verrouilles: MoisFaux[] = [];
   const horaire = (e: Enfant, d: DateIso) => { const c = horaireHabituel(e, d); return c ? [c] : []; }, lui = (p: Presence): boolean => p.qui.type === "enfant" && p.qui.enfant === avant.id;
   for (const m of vivants(mois)) {
-    const v = verrou(m, ctx.annees), b = bornesMois(m.annee, m.mois), touches = joursOuvres(b.premier, b.dernier).filter((d) => !memesCreneaux(horaire(avant, d), horaire(apres, d)));
+    const v = verrou(m, ctx.annees), touches = datesDuMois(m.annee, m.mois).filter((d) => !memesCreneaux(horaire(avant, d), horaire(apres, d)));
     const hors = m.jours.filter((j) => estAccueilli(avant, j.date) && !estAccueilli(apres, j.date) && j.presences.some((p) => lui(p) && !p.absent)).map((j) => j.date);
     if (!touches.length && !hors.length) continue;
     // Un mois vide ni clôturé ni validé sera prérempli plus tard, avec les nouveaux horaires.

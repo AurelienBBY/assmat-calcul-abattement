@@ -3,7 +3,7 @@ import type { Annee, Dossier, Enfant, Jour, Mois, Suivi } from "./modele.ts";
 import type { DateIso } from "./types.ts";
 
 /** Ce que les règles ont besoin de savoir. `{ ...dossier, aujourdhui, maintenant }` convient, éléments supprimés compris : ils sont écartés ici. */
-export interface Contexte extends Pick<Dossier, "enfants" | "absences" | "annees"> {
+export interface Contexte extends Pick<Dossier, "enfants" | "absences" | "annees">, Partial<Pick<Dossier, "ficheEmployeur">> {
   readonly aujourdhui: DateIso;
   /** Date et heure notées dans `modifieLe` des éléments changés. */
   readonly maintenant: string;
@@ -18,6 +18,9 @@ export const moisVide = (annee: number, mois: number, maintenant: string): Mois 
 export const reglagesAnnee = (annees: readonly Annee[], annee: number, maintenant: string): Annee =>
   vivants(annees).find((a) => a.annee === annee) ?? { annee, declaree: false, regleSmic: "jour", smicImpose: null, forfaitRepas: null, rtt: null, montantsDeclares: null, modifieLe: maintenant, supprimeLe: null };
 export const estDeclaree = (annees: readonly Annee[], annee: number): boolean => vivants(annees).some((a) => a.annee === annee && a.declaree);
+
+/** Montant des indemnités encore à saisir. Jamais si l'employeur les a déjà comprises dans le net imposable ; un montant saisi compte toujours. */
+export const indemnitesManquent = (mois: Pick<Mois, "indemnites">, ctx: Pick<Contexte, "ficheEmployeur">): boolean => mois.indemnites === null && ctx.ficheEmployeur?.indemnites !== "comprises";
 
 export type Verrou = "annee-declaree" | "mois-cloture";
 /** Pourquoi ce mois ne peut pas changer ; null s'il est ouvert. */
