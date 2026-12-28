@@ -111,7 +111,9 @@ Les lots 4 et 5 se ressemblent : la fiche du jour appartient au lot 4, le lot 5 
 | 7. Accueil, années, déclaration | Fait, contrôlé, corrigé |
 | 8. Première ouverture, paramètres | Fait, contrôlé, corrigé |
 | 9. Reprise de l'ancien outil, copies | Fait, contrôlé, corrigé |
-| 10 à 12 (PDF, aide, installation) | À faire |
+| 10. PDF et tableur | En cours, branche `logiciel-lot-10` |
+| 11. Aide et visite guidée | En cours, branche `logiciel-lot-11` |
+| 12. Installation et mises à jour | En cours, branche `logiciel-lot-12` |
 
 **Vague 3 bis, base et modules** (accord du propriétaire, 28 décembre 2026 ; règles dans `docs/modules.md`) :
 | Lot | Contenu | État |
@@ -121,7 +123,7 @@ Les lots 4 et 5 se ressemblent : la fiche du jour appartient au lot 4, le lot 5 
 | 15. Bibliothèque | Maquette à valider, pages des modules, fiche employeur, première ouverture, captures automatiques | Fait, contrôlé, corrigé |
 | 16. Contribuer | Module modèle, guide, essai par quelqu'un qui ne connaît pas le projet, contrôle | Fait, contrôlé, corrigé |
 
-**Prochaine action** : essai de la version à modules (construction 52305666713) par le propriétaire. La vague 4 vient après son accord, avec les PDF ouverts aux modules.
+**Prochaine action** : vague 4 lancée le 28 décembre 2026 (accord du propriétaire). Au retour des lots 10, 11 et 12 : contrôle indépendant, corrections, assemblage, puis version d'essai (point d'arrêt D). Aucune publication ni étiquette sans son accord. Ses retours sur la version à modules (construction 52305666713) passent en premier.
 
 ### À ne pas oublier
 - **Structure de la base gelée** : 001.sql et 002.sql ne changent plus jamais ; 003.sql est figé aussi, livré le 28 décembre 2026. Tout ajout passe par 004.sql.
