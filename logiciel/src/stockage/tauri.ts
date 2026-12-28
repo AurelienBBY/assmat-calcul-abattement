@@ -20,7 +20,7 @@ function traduire(brut: unknown): ErreurStockage {
 /** En JSON, NaN, l'infini et `undefined` deviendraient « vide » sans prévenir ; un demi-caractère isolé rendrait toute la demande illisible. */
 function verifier(x: unknown): void {
   if (x === undefined || (typeof x === "number" && !Number.isFinite(x)) || (typeof x === "string" && /\p{Surrogate}/u.test(x))) throw new ErreurStockage("autre", "Ces données ne sont pas valables. Rien n'a été enregistré.");
-  if (typeof x === "object" && x !== null) for (const v of Object.values(x)) verifier(v);
+  if (typeof x === "object" && x !== null) for (const [cle, v] of Object.entries(x)) { verifier(cle); verifier(v); }
 }
 
 /** Copie prise au moment de la demande : l'écran peut continuer à modifier l'original pendant l'attente. */

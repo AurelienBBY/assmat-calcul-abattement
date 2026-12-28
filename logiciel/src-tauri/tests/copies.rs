@@ -513,7 +513,7 @@ fn base_tenue_ou_plus_recente_jamais_remplacee() {
     assert_eq!(code(a.restaurer("a.abbmat")), Code::DejaOuvert);
     drop(ouverte);
     let cx = Connection::open(a.donnees().join(FICHIER)).unwrap();
-    cx.execute_batch("PRAGMA user_version = 3").unwrap();
+    cx.execute_batch("PRAGMA user_version = 4").unwrap();
     drop(cx);
     let avant = fs::read(a.donnees().join(FICHIER)).unwrap();
     assert_eq!(code(a.restaurer("a.abbmat")), Code::VersionRecente);
