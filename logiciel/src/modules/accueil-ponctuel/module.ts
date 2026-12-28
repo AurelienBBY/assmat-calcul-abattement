@@ -18,7 +18,7 @@ export default decrire({
     ],
     exemple: "Un accueil de 9 h à 17 h compte pour une journée entière.",
     ou: ["Fiche du jour", "Bouton « Ajouter »", "Détail de l'abattement"],
-    captures: [{ nom: "ajout", legende: "Un prénom, des dates et des heures.", page: "saisie", etape: "presences", gestes: ["Ajouter", "Accueil relais Enfant accueilli quelques jours"], cadre: "dialog[open]" }],
+    captures: [{ nom: "ajout", legende: "Un prénom, des dates et des heures.", page: "saisie", etape: "presences", gestes: ["Ajouter", "Accueil ponctuel Enfant accueilli quelques jours"], cadre: "dialog[open]" }],
     sources: SOURCES
   },
   mots: ["Relais", "relais", "ccueil ponctuel"],

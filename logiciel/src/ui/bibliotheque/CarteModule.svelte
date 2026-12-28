@@ -10,12 +10,12 @@
 </script>
 
 <article class="module" aria-labelledby="{id}-nom" data-carte-module={m.id}>
-  <button type="button" class="ouvrir" aria-haspopup="dialog" aria-labelledby="{id}-nom {id}-plus" aria-describedby="{id}-resume {id}-effet" onclick={() => { pageModule.id = m.id; }}>
+  <button type="button" class="ouvrir" aria-haspopup="dialog" aria-labelledby="{id}-nom {id}-plus" aria-describedby="{id}-resume {id}-effet" onclick={() => pageModule.ouvrir(m.id)}>
     <span class="image ilot" style:background={p.couleur}><Picto traces={p.picto} /></span>
     <span class="texte">
       <span class="nom" id="{id}-nom">{m.nom}</span>
       <span class="doux" id="{id}-resume">{p.resume}</span>
-      <span class={["effet", { oui: m.famille === "situation" }]} id="{id}-effet">{phraseEffet(m.famille)}</span>
+      <span class={["effet", { oui: m.famille === "situation" || p.effet }]} id="{id}-effet">{phraseEffet(m)}</span>
       <span class="plus" id="{id}-plus">En savoir plus</span>
     </span>
   </button>

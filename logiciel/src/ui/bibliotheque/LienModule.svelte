@@ -5,7 +5,7 @@
   const { id, nom }: { id: string; nom: string } = $props();
 </script>
 
-<button type="button" class="aide-module" aria-haspopup="dialog" aria-label={`Aide : ${nom}`} title={`Aide : ${nom}`} onclick={() => { if (peutQuitter()) pageModule.id = id; }}><span aria-hidden="true">?</span></button>
+<button type="button" class="aide-module" aria-haspopup="dialog" aria-label={`Aide : ${nom}`} title={`Aide : ${nom}`} onclick={() => { if (peutQuitter()) pageModule.ouvrir(id); }}><span aria-hidden="true">?</span></button>
 
 <style>
   button{ flex: none; display: inline-grid; place-items: center; width: var(--cible); height: var(--cible); padding: 0; border: 0; border-radius: 50%; background: none; }

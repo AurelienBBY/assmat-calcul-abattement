@@ -12,6 +12,7 @@ export default decrire({
     inutile: "Celles qui commencent avec ce logiciel.",
     etapes: ["Dans l'ancien outil, télécharger la copie.", "Choisir ce fichier ici.", "Comparer les montants, puis confirmer."],
     exemple: "Une copie de 2026 avec 12 mois : les 12 mois arrivent ici, et l'ancien outil ne change pas.",
+    effet: { court: "Ajoute des mois à déclarer", detail: "Les mois repris comptent comme s'ils étaient saisis ici. Activer ou désactiver ce module ne change rien." },
     ou: ["Première ouverture", "Paramètres, « Sauvegarde et reprise »"],
     captures: [
       { nom: "reprise", legende: "Le choix des fichiers", page: "parametres", gestes: ["Logiciel", "Reprendre l'ancien outil"], cadre: "dialog[open]" }

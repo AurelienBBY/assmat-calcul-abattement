@@ -30,9 +30,9 @@ async function ouvrir(page: Page, id: string, c: Capture): Promise<void> {
     const { dossierMontre } = await import(/* @vite-ignore */ `${location.origin}/src/ui/bibliotheque/demonstration.ts`) as typeof import("../src/ui/bibliotheque/demonstration.ts");
     const { etat } = window as unknown as Fenetre;
     // Sans la marque de l'exemple : ni son bandeau, ni ce qu'il interdit (la reprise de l'ancien outil).
-    const exemple = JSON.stringify(dossierMontre(id, c.vue ?? "tableau", JOUR as Parameters<typeof dossierMontre>[2]));
+    const exemple = JSON.stringify(dossierMontre(id, c, JOUR as Parameters<typeof dossierMontre>[2]));
     await etat.remplacer(JSON.parse(exemple.replaceAll('"exemple-', '"capture-')));
-    if (c.page === "saisie") etat.versMois(ANNEE, MOIS, c.etape); else if (c.page === "annees") etat.versAnnee(ANNEE); else etat.aller(c.page);
+    if (c.page === "saisie") etat.versMois(ANNEE, c.mois ?? MOIS, c.etape); else if (c.page === "annees") etat.versAnnee(ANNEE); else etat.aller(c.page);
     etat.message = null;
   }, { id, c, JOUR, ANNEE, MOIS });
   for (const nom of c.gestes ?? []) {
@@ -67,10 +67,11 @@ try {
     mkdirSync(dossier, { recursive: true });
     for (const f of readdirSync(dossier)) if (!noms.has(f)) rmSync(join(dossier, f));
     for (const c of captures) {
-      const page = await chrome.newPage({ viewport: TAILLE, deviceScaleFactor: NETTETE, colorScheme: "light", reducedMotion: "reduce", locale: "fr-FR" }); page.setDefaultTimeout(8000);
+      const page = await chrome.newPage({ viewport: TAILLE, deviceScaleFactor: NETTETE, colorScheme: "light", reducedMotion: "reduce", locale: "fr-FR" }); page.setDefaultTimeout(15_000);
       try {
-        await page.goto(`http://localhost:${lieu.port}/?date=${JOUR}`); await page.getByRole("heading", { level: 1 }).waitFor(); await page.evaluate(() => document.fonts.ready);
-        await page.addStyleTag({ content: "header{position:static!important} dialog,.carte{border-radius:0!important}" }); // l'en-tête qui suit le défilement couvrirait le haut d'un cadre ; un coin rond laisserait voir ce qui est derrière
+        await page.goto(`http://localhost:${lieu.port}/?date=${JOUR}`, { timeout: 90_000 }); await page.getByRole("heading", { level: 1 }).waitFor({ timeout: 90_000 }); // le premier lancement prépare tous les fichiers
+         await page.evaluate(() => document.fonts.ready);
+        await page.addStyleTag({ content: "header{position:static!important} dialog,.carte{border-radius:0!important} .aide-module{display:none!important}" }); // l'en-tête qui suit le défilement couvrirait le haut d'un cadre ; un coin rond laisserait voir ce qui est derrière ; un « ? » aurait l'air de répondre
         await ouvrir(page, id, c);
         const png = c.cadre ? await page.locator(c.cadre).first().screenshot() : await page.screenshot(), fichier = join(dossier, `${c.nom}.webp`);
         writeFileSync(fichier, await enWebp(page, png)); const poids = statSync(fichier).size; total += poids;

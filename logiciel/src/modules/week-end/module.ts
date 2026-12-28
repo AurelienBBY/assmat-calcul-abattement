@@ -31,7 +31,7 @@ export default decrire({
   reglages: SANS_REGLAGE,
   utilise: (d) => {
     const attendus = vivants(d.enfants).filter((e) => e.horaires.some((h) => [h.semaine[5], h.semaine[6]].some((c) => c && !creneauVide(c))));
-    if (attendus.length) return `${prenoms(attendus)} : horaires habituels le week-end`;
+    if (attendus.length) return `horaires habituels le week-end pour ${prenoms(attendus)}`;
     const n = joursParAnnee(d, (_, date) => estWeekend(date))[0]; if (!n) return null;
     const samedis = n.jours.filter((x) => jourSemaine(x) === 5).length, dimanches = n.jours.length - samedis, mot = (k: number, un: string): string => (k ? `${k} ${un}${k > 1 ? "s" : ""}` : "");
     return `${[mot(samedis, "samedi"), mot(dimanches, "dimanche")].filter(Boolean).join(" et ")} ${n.jours.length > 1 ? "saisis" : "saisi"} en ${n.annee}`;

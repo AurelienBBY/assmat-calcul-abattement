@@ -1,6 +1,6 @@
 <script lang="ts">
   import { untrack } from "svelte";
-  import { motsPaie } from "../../../employeurs/choix.ts";
+  import { indemnitesDans, motsPaie } from "../../../employeurs/choix.ts";
   import { saisirSalaire, salaireSaisi } from "../../../core/mois.ts";
   import type { Centimes } from "../../../core/types.ts";
   import { Bouton, Carte, peutQuitter } from "../../composants/index.ts";
@@ -47,6 +47,9 @@
       </dl>
     {:else}
       <p>{seul ? "Il dit ce qui a été reçu, indemnités comprises." : "Ils disent ce qui a été reçu."} L'abattement, calculé avec les présences, en sera retiré à l'étape 3.</p>
+      {#if ouvert.etat.dossier.ficheEmployeur.indemnites === "inconnu" && !seul}
+        <div class="avis"><p><b>À vérifier une fois.</b> Regarder sur une fiche de paie si le montant des {indemnitesDans(ouvert.etat.dossier.ficheEmployeur)} est déjà dans le net imposable. Si oui, l'indiquer : il serait sinon compté deux fois.</p><Bouton onclick={() => { if (peutQuitter()) ouvert.etat.versParametres("personne"); }}>Indiquer la réponse</Bouton></div>
+      {/if}
       <div class="colonnes">
         <div class="champs">
           {#each champs as c (c.champ)}
@@ -77,6 +80,8 @@
 <style>
   .etape { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--e-4); }
   .colonnes { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 21rem), 1fr)); gap: var(--e-5); align-items: start; }
+  .avis { display: flex; flex-wrap: wrap; align-items: center; gap: var(--e-3); padding: .9rem 1.05rem; border-radius: var(--r-moyen); background: var(--surface-2); }
+  .avis p { flex: 1 1 20rem; }
   .champs { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--e-5); max-width: 27rem; }
   .signale { color: var(--alerte); font-weight: 650; font-size: var(--t-petit); }
   .signale:not(:empty) { margin-top: .4rem; }

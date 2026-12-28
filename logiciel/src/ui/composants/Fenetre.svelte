@@ -78,7 +78,7 @@
     e.preventDefault();
     e.stopPropagation();
   }
-  /** Fermer seulement si le clic a commencé ET fini sur le fond : sélectionner du texte ne ferme pas. */
+  /** Fermer seulement si le clic a commencé ET fini sur le fond : sélectionner du texte ne ferme pas, ni le second clic d'un double clic qui vient d'ouvrir. */
   let fond = false;
   const surFond = (e: MouseEvent): boolean => {
     if (e.target !== boite || !boite) return false;
@@ -91,7 +91,7 @@
 <dialog bind:this={boite} class={{ large }} aria-labelledby={id} tabindex="-1" onkeydown={clavier} onclickcapture={retenir}
   oncancel={(e) => { if (e.target === boite) { e.preventDefault(); fermer(); } }}
   onclose={(e) => { if (e.target === boite && ouverte && !boite.open) onfermer(); }}
-  onpointerdown={(e) => { fond = surFond(e); }} onclick={(e) => { if (fond && surFond(e)) fermer(); fond = false; }}>
+  onpointerdown={(e) => { fond = surFond(e); }} onclick={(e) => { if (fond && e.detail < 2 && surFond(e)) fermer(); fond = false; }}>
   {#if ouverte}
     <div class="tete">
       {#if onretour}<button type="button" class="retour" onclick={() => { if (boite && peutQuitter(boite)) onretour(); }}><Icone nom="precedent" />Retour</button>{/if}

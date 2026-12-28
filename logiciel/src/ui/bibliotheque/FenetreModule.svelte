@@ -1,5 +1,6 @@
 <script lang="ts">
   /** Page d'un module, ouverte de partout par `pageModule.id`. */
+  import { tick } from "svelte";
   import type { DateIso } from "../../core/types.ts";
   import { ecransDe } from "../../modules/registre.ts";
   import { Bouton, Fenetre } from "../composants/index.ts";
@@ -18,10 +19,14 @@
   const m = $derived(etat.modules.liste.find((x) => x.id === pageModule.id) ?? null), actif = $derived(m !== null && etat.modules.actif(m.id));
   const p = $derived(m?.presentation), retenu = $derived(m && etat.modules.retenu(m.id)), ecran = $derived(p ? ecranMontre(p.captures) : null);
   let exemple = $state(false);
-  const fermer = (): void => { exemple = false; pageModule.id = null; };
+  async function fermer(): Promise<void> {
+    exemple = false; pageModule.id = null; await tick();
+    // Éteint depuis son « ? », le module a emporté ce bouton : le clavier repart du titre de la page.
+    if (document.activeElement === document.body) document.querySelector<HTMLElement>("main h1, #app h1")?.focus({ preventScroll: true });
+  }
 </script>
 
-<Fenetre ouverte={m !== null} titre={m?.nom ?? ""} large onfermer={fermer}>
+<Fenetre ouverte={m !== null} titre={m?.nom ?? ""} large onfermer={() => { void fermer(); }}>
   {#if m && p}
     <div class="page" data-un-module={m.id}>
       <div class="bande ilot" style:background={p.couleur}><Picto traces={p.picto} taille="4rem" /><p>{p.resume}</p></div>
@@ -41,6 +46,7 @@
         <section><h3>Où le trouver</h3><ul>{#each p.ou as t (t)}<li>{t}</li>{/each}</ul></section>
         <section><h3>Ce que ça change</h3>
           {#if m.famille === "situation"}<p><b>Change le montant à déclarer.</b> Une fois utilisé, il ne peut plus être désactivé par erreur.</p>
+          {:else if p.effet}<p><b>{p.effet.court}.</b> {p.effet.detail}</p>
           {:else}<p><b>Aucun effet sur la déclaration.</b> Le désactiver n'efface rien.</p>{/if}
         </section>
       </div>

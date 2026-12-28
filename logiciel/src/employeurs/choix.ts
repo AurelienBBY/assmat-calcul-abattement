@@ -26,6 +26,8 @@ export function employeurDe(r: ReponseEmployeur): Employeur {
 /** Mots de la fiche de paie de cet employeur. */
 export const motsPaie = (e: Employeur): FicheEmployeur["lignes"] => ficheDe(e.fiche)?.lignes ?? lignes;
 
+/** Le même mot, au milieu d'une phrase : « indemnités », « IRF ». */
+export const indemnitesDans = (e: Employeur): string => { const n = motsPaie(e).indemnites.nom; return n === n.toUpperCase() ? n : n.charAt(0).toLowerCase() + n.slice(1); };
 /** Modules que la fiche propose, parmi ceux de cette version, et qui ne sont pas encore actifs. */
 export const modulesProposes = (fiche: string | null, connus: readonly string[], actifs: readonly string[]): string[] => (ficheDe(fiche)?.modules ?? []).map((m) => m.id).filter((id) => connus.includes(id) && !actifs.includes(id));
 /** Les active, avec les réglages de la fiche ; des réglages déjà faits par la personne passent avant. */

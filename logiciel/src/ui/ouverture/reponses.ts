@@ -13,8 +13,10 @@ export function choisirEmployeur(b: Brouillon, employe: ReponseEmployeur, liste:
   const nommee = (f: typeof apres): string => (f && estNomme(f) ? f.nom : ""), libre = b.employeur.trim() === "" || b.employeur === nommee(avant);
   return { employe, modules: [...restent, ...modulesProposes(employe.choix, connus(liste), restent)], ...(libre ? { employeur: nommee(apres) } : {}) };
 }
-/** Ce que la fin de la première ouverture ajoute au dossier. La première façon de saisir cochée est celle qui s'ouvre. */
+/** La première façon de saisir cochée ; null : le tableau. */
+export const vueChoisie = (b: Brouillon, liste: readonly Module[]): string | null => b.modules.find((id) => liste.some((m) => m.id === id && m.famille === "saisie")) ?? null;
+/** Ce que la fin de la première ouverture ajoute au dossier. */
 export function reglagesOuverts(b: Brouillon, d: Dossier, liste: readonly Module[]): Pick<Dossier, "ficheEmployeur" | "modules" | "reglages"> {
   const depart = (id: string): Json => liste.find((m) => m.id === id)?.reglages.depart ?? null, ids = connus(liste).filter((id) => b.modules.includes(id));
-  return { ficheEmployeur: employeurDe(b.employe), modules: avecModules(d.modules, ids, employeurDe(b.employe).fiche, depart), reglages: { ...d.reglages, vueSaisie: liste.find((m) => m.famille === "saisie" && b.modules.includes(m.id))?.id ?? d.reglages.vueSaisie } };
+  return { ficheEmployeur: employeurDe(b.employe), modules: avecModules(d.modules, ids, employeurDe(b.employe).fiche, depart), reglages: { ...d.reglages, vueSaisie: vueChoisie(b, liste) ?? d.reglages.vueSaisie } };
 }

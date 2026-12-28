@@ -19,7 +19,7 @@
   import { bouleverser } from "../saisie/jour/clics.ts";
   import { brouillonVide, ETAPES, garderBrouillon, lireBrouillon, moisPossibles, oublierBrouillon, type Brouillon, type EtapeOuverture } from "./brouillon.ts";
   import { signalerBrouillon } from "./signaler.svelte.ts";
-  import { choisirEmployeur, reglagesOuverts } from "./reponses.ts";
+  import { choisirEmployeur, reglagesOuverts, vueChoisie } from "./reponses.ts";
   import { departDe, dossierOuvert } from "./terminer.ts";
 
   const { etat }: { etat: Etat } = $props();
@@ -106,7 +106,8 @@
   const fiche = $derived(ficheDe(b.employe.choix)), proposes = $derived(fiche !== null && fiche.modules.some((x) => utiles.some((m) => m.id === x.id)));
   const cocher = (id: string, oui: boolean): void => poser({ modules: oui ? [...b.modules.filter((x) => x !== id), id] : b.modules.filter((x) => x !== id) });
   /** Le samedi et le dimanche se proposent dès que la case est cochée, avant même la fin. */
-  const weekend = $derived(b.modules.some((id) => ecransDe(id).permet?.includes("week-end")));
+  const permis = $derived(b.modules.flatMap((id) => ecransDe(id).permet ?? [])), weekend = $derived(permis.includes("week-end"));
+  const premiereVue = $derived(vues.find((m) => m.id === vueChoisie(b, MODULES))?.nom ?? null);
   const nomsDe = (l: readonly Module[]): string[] => l.filter((m) => b.modules.includes(m.id)).map((m) => m.nom);
   const employeur = $derived.by(() => { const quoi = fiche?.nom ?? (b.employe.choix === null ? "" : b.employe.type === "parents" ? "Des parents" : "Autre employeur"), nom = b.employeur.trim(); return [...new Set([nom, quoi].filter(Boolean))].join(", ") || "Non indiqué"; });
   const TAILLES = { normale: "normale", grande: "grande", "tres-grande": "très grande" } as const;
@@ -185,7 +186,7 @@
             </div>
           </div>
         {:else}<div data-autre data-champ="autre"><Bouton icone="plus" onclick={() => { void ouvrirEnfant(null); }}>Ajouter un autre enfant</Bouton></div>{/if}
-        <p class="petit doux">Un enfant accueilli seulement quelques jours ne s'enregistre pas ici : il s'ajoute dans le mois concerné.</p>
+        {#if permis.includes("relais")}<p class="petit doux">Un enfant accueilli seulement quelques jours ne s'enregistre pas ici : il s'ajoute dans le mois concerné.</p>{/if}
       {:else if etape === "depart"}
         <p>Les mois choisis sont préremplis avec les horaires habituels. Il reste à les vérifier avec les fiches papier.</p>
         <fieldset>
@@ -199,7 +200,8 @@
         {#if vues.length}
           <section aria-labelledby="titre-vues" data-partie="modules"><h2 id="titre-vues">Comment préférez-vous saisir ?</h2><p class="petit doux">{FAMILLES.saisie.resume} Le tableau reste toujours disponible.</p>
             <div class="options images"><Option titre="Tableau" detail="Le mois entier, au clavier. Toujours là." image={imageTableau} choisi toujours onchange={() => {}} />
-              {#each vues as m (m.id)}<Option titre={m.nom} detail={m.presentation.resume} image={imageDe(m.id, m.presentation.captures[0]?.nom ?? "")} choisi={b.modules.includes(m.id)} onchange={(v) => cocher(m.id, v)} />{/each}</div></section>
+              {#each vues as m (m.id)}<Option titre={m.nom} detail={m.presentation.resume} image={imageDe(m.id, m.presentation.captures[0]?.nom ?? "")} choisi={b.modules.includes(m.id)} onchange={(v) => cocher(m.id, v)} />{/each}</div>
+            <p class="petit" role="status">{premiereVue ? `La saisie s'ouvrira avec « ${premiereVue} ». ${nomsDe(vues).length > 1 ? "C'est la première cochée. " : ""}Le choix se change en haut de la saisie.` : ""}</p></section>
         {/if}
         <p>La taille du texte et les animations changent tout de suite. Ces choix se retrouvent dans les Paramètres.</p>
         <ChoixAffichage {etat} />

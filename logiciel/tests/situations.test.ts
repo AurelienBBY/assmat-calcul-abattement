@@ -43,9 +43,9 @@ test("utilisée : dit où ; sinon seul l'interrupteur compte, et un module étei
   assert.equal(dit(weekEnd, avec(["2026-03-07", [present("Léa", H)]])), "1 samedi saisi en 2026");
   assert.equal(dit(weekEnd, avec(["2026-03-07", [], { reunions: [H] }], ["2026-03-14", [], { sansAccueil: "conges" }])), null, "une réunion ou une absence n'est pas un accueil");
   const samedi: Enfant = enfant("Tom", { horaires: [{ du: null, semaine: [null, null, null, null, null, H, null] }] }), vide: Enfant = enfant("Zoé", { horaires: [{ du: null, semaine: [H, null, null, null, null, { arrivee: null, depart: null }, null] }] });
-  assert.equal(dit(weekEnd, { ...dossierVide(), enfants: [samedi, vide] }), "Tom : horaires habituels le week-end"); assert.equal(dit(weekEnd, { ...dossierVide(), enfants: [vide, { ...samedi, supprimeLe: "x" }] }), null);
-  assert.equal(dit(salaireMajore, { ...dossierVide(), enfants: [enfant("Léa", { salaireMajore: periode }), enfant("Tom", { salaireMajore: periode }), enfant("Zoé")] }), "Léa et Tom : période de salaire majoré");
-  const parti = enfant("Léa", { repasFournis: periode, supprimeLe: "x" }); assert.equal(dit(repasFournis, { ...dossierVide(), enfants: [parti] }), null); assert.equal(dit(repasFournis, { ...avec(["2026-03-02", [present("Léa", H)]]), enfants: [parti] }), "Léa : repas fournis par les parents", "ses présences comptent encore");
+  assert.equal(dit(weekEnd, { ...dossierVide(), enfants: [samedi, vide] }), "horaires habituels le week-end pour Tom"); assert.equal(dit(weekEnd, { ...dossierVide(), enfants: [vide, { ...samedi, supprimeLe: "x" }] }), null);
+  assert.equal(dit(salaireMajore, { ...dossierVide(), enfants: [enfant("Léa", { salaireMajore: periode }), enfant("Tom", { salaireMajore: periode }), enfant("Zoé")] }), "période de salaire majoré pour Léa et Tom");
+  const parti = enfant("Léa", { repasFournis: periode, supprimeLe: "x" }); assert.equal(dit(repasFournis, { ...dossierVide(), enfants: [parti] }), null); assert.equal(dit(repasFournis, { ...avec(["2026-03-02", [present("Léa", H)]]), enfants: [parti] }), "repas fournis par les parents pour Léa", "ses présences comptent encore");
   assert.equal(dit(accueilPonctuel, avec(["2026-03-02", [relais("Nino", H), relais("Zoé", H)]], ["2026-03-03", [present("Léa", H)]])), "1 jour noté en 2026"); assert.equal(estActif(accueilPonctuel, { ...avec(["2026-03-02", [relais("Nino", H)]]), modules: [{ id: "accueil-ponctuel", actif: false, reglages: null }] }), true, "utilisée : elle reste active");
 });
 

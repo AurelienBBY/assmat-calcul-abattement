@@ -38,6 +38,10 @@ export interface Capture {
   readonly gestes?: readonly string[];
   /** Élément à cadrer (sélecteur). Absent : toute la fenêtre. */
   readonly cadre?: string;
+  /** Réglages du module pour cette image. Absent : ceux de l'exemple, sinon ceux de départ. */
+  readonly reglages?: Json;
+  /** Mois à ouvrir dans l'année de l'exemple, de 1 à 12. Absent : le mois à finir. */
+  readonly mois?: number;
 }
 
 /** Ce que dit la page du module, dans la bibliothèque. Tout est obligatoire : sans explication, un module est refusé par les essais. */
@@ -54,6 +58,8 @@ export interface Presentation {
   readonly etapes: readonly string[];
   /** Exemple chiffré ou concret. null seulement pour une façon de saisir. */
   readonly exemple: string | null;
+  /** Seulement quand « Aucun effet sur la déclaration » tromperait, par exemple parce qu'il fait entrer des mois. */
+  readonly effet?: { readonly court: string; readonly detail: string };
   /** Où il apparaît une fois activé. */
   readonly ou: readonly string[];
   readonly captures: readonly Capture[];

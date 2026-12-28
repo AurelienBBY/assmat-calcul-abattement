@@ -24,7 +24,7 @@ Si on l'enlève, la déclaration devient-elle fausse ou impossible ? Oui : base 
 9. **Heures supplémentaires : un module général.** La règle vient d'une liste (« CCAS de Grenoble ») ou se règle soi-même (« Ma règle »).
 
 ## Personnes déjà équipées
-Une seule personne utilise l'ancien outil et les versions 1 et 2. Elle garde tout ce qu'elle voyait : mêmes modules, mêmes réglages, mêmes montants (`src/modules/anciens.ts`, `003.sql`). Une nouvelle personne commence avec la base seule.
+Une seule personne utilise l'ancien outil et les versions 1 et 2. Elle garde tout ce qu'elle voyait : mêmes modules, mêmes réglages, mêmes montants (`src/modules/anciens.ts`, `003.sql`). Exception : salaire majoré et repas fournis, qu'elle n'a jamais utilisés, se cachent ; ils s'activent dans la bibliothèque, et s'activeraient seuls si ses données en contenaient. Une nouvelle personne commence avec la base seule.
 
 ## Ajouter un module, un employeur ou une règle
 Pas à pas dans [contribuer.md](contribuer.md).
