@@ -129,7 +129,6 @@
       {#if b.declaree}
         <p>L'année peut être rouverte. Toute correction faite ici est alors aussi à faire sur la déclaration, auprès des impôts.</p>
         <div><Bouton data-geste aria-haspopup="dialog" onclick={() => demander("rouvrir")}>Rouvrir l'année {annee}</Bouton></div>
-      {:else if question}<p>Indiquer d'abord, plus haut, qui payait le salaire en {annee}.</p>
       {:else if finie}
         <p>La déclaration se fait au printemps {annee + 1}. Ce bouton n'envoie rien : il garde les montants et protège l'année contre les changements.</p>
         <div><Bouton genre="principal" gros data-geste aria-haspopup="dialog" onclick={() => demander("declarer")}>J'ai fait ma déclaration</Bouton></div>
