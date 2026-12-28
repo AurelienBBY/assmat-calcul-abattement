@@ -70,7 +70,7 @@ try {
       const page = await chrome.newPage({ viewport: TAILLE, deviceScaleFactor: NETTETE, colorScheme: "light", reducedMotion: "reduce", locale: "fr-FR" }); page.setDefaultTimeout(8000);
       try {
         await page.goto(`http://localhost:${lieu.port}/?date=${JOUR}`); await page.getByRole("heading", { level: 1 }).waitFor(); await page.evaluate(() => document.fonts.ready);
-        await page.addStyleTag({ content: "header{position:static!important}" }); // l'en-tête qui suit le défilement couvrirait le haut d'un cadre
+        await page.addStyleTag({ content: "header{position:static!important} dialog,.carte{border-radius:0!important}" }); // l'en-tête qui suit le défilement couvrirait le haut d'un cadre ; un coin rond laisserait voir ce qui est derrière
         await ouvrir(page, id, c);
         const png = c.cadre ? await page.locator(c.cadre).first().screenshot() : await page.screenshot(), fichier = join(dossier, `${c.nom}.webp`);
         writeFileSync(fichier, await enWebp(page, png)); const poids = statSync(fichier).size; total += poids;

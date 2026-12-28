@@ -9,5 +9,5 @@
 </script>
 
 <Carte titre="Heures supplémentaires">
-  <p data-module="heures-sup">{#if r}<b class="nombre">{duree(heuresAnnee(etat, annee, r))}</b> <span class="doux">dans les mois clôturés, pour information</span>{:else}<SansRegle {etat} />{/if}</p>
+  <p data-module="heures-sup">{#if r}<b class="nombre">{duree(heuresAnnee(etat, annee, r))}</b> <span class="doux">dans les mois clôturés, pour information</span>{:else}<SansRegle />{/if}</p>
 </Carte>

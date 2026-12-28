@@ -12,7 +12,7 @@
 
 <p data-module="heures-sup"><span class="petit doux titre">Heures sup., pour information</span>
   {#if r}<b class="nombre">{duree(heuresDe(ouvert, r).duesMinutes)}</b><Bouton genre="discret" aria-haspopup="dialog" aria-label="Détail des heures supplémentaires" onclick={() => { detail = true; }}>Détail</Bouton>
-  {:else}<SansRegle etat={ouvert.etat} />{/if}</p>
+  {:else}<SansRegle />{/if}</p>
 <FenetreHeures {ouvert} ouverte={detail} onfermer={() => { detail = false; }} />
 
 <style>

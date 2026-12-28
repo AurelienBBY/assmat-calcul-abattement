@@ -10,7 +10,8 @@
   import { Demande } from "../parametres/demande.svelte.ts";
   import FenetreEffet from "../parametres/FenetreEffet.svelte";
   import PartieEnfants from "../parametres/PartieEnfants.svelte";
-  import PartieModules from "../parametres/PartieModules.svelte";
+  import Bibliotheque from "../bibliotheque/Bibliotheque.svelte";
+  import VersBibliotheque from "../bibliotheque/VersBibliotheque.svelte";
   import PartieLogiciel from "../parametres/PartieLogiciel.svelte";
   import PartiePersonne from "../parametres/PartiePersonne.svelte";
   import PartieSmic from "../parametres/PartieSmic.svelte";
@@ -18,11 +19,15 @@
   const d = $derived(etat.dossier), aujourdhui = $derived(etat.contexte.aujourdhui), annee = $derived(Number(aujourdhui.slice(0, 4)));
   const demande = untrack(() => new Demande(etat));
 
-  const hote = (p: PartieParametres | null): "personne" | "enfants" | "smic" | "modules" | "logiciel" | null => (p === "absences" ? "personne" : p === "repas" ? "enfants" : p);
+  const hote = (p: PartieParametres | null): "personne" | "enfants" | "smic" | "logiciel" | null => (p === "absences" ? "personne" : p === "repas" ? "enfants" : p === "modules" ? null : p);
   const voulue = untrack(() => hote(etat.partieParametres));
-  let ouvertes = $state({ personne: voulue === "personne", enfants: voulue === "enfants", smic: voulue === "smic", modules: voulue === "modules", logiciel: voulue === "logiciel" }), zone: HTMLElement | undefined = $state();
+  let ouvertes = $state({ personne: voulue === "personne", enfants: voulue === "enfants", smic: voulue === "smic", logiciel: voulue === "logiciel" }), zone: HTMLElement | undefined = $state();
+  /** La bibliothèque prend toute la page ; « Paramètres », en haut, ramène ici. */
+  let bibliotheque = $state(untrack(() => etat.partieParametres === "modules"));
   $effect(() => {
-    const p = etat.partieParametres, h = hote(p); if (!p || !h) return;
+    const p = etat.partieParametres, h = hote(p); if (!p) return;
+    if (!h) { untrack(() => { etat.partieParametres = null; if (!bibliotheque) void basculer(true); }); return; }
+    bibliotheque = false;
     untrack(() => { ouvertes[h] = true; etat.partieParametres = null; void montrer(p); });
   });
   /** Après le changement de page, qui remonte en haut : la partie demandée est amenée sous l'en-tête, avec le clavier. */
@@ -32,6 +37,10 @@
     // Hauteur réelle de l'en-tête et du bandeau de l'exemple : elle dépend de la taille du texte et de la largeur.
     bloc.style.setProperty("scroll-margin-top", `${[...document.querySelectorAll<HTMLElement>("header, .exemple")].reduce((t, e) => t + e.offsetHeight, 14)}px`);
     bloc.scrollIntoView({ block: "start" }); bloc.querySelector<HTMLElement>("summary, h3")?.focus({ preventScroll: true });
+  }
+  async function basculer(ouverte: boolean): Promise<void> {
+    bibliotheque = ouverte; await tick(); window.scrollTo(0, 0);
+    if (ouverte) document.querySelector<HTMLElement>("main h1")?.focus({ preventScroll: true }); else zone?.querySelector<HTMLElement>('[data-partie="modules"] button')?.focus();
   }
   // Le bouton pressé peut disparaître avec sa ligne (montant supprimé, enfant parti) : le clavier revient au titre de la partie.
   let dernier: { readonly el: Element; readonly partie: Element | null } | null = null;
@@ -49,15 +58,18 @@
   const smic = $derived.by(() => { const x = bareme(d.smicAjoutes).filter((s) => s.du <= aujourdhui).at(-1); return x ? `${montant(x.montant)} de l'heure depuis le ${dateComplete(x.du)}` : ""; });
 </script>
 
+{#if bibliotheque}<Bibliotheque {etat} onretour={() => { void basculer(false); }} />
+{:else}
 <TitrePage page="parametres" titre="Paramètres" />
 <div class="contenu" bind:this={zone} onfocusin={suivre}>
   <EnAttente {etat} />
   <div data-partie="personne"><Repliable titre="Assistante maternelle" resume={personne} bind:ouvert={ouvertes.personne}><div class="partie"><PartiePersonne {etat} /></div></Repliable></div>
   <div data-partie="enfants"><Repliable titre="Enfants accueillis" resume={enfants} bind:ouvert={ouvertes.enfants}><div class="partie"><PartieEnfants {etat} {demande} /></div></Repliable></div>
   <div data-partie="smic"><Repliable titre="SMIC" resume={smic} bind:ouvert={ouvertes.smic}><div class="partie"><PartieSmic {etat} {demande} /></div></Repliable></div>
-  <div data-partie="modules"><Repliable titre="Modules" resume="Ajouter ou retirer ce qui est facultatif" bind:ouvert={ouvertes.modules}><div class="partie"><PartieModules {etat} /></div></Repliable></div>
+  <div data-partie="modules"><VersBibliotheque {etat} onouvrir={() => { void basculer(true); }} /></div>
   <div data-partie="logiciel"><Repliable titre="Logiciel" resume="Affichage, sauvegarde, version, données" bind:ouvert={ouvertes.logiciel}><div class="partie"><PartieLogiciel {etat} /></div></Repliable></div>
 </div>
+{/if}
 <FenetreEffet {demande} />
 
 <style>

@@ -17,7 +17,7 @@
     {#if h}
       <p><b class="nombre">{duree(h.duesMinutes)}</b> {#if h.duesMinutes || h.incomplets.length}<Bouton genre="discret" aria-haspopup="dialog" aria-label="Détail des heures supplémentaires" onclick={() => { detail = true; }}>Détail</Bouton>{/if}</p>
       <p class="petit doux texte">Règle : {nomDe(reglagesDe(ouvert.etat))}. À comparer avec la fiche de paie. Aucun effet sur l'abattement ni sur la déclaration.</p>
-    {:else}<p><SansRegle etat={ouvert.etat} /></p>{/if}
+    {:else}<p><SansRegle /></p>{/if}
   </div>
 </Carte>
 <FenetreHeures {ouvert} ouverte={detail} onfermer={() => { detail = false; }} />
