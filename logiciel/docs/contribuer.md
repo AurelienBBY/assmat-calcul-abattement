@@ -81,6 +81,10 @@ Relancer `npm run dev`, ouvrir l'exemple, puis Paramètres, Bibliothèque, et ac
 ```sh
 npm run captures -- mon-module
 ```
+
+Une capture peut préciser `mois` et `reglages`, par exemple des tarifs déjà remplis, pour montrer le module en situation. « Voir avec l'exemple » les reprend.
+
+Par défaut, la page du module affiche « Aucun effet sur la déclaration ». Si cette phrase trompe, remplir `presentation.effet` : la reprise de l'ancien outil écrit « Ajoute des mois à déclarer ».
 Elles sont prises dans le logiciel avec l'exemple. Jamais de capture faite à la main. Si le premier lancement dépasse le délai, recommencer.
 
 ### 6. Tout vérifier
