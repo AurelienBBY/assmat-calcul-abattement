@@ -1,9 +1,9 @@
 <script lang="ts">
   /** Photos de la fiche de présence papier, recto et verso. Toujours facultatives. */
-  import type { Face } from "../../../stockage/contrat.ts";
-  import { Fenetre } from "../../composants/index.ts";
-  import { majuscule, moisAnnee } from "../../formats.ts";
-  import type { MoisOuvert } from "../ouvert.svelte.ts";
+  import type { Face } from "../../stockage/contrat.ts";
+  import { Fenetre } from "../../ui/composants/index.ts";
+  import { majuscule, moisAnnee } from "../../ui/formats.ts";
+  import type { MoisOuvert } from "../../ui/saisie/ouvert.svelte.ts";
   import Faces from "./Faces.svelte";
 
   const { ouvert, ouverte, onfermer }: { ouvert: MoisOuvert; ouverte: boolean; onfermer: () => void } = $props();

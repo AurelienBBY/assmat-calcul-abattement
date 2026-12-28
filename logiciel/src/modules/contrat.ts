@@ -4,15 +4,15 @@
  *   calcul.ts   ses calculs, s'il en a, sans écran ni date du jour cachée ;
  *   ecrans.ts   les écrans qu'il ajoute, et où ;
  *   essais/     ses essais.
- * Le logiciel trouve le dossier tout seul : rien d'autre à modifier. Guide : docs/contribuer.md.
+ * Le logiciel trouve le dossier tout seul (registre.ts) : rien d'autre à modifier. Guide : docs/contribuer.md.
  *
  * Deux sortes de modules, à ne jamais mélanger :
  * - « situation » : change le montant à déclarer (week-end, repas fournis…). Le calcul reste dans src/core ; le module montre ou cache les écrans.
  *   Une situation utilisée ne se désactive pas : `utilise` dit pourquoi. Source officielle obligatoire.
  * - les autres : aucun effet sur la déclaration. Un essai commun allume et éteint chaque module et compare la déclaration.
  *
- * Un module lit tout le dossier mais n'écrit que ses réglages et ses données. Seules les vues de saisie et les situations modifient
- * les présences, uniquement par les fonctions de src/core. Jamais de réseau.
+ * Un module lit tout le dossier mais n'écrit que ses réglages et ses données, par `etat.modules`. Seules les vues de saisie et les situations
+ * modifient les présences, uniquement par les fonctions de src/core. Jamais de réseau, jamais d'import d'un autre module.
  */
 import type { Dossier, Json } from "../core/modele.ts";
 
@@ -62,6 +62,8 @@ export interface Module<R extends Json = Json> {
   readonly nom: string;
   readonly famille: Famille;
   readonly presentation: Presentation;
+  /** Textes que lui seul affiche, tels qu'ils sont écrits à l'écran. Un essai vérifie qu'aucun ne reste quand il est éteint. */
+  readonly mots: readonly string[];
   /** `lire` accepte n'importe quoi (ancienne version, fichier modifié) et rend toujours des réglages valables. */
   readonly reglages: { readonly depart: R; readonly lire: (x: Json) => R };
   /** Situation : phrase qui dit où elle sert déjà (« 3 samedis saisis en 2026 »), ou null. Tant qu'elle sert, elle reste active. */

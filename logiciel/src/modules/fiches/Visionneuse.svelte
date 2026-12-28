@@ -1,6 +1,6 @@
 <script lang="ts">
   import { onMount, tick } from "svelte";
-  import { Bouton, BoutonRond } from "../../composants/index.ts";
+  import { Bouton, BoutonRond } from "../../ui/composants/index.ts";
 
   /** Zoom : boutons, touches + − 0, Ctrl et molette. Déplacement : glisser, flèches, barres de défilement. */
   interface Props { url: string; nom: string; onretour: () => void; onpivoter?: (() => void) | undefined }

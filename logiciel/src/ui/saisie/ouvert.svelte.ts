@@ -34,7 +34,7 @@ export class MoisOuvert {
   annee = $state(2000);
   numero = $state(1);
   etape = $state<CleEtape>("presences");
-  /** Jour choisi, commun aux trois vues. */
+  /** Jour choisi, commun à toutes les vues. */
   jour = $state<DateIso | null>(null);
 
   constructor(etat: Etat) { this.etat = etat; }
@@ -63,7 +63,7 @@ export class MoisOuvert {
   /** Premier passage dans la page : le plus ancien mois à finir, sinon le mois en cours. */
   ouvrirParDefaut(): void {
     if (this.#choisi) return;
-    const { aujourdhui } = this.ctx, m = donneesAccueil(this.etat.dossier.mois, this.ctx, this.bareme, this.etat.photos).moisAFinir[0];
+    const { aujourdhui } = this.ctx, m = donneesAccueil(this.etat.dossier.mois, this.ctx, this.bareme).moisAFinir[0];
     this.ouvrir(m?.annee ?? Number(aujourdhui.slice(0, 4)), m?.mois ?? Number(aujourdhui.slice(5, 7)));
   }
   preremplir(): void { this.changer((m, ctx) => preremplir(m, ctx)); }

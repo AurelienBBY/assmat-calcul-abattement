@@ -1,5 +1,5 @@
 /** Prépare une photo avant de l'enregistrer : contrôle du fichier, sens (EXIF), taille. Tout se passe sur l'ordinateur. */
-import { PHOTO_MAX } from "../../../stockage/contrat.ts";
+import { PHOTO_MAX } from "../stockage/contrat.ts";
 
 /** Assez pour relire une fiche écrite à la main, pour environ 500 Ko. */
 export const COTE_MAX = 1800;

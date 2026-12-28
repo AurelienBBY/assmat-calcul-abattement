@@ -1,30 +1,29 @@
 <script lang="ts">
   /** Cadre commun de la saisie : choix du mois, trois étapes, train, vue des présences. Le contenu est dans `saisie/`. */
   import { nombreDeJours, pointsACompleter } from "../../core/mois.ts";
-  import type { Reglages } from "../../core/modele.ts";
-  import { Bouton, BoutonRond, Carte, Etapes, Icone, Segment, TitrePage, Train, Transition, peutQuitter, type CleEtape, type Etape } from "../composants/index.ts";
+  import { Bouton, BoutonRond, Carte, Etapes, Icone, TitrePage, Train, Transition, peutQuitter, type CleEtape, type Etape } from "../composants/index.ts";
   import type { Etat } from "../etat.svelte.ts";
-  import { duree, majuscule, moisAnnee, montant, pluriel } from "../formats.ts";
+  import { majuscule, moisAnnee, montant, pluriel } from "../formats.ts";
+  import ChoixVue from "../modules/ChoixVue.svelte";
+  import Isole from "../modules/Isole.svelte";
+  import Place from "../modules/Place.svelte";
   import FenetreAjout from "../saisie/absences/FenetreAjout.svelte";
   import EtapeBilan from "../saisie/bilan/EtapeBilan.svelte";
   import FenetreCalcul from "../saisie/bilan/FenetreCalcul.svelte";
-  import FenetreHeures from "../saisie/bilan/FenetreHeures.svelte";
-  import { bilanDe, heuresDe, titreAbattement } from "../saisie/bilan/lecture.ts";
-  import FenetreFiche from "../saisie/fiche/FenetreFiche.svelte";
-  import VueJour from "../saisie/journee/VueJour.svelte";
+  import { bilanDe, titreAbattement } from "../saisie/bilan/lecture.ts";
   import EtapeSalaire from "../saisie/salaire/EtapeSalaire.svelte";
-  import VueSemaine from "../saisie/semaine/VueSemaine.svelte";
   import FinPresences from "../saisie/tableau/FinPresences.svelte";
   import FenetreMois from "../saisie/tableau/FenetreMois.svelte";
   import VueTableau from "../saisie/tableau/VueTableau.svelte";
 
   const { etat }: { etat: Etat } = $props();
   const o = $derived(etat.saisie), mois = $derived(o.mois), titre = $derived(majuscule(moisAnnee(o.annee, o.numero)));
-  const vue = $derived(etat.dossier.reglages.vueSaisie);
-  let choix = $state(false), ajout = $state(false), fiche = $state(false), calcul = $state(false), heures = $state(false);
+  const vue = $derived(etat.modules.vue);
+  let choix = $state(false), ajout = $state(false), calcul = $state(false);
 
   const reste = $derived(nombreDeJours(pointsACompleter(mois, etat.dossier.enfants, etat.contexte.aujourdhui)));
-  const relues = $derived(o.semaines.filter((s) => s.relue).length), presences = $derived(mois.presencesValidees && !reste);
+  /** Sans relecture par semaine, le mois se valide en une fois : rien n'est dit des semaines déjà relues. */
+  const relues = $derived(etat.modules.parSemaine ? o.semaines.filter((s) => s.relue).length : 0), presences = $derived(mois.presencesValidees && !reste);
   const montants = $derived((mois.netImposable === null ? 1 : 0) + (mois.indemnites === null ? 1 : 0));
   const etapes = $derived<Etape[]>([
     { cle: "presences", detail: presences ? "validées" : reste ? `${pluriel(reste, "jour")} à compléter` : relues ? `${relues} sur ${pluriel(o.semaines.length, "semaine")}` : "à relire", etat: presences ? "faite" : reste ? "alerte" : "a-faire" },
@@ -37,7 +36,7 @@
     o.ouvrir(Math.floor(n / 12), (n % 12) + 1);
   };
   const allerEtape = (e: CleEtape): void => { if (peutQuitter()) o.etape = e; };
-  function choisirVue(v: Reglages["vueSaisie"]): void {
+  function choisirVue(v: string): void {
     if (!peutQuitter()) return;
     const r = { ...etat.dossier.reglages, vueSaisie: v };
     void etat.enregistrer({ ...etat.dossier, reglages: r }, (s) => s.ecrireReglages(r));
@@ -65,19 +64,21 @@
     {:else if o.etape === "presences"}
       <Carte>
         <div class="outils">
-          <Segment legende="Vue" valeur={vue} onchange={choisirVue} options={[{ valeur: "semaine", texte: "Semaine par semaine" }, { valeur: "tableau", texte: "Tableau" }, { valeur: "jour", texte: "Jour par jour" }]} />
+          <ChoixVue {etat} legende="Vue" onchange={choisirVue} />
           <div class="rangee">
-            <Bouton icone="photo" onclick={() => { if (peutQuitter()) fiche = true; }}>Fiche de présence</Bouton>
+            <Place {etat} ou="outils" avec={{ ouvert: o }} />
             {#if !o.verrou}<Bouton icone="plus" onclick={() => { if (peutQuitter()) ajout = true; }}>Ajouter</Bouton>{/if}
           </div>
         </div>
         {#if o.verrou}<p class="fige">{o.verrou === "annee-declaree" ? `L'année ${o.annee} est déclarée : consultation seulement.` : "Mois clôturé : consultation seulement. Il peut être rouvert à l'étape Bilan."}</p>{/if}
-        {#if vue === "semaine"}<VueSemaine ouvert={o} />{:else if vue === "tableau"}<VueTableau ouvert={o} />{:else}<VueJour ouvert={o} />{/if}
+        {#if vue}
+          {#key vue.id}<Isole {etat} id={vue.id} nom={vue.texte}><vue.Ecran ouvert={o} />{#snippet sinon()}<VueTableau ouvert={o} />{/snippet}</Isole>{/key}
+        {:else}<VueTableau ouvert={o} />{/if}
       </Carte>
       <Carte>
         <div class="totaux">
           <p><span class="petit doux">{titreAbattement(o)}</span><b class="nombre">{bilanDe(o).smicManquant ? "non calculé" : montant(bilanDe(o).abattement)}</b><Bouton genre="discret" aria-label="Détail de l'abattement" onclick={() => { calcul = true; }}>Détail</Bouton></p>
-          <p><span class="petit doux">Heures sup., pour information</span><b class="nombre">{duree(heuresDe(o).duesMinutes)}</b><Bouton genre="discret" aria-label="Détail des heures supplémentaires" onclick={() => { heures = true; }}>Détail</Bouton></p>
+          <Place {etat} ou="totaux" avec={{ ouvert: o }} />
         </div>
       </Carte>
     {:else if o.etape === "salaire"}<EtapeSalaire ouvert={o} />
@@ -88,8 +89,6 @@
 <FenetreMois ouvert={o} ouverte={choix} onfermer={() => { choix = false; }} />
 <FenetreAjout ouvert={o} ouverte={ajout} onfermer={() => { ajout = false; }} />
 <FenetreCalcul ouvert={o} ouverte={calcul} onfermer={() => { calcul = false; }} />
-<FenetreHeures ouvert={o} ouverte={heures} onfermer={() => { heures = false; }} />
-<FenetreFiche ouvert={o} ouverte={fiche} onfermer={() => { fiche = false; }} />
 
 <style>
   .retour { justify-self: start; display: inline-flex; align-items: center; gap: .3rem; min-height: 2.75rem; padding: 0 .5rem; border: 0; background: none; font-weight: 700; text-decoration: underline; text-underline-offset: .2em; }

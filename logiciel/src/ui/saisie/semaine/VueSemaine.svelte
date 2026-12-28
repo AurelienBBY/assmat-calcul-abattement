@@ -28,7 +28,7 @@
   // Fixé dès qu'il est connu : sinon il changerait tout seul au fil des corrections.
   $effect(() => { if (jour && ouvert.jour !== jour) ouvert.jour = jour; });
   const semaine = $derived(semaines.find((s) => s.dates.some((d) => d === jour)));
-  const jours = $derived((semaine?.dates ?? []).map((d) => tracer(ouvert, d)));
+  const jours = $derived((semaine?.dates ?? []).map((d) => tracer(ouvert, d))), notes = $derived(ouvert.etat.modules.notes(ouvert).map((n) => n.notes));
   const e = $derived(echelle(heuresDe(ouvert, jours))), heures = $derived((e.a - e.de) / 60);
   /** Premier mois : les jours d'avant le 1er gardent leur place. */
   const decalage = $derived(jours[0] && semaine?.lundi !== jours[0].date && jours.length < 5 ? Math.min(jourSemaine(jours[0].date), 6 - jours.length) : 0);
@@ -138,7 +138,7 @@
 {#if !ouvert.mois.jours.length}<MoisVide {ouvert} />
 {:else if semaine && jour}
   <div class="vue" bind:this={vue}>
-    <BarreSemaines {semaines} courante={semaine.lundi} aujourdhui={ouvert.ctx.aujourdhui} genre={(d) => etatAffiche(ouvert.mois, d, ouvert.ctx).genre} onchoisir={(s) => { if (peutQuitter()) ouvrir(s); }} />
+    <BarreSemaines {semaines} courante={semaine.lundi} aujourdhui={ouvert.ctx.aujourdhui} genre={(d) => etatAffiche(ouvert, d).genre} onchoisir={(s) => { if (peutQuitter()) ouvrir(s); }} />
     <div class="deux">
       <section class="tableau" aria-label="Tableau de la semaine">
         <div class="titre"><h2 tabindex="-1" data-semaine>Semaine {periode(semaine.dates)}</h2><p class="doux">{resume}</p></div>
@@ -147,7 +147,7 @@
             <div class="axe" aria-hidden="true">{#each { length: heures + 1 }, i (i)}{#if i % 2 === 0}<span style:top={`${(i / heures) * 100}%`}>{e.de / 60 + i}h</span>{/if}{/each}</div>
             {#each { length: decalage }, i (i)}<div class="hors" aria-hidden="true"></div>{/each}
             {#each jours as trace, i (trace.date)}
-              <ColonneJour {ouvert} {trace} {e} choisi={trace.date === jour} aGauche={i + decalage >= Math.max(5, jours.length + decalage) - 2} onchoisir={(ev) => { void choisir(trace.date, ev); }} ontouche={(ev) => { void touche(trace.date, ev); }} ontirer={(ev, b, c) => tirer(ev, trace.date, b, c)} />
+              <ColonneJour {ouvert} {trace} {e} notes={notes.flatMap((n) => n.get(trace.date) ?? [])} choisi={trace.date === jour} aGauche={i + decalage >= Math.max(5, jours.length + decalage) - 2} onchoisir={(ev) => { void choisir(trace.date, ev); }} ontouche={(ev) => { void touche(trace.date, ev); }} ontirer={(ev, b, c) => tirer(ev, trace.date, b, c)} />
             {/each}
           </div>
         {/key}

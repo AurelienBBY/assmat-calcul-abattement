@@ -4,9 +4,9 @@
   import { jourSemaine } from "../../../core/calendrier.ts";
   import { jourDu } from "../../../core/contexte.ts";
   import { horaireHabituel } from "../../../core/horaires.ts";
-  import { duree } from "../../formats.ts";
+  import type { Note } from "../../../modules/ecrans.ts";
   import type { MoisOuvert } from "../ouvert.svelte.ts";
-  import { creneauxDe, decrire, limites, lignes, nomBord, pourcent, poserHeure, REUNION, type Echelle } from "../jour/outils.ts";
+  import { creneauxDe, decrire, limites, lignes, nomBord, pourcent, poserHeure, type Echelle } from "../jour/outils.ts";
   import { tirage } from "../jour/tirage.svelte.ts";
   import BarreHoraire from "./Barre.svelte";
   import Bulle from "./Bulle.svelte";
@@ -16,6 +16,8 @@
     ouvert: MoisOuvert;
     trace: JourTrace;
     e: Echelle;
+    /** Résultats des modules pour ce jour. */
+    notes: readonly Note[];
     choisi: boolean;
     /** Place du jour dans la semaine : la bulle s'ouvre du côté où il y a de la place. */
     aGauche: boolean;
@@ -23,18 +25,18 @@
     ontouche: (e: KeyboardEvent) => void;
     ontirer: (ev: PointerEvent & { currentTarget: HTMLElement }, b: Barre, champ: keyof Creneau) => void;
   }
-  const { ouvert, trace: t, e, choisi, aGauche, onchoisir, ontouche, ontirer }: Props = $props();
+  const { ouvert, trace: t, e, notes, choisi, aGauche, onchoisir, ontouche, ontirer }: Props = $props();
   const JOURS = ["lundi", "mardi", "mercredi", "jeudi", "vendredi", "samedi", "dimanche"] as const;
 
   const enfants = $derived(ouvert.etat.dossier.enfants), lecture = $derived(ouvert.verrou !== null), nom = $derived(JOURS[jourSemaine(t.date)] ?? "");
-  const colonnes = $derived(t.colonnes.length + (t.aCote ? 1 : 0)), sup = $derived(t.supMinutes ? duree(t.supMinutes) : "");
-  const note = $derived(t.etat.genre === "a-completer" ? "à compléter" : sup ? `+${sup} sup.` : t.etat.genre === "modifie" ? "modifié" : "");
+  const colonnes = $derived(t.colonnes.length + (t.aCote ? 1 : 0)), sup = $derived(notes.map((n) => n.moyen).filter(Boolean).join(" ")), dit = $derived(notes.map((n) => n.long).filter(Boolean).join(", ")), horaires = $derived(ouvert.etat.modules.horaires);
+  const note = $derived(t.etat.genre === "a-completer" ? "à compléter" : sup ? sup : t.etat.genre === "modifie" ? "modifié" : "");
   const bulle = $derived.by(() => {
     const b = tirage.bord; if (!b || b.date !== t.date || lecture) return null;
-    const barre = (b.ligne === REUNION ? t.reunions : t.colonnes.find((c) => c.cle === b.ligne)?.barres)?.find((x) => x.rang === b.rang), rang = t.colonnes.findIndex((c) => c.cle === b.ligne);
+    const rang = t.colonnes.findIndex((c) => c.cle === b.ligne), barre = (t.colonnes[rang]?.barres ?? t.annexes.filter((x) => x.ligne === b.ligne)).find((x) => x.rang === b.rang);
     if (!barre) return null;
     const pos = barre.ou[b.champ === "arrivee" ? 0 : 1], jour = jourDu(ouvert.mois, t.date), enfant = jour ? lignes(jour, enfants).find((l) => l.cle === b.ligne)?.enfant : null;
-    const [g0, d0] = b.ligne === REUNION && !t.aCote ? [0, 1] : [(rang < 0 ? colonnes - 1 : rang) / colonnes, (rang < 0 ? colonnes : rang + 1) / colonnes];
+    const [g0, d0] = rang < 0 && !t.aCote ? [0, 1] : [(rang < 0 ? colonnes - 1 : rang) / colonnes, (rang < 0 ? colonnes : rang + 1) / colonnes];
     const [g1, d1] = barre.large ?? [0, 1], g = g0 + (d0 - g0) * g1, d = g0 + (d0 - g0) * d1;
     return { b, g, d, pos, valeur: barre.c[b.champ], autre: barre.c[b.champ === "arrivee" ? "depart" : "arrivee"], habituelle: enfant && !b.rang ? horaireHabituel(enfant, t.date)?.[b.champ] ?? null : null, limites: limites(creneauxDe(jour, b.ligne, enfants), b.rang, b.champ, pos), nom: nomBord(jour, b, enfants) };
   });
@@ -43,7 +45,7 @@
 </script>
 
 <div class={["jour", t.etat.genre, { choisi, bulle: bulle !== null }]} data-jour={t.date}>
-  <button type="button" class="choix" tabindex={choisi ? 0 : -1} aria-pressed={choisi} aria-describedby={choisi ? "aide-clavier" : undefined} aria-label={`${decrire(t.jour, t.date, t.etat, enfants)}${sup ? `, ${sup} supplémentaires` : ""}`} onclick={onchoisir} onkeydown={ontouche}>
+  <button type="button" class="choix" tabindex={choisi ? 0 : -1} aria-pressed={choisi} aria-describedby={choisi ? "aide-clavier" : undefined} aria-label={`${decrire(t.jour, t.date, t.etat, enfants, horaires)}${dit ? `, ${dit}` : ""}`} onclick={onchoisir} onkeydown={ontouche}>
     <span class="tete"><small><span class="long">{nom}</span><span class="court">{nom.slice(0, 3)}</span></small> <b class="nombre">{Number(t.date.slice(8))}</b><em>{note}</em></span>
   </button>
   <div class="corps">
@@ -57,10 +59,10 @@
           {#if c.habituel}<div class="usage" style:top={`${pourcent(e, c.habituel[0])}%`} style:height={`${pourcent(e, c.habituel[1]) - pourcent(e, c.habituel[0])}%`}></div>{/if}
         </div>
       {/each}
-      {#if t.reunions.length}
-        <div class={["colonne", { dessus: !t.aCote }]}>{#each t.reunions as barre (barre.rang)}<BarreHoraire date={t.date} {barre} nom="Réunion" {e} reunion {lecture} {ontirer} />{/each}</div>
+      {#if t.annexes.length}
+        <div class={["colonne", { dessus: !t.aCote }]}>{#each t.annexes as barre (`${barre.ligne}|${barre.rang}`)}<BarreHoraire date={t.date} {barre} nom={barre.nom} {e} reunion {lecture} {ontirer} />{/each}</div>
       {/if}
-      {#if !t.colonnes.length && !t.reunions.length}<div class="rien"><span>{t.etat.genre === "modifie" ? "Personne" : t.etat.texte}</span></div>{/if}
+      {#if !t.colonnes.length && !t.annexes.length}<div class="rien"><span>{t.etat.genre === "modifie" ? "Personne" : t.etat.texte}</span></div>{/if}
     </div>
     {#if bulle}
       {const x = $derived(bulle)}

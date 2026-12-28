@@ -17,7 +17,7 @@
 
 {#if n && !ouvert.verrou}<div><Bouton genre="discret" onclick={() => { if (peutQuitter()) ouverte = true; }}>Vider ce mois…</Bouton></div>{/if}
 <Fenetre {ouverte} titre={`Vider le mois ${de(nom)} ?`} onfermer={() => { ouverte = false; }}>
-  <p>{n > 1 ? `Les ${pluriel(n, "jour")} notés seront effacés` : "Le jour noté sera effacé"} : présences, absences et réunions, y compris ce qui a été corrigé à la main.</p>
+  <p>{n > 1 ? `Les ${pluriel(n, "jour")} notés seront effacés` : "Le jour noté sera effacé"} : tout ce qui y est inscrit, y compris ce qui a été corrigé à la main.</p>
   <p class="doux">Les montants du salaire et la fiche de présence ne changent pas. Les absences posées à l'avance reviendront si le mois est prérempli à nouveau.</p>
   {#snippet pied()}
     <Bouton onclick={() => { ouverte = false; }}>Annuler</Bouton>

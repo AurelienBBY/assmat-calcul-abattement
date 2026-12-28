@@ -15,10 +15,11 @@ export function anneesATrous(etat: Etat): { readonly annee: number; readonly moi
 }
 
 export interface EtapeTache { readonly cle: CleEtape; readonly nom: string; readonly detail: string; readonly faite: boolean }
-export function etapesDe(m: MoisAFinir): EtapeTache[] {
+/** `parSemaine` : les présences peuvent se relire semaine par semaine. */
+export function etapesDe(m: MoisAFinir, parSemaine: boolean): EtapeTache[] {
   const vide = m.vide && !m.presencesValidees, montants = Number(!m.netImposableSaisi) + Number(!m.indemnitesSaisies);
   return [
-    { cle: "presences", nom: "Présences", faite: m.presencesValidees, detail: m.presencesValidees ? "validées" : vide ? "rien n'est noté" : m.joursACompleter ? `${pluriel(m.joursACompleter, "jour")} à compléter` : m.semainesRelues ? `${pluriel(m.semainesRelues, "semaine relue", "semaines relues")} sur ${m.semaines}` : "à relire" },
+    { cle: "presences", nom: "Présences", faite: m.presencesValidees, detail: m.presencesValidees ? "validées" : vide ? "rien n'est noté" : m.joursACompleter ? `${pluriel(m.joursACompleter, "jour")} à compléter` : parSemaine && m.semainesRelues ? `${pluriel(m.semainesRelues, "semaine relue", "semaines relues")} sur ${m.semaines}` : "à relire" },
     { cle: "salaire", nom: "Salaire", faite: !montants, detail: !montants ? "saisi" : montants === 2 ? "deux montants à saisir" : m.netImposableSaisi ? "indemnités à saisir" : "net imposable à saisir" },
     { cle: "bilan", nom: "Bilan", faite: false, detail: "mois à clôturer" }
   ];
@@ -32,7 +33,7 @@ export type Tache =
   | { readonly type: "rien"; readonly prochain: number };
 export function tacheDe(etat: Etat, a: Accueil): Tache {
   const premier = a.moisAFinir[0];
-  if (premier) return { type: "mois", mois: premier, etapes: etapesDe(premier) };
+  if (premier) return { type: "mois", mois: premier, etapes: etapesDe(premier, etat.modules.parSemaine) };
   if (a.anneeADeclarer !== null) return { type: "declarer", annee: a.anneeADeclarer };
   if (a.anneeAVerifier !== null) return { type: "verifier", annee: a.anneeAVerifier };
   // L'année dernière seulement : une année plus ancienne reste un simple point à traiter.
@@ -55,11 +56,11 @@ export function phraseDe(t: Tache, a: Accueil, points: number): string {
 }
 
 export interface PointAffiche { readonly cle: string; readonly titre: string; readonly detail: string; readonly bouton: string; readonly aller: () => void }
-const MOIS_MAX = 3, FICHES_MAX = 2;
-/** `aFaire` compte pour la déclaration ; `facultatifs` jamais. */
+const MOIS_MAX = 3;
+/** `aFaire` compte pour la déclaration ; `facultatifs`, avec les points des modules, jamais. */
 export function pointsDe(etat: Etat, a: Accueil, tache: Tache): { readonly aFaire: PointAffiche[]; readonly facultatifs: PointAffiche[] } {
   const aFaire: PointAffiche[] = [], facultatifs: PointAffiche[] = [], nom = (x: { annee: number; mois: number }): string => majuscule(moisAnnee(x.annee, x.mois));
-  const aFinir = a.points.filter((p) => p.type === "mois-a-finir"), fiches = a.points.filter((p) => p.type === "fiche-manquante"), vides = new Set(a.moisAFinir.filter((m) => m.vide).map((m) => cleMois(m.annee, m.mois)));
+  const aFinir = a.points, vides = new Set(a.moisAFinir.filter((m) => m.vide).map((m) => cleMois(m.annee, m.mois)));
   for (const p of aFinir.slice(0, MOIS_MAX)) aFaire.push({ cle: cleMois(p.annee, p.mois), titre: nom(p), detail: vides.has(cleMois(p.annee, p.mois)) ? "Rien n'est noté" : "Mois pas encore clôturé", bouton: "Reprendre", aller: () => etat.versMois(p.annee, p.mois) });
   const suivant = aFinir[MOIS_MAX], dernier = aFinir[aFinir.length - 1], n = aFinir.length - MOIS_MAX;
   if (suivant && dernier) aFaire.push({ cle: "autres-mois", titre: n > 1 ? `${n} autres mois` : nom(suivant), detail: n > 1 ? `Jusqu'à ${moisAnnee(dernier.annee, dernier.mois)}` : "Mois pas encore clôturé", bouton: "Voir", aller: () => etat.versAnnee(suivant.annee) });
@@ -72,9 +73,5 @@ export function pointsDe(etat: Etat, a: Accueil, tache: Tache): { readonly aFair
   if (a.resume.repasAVerifier) { const x = a.resume.annee; aFaire.push({ cle: `repas-${x}`, titre: `Forfait repas ${x} à vérifier`, detail: "Le dernier forfait connu sert en attendant", bouton: "Vérifier", aller: () => etat.versParametres("repas") }); }
   const manque = [etat.dossier.prenom ? "" : "Prénom", etat.dossier.nom ? "" : "Nom", etat.dossier.employeur ? "" : "Employeur"].filter(Boolean);
   if (manque.length) facultatifs.push({ cle: "identite", titre: majuscule(manque.join(" et ").toLowerCase()), detail: "Pour les documents imprimés", bouton: "Indiquer", aller: () => etat.versParametres("personne") });
-  // Les plus récentes d'abord : ce sont les plus faciles à retrouver.
-  const recentes = [...fiches].reverse(), autres = recentes[FICHES_MAX];
-  for (const p of recentes.slice(0, autres && recentes.length === FICHES_MAX + 1 ? FICHES_MAX + 1 : FICHES_MAX)) facultatifs.push({ cle: `fiche-${cleMois(p.annee, p.mois)}`, titre: nom(p), detail: `Photo de la fiche de présence${p.faces.length === 1 ? `, ${p.faces[0]}` : ""}`, bouton: "Ajouter", aller: () => etat.versAnnee(p.annee, "justificatifs") });
-  if (autres && recentes.length > FICHES_MAX + 1) facultatifs.push({ cle: "autres-fiches", titre: `${recentes.length - FICHES_MAX} autres mois`, detail: "Photo de la fiche de présence", bouton: "Voir", aller: () => etat.versAnnee(autres.annee, "justificatifs") });
-  return { aFaire, facultatifs };
+  return { aFaire, facultatifs: [...facultatifs, ...etat.modules.points] };
 }

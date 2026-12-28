@@ -3,7 +3,8 @@
   import { tick, untrack } from "svelte";
   import { retirerAbsences } from "../../../core/absences.ts";
   import { datesDuMois } from "../../../core/calendrier.ts";
-  import { identique } from "../../../core/contexte.ts";
+  import { defautDe } from "../../../core/controles.ts";
+  import { identique, jourDu } from "../../../core/contexte.ts";
   import { journeeHabituelle, noterSansAccueil } from "../../../core/jour.ts";
   import type { Creneau, MotifSansAccueil } from "../../../core/modele.ts";
   import { pointsACompleter, type Point } from "../../../core/mois.ts";
@@ -16,15 +17,15 @@
   import CaseSaisie from "./CaseSaisie.svelte";
   import { figer } from "./figer.svelte.ts";
   import FinPresences from "./FinPresences.svelte";
-  import { celluleDe, creerColonnes, ecrireCase, etatEnMots, jourCourt, lignes as lignesDe, lireCase, lireCode, MOTIFS, MOTIFS_ENFANT, raison, textePoint, titreJour, type Cellule, type Colonne, type Ligne, type Valeur } from "./grille.ts";
+  import { celluleDe, creerColonnes, ecrireCase, etatEnMots, jourCourt, lignes as lignesDe, lireCase, lireCode, MOTIFS, MOTIFS_ENFANT, raison, textePoint, texteCreneau, titreJour, type Cellule, type Colonne, type Ligne, type Valeur } from "./grille.ts";
   import MoisVide from "./MoisVide.svelte";
   import ViderMois from "./ViderMois.svelte";
 
   const { ouvert }: { ouvert: MoisOuvert } = $props();
   type Plage = "debut" | "fin" | "mois";
   const CHAMPS = ["arrivee", "depart"] as const, POINTS_MONTRES = 4, id = $props.id();
-  /** Numéros de ligne pour les flèches : titre du jour, assistante maternelle, enfants, puis les deux dernières. */
-  const R_JOUR = 0, R_MATERNELLE = 1, R_ENFANTS = 2, R_REUNION = 900, R_HEURES = 901;
+  /** Numéros de ligne pour les flèches : titre du jour, assistante maternelle, enfants, puis les lignes des modules et « Remplir ». */
+  const R_JOUR = 0, R_MATERNELLE = 1, R_ENFANTS = 2, R_MODULES = 800, R_REMPLIR = 901;
 
   const mois = $derived(ouvert.mois), enfants = $derived(ouvert.etat.dossier.enfants), aujourdhui = $derived(ouvert.ctx.aujourdhui), verrou = $derived(ouvert.verrou);
   const dates = $derived(datesDuMois(ouvert.annee, ouvert.numero));
@@ -39,8 +40,10 @@
   /** Relais dont la dernière présence vient d'être effacée : la ligne reste, avec le clavier dedans. */
   let gardes = $derived.by<ReadonlyMap<string, string>>(() => { void ouvert.cle; return new Map(); });
 
-  const calculer = creerColonnes();
-  const colonnes = $derived(calculer(mois, dates.filter((d) => plage === "mois" || moitie(d) === plage), { enfants }, limite));
+  const calculer = creerColonnes(), lecteur = $derived({ enfants, aUnHoraire: ouvert.etat.modules.aUnHoraire });
+  const colonnes = $derived(calculer(mois, dates.filter((d) => plage === "mois" || moitie(d) === plage), lecteur, limite));
+  /** Lignes des modules actifs : leurs horaires (les réunions), puis leurs résultats jour par jour. */
+  const horaires = $derived(ouvert.etat.modules.horaires), notes = $derived(ouvert.etat.modules.notes(ouvert)), aRemplir = $derived(!verrou && colonnes.some((c) => c.etat === "a-remplir"));
   let avant: readonly Ligne[] = [];
   const lignes = $derived.by(() => { const l = lignesDe(mois, dates, enfants, gardes); if (!identique(l, avant)) avant = l; return avant; });
   const entier = $derived(plage === "mois");
@@ -140,11 +143,11 @@
   }
   function traiter(p: Point): void {
     if (p.type === "jour-vide") { void remplir(p.date); return; }
-    const l = p.ou === "presence" ? lignes.findIndex((x) => x.cle === (p.qui.type === "enfant" ? p.qui.enfant : `relais:${p.qui.prenom.trim().toLowerCase()}`)) : -1, ligne = lignes[l], c = calculer(mois, [p.date], { enfants }, limite)[0];
+    const l = lignes.findIndex((x) => x.cle === (p.qui.type === "enfant" ? p.qui.enfant : `relais:${p.qui.prenom.trim().toLowerCase()}`)), ligne = lignes[l], c = calculer(mois, [p.date], lecteur, limite)[0];
     const x = ligne && c ? celluleDe(c, ligne) : null;
     if (!x || x.genre === "fiche") ouvrirFiche(p.date); else void allerJour(p.date, R_ENFANTS + l * 2 + (x.manque.arrivee ? 0 : 1));
   }
-  const actionPoint = (p: Point): string => (p.type === "jour-vide" ? "Appliquer l'horaire habituel" : p.ou === "presence" && (p.defaut === "arrivee-manquante" || p.defaut === "depart-manquant" || p.defaut === "horaire-vide") ? "Saisir l'heure" : "Corriger");
+  const actionPoint = (p: Point): string => (p.type === "jour-vide" ? "Appliquer l'horaire habituel" : p.defaut === "arrivee-manquante" || p.defaut === "depart-manquant" || p.defaut === "horaire-vide" ? "Saisir l'heure" : "Corriger");
   const pluriels = (x: Extract<Cellule, { genre: "fiche" }>): string => `${x.horaires.length} fois`;
 </script>
 
@@ -228,29 +231,36 @@
           {/each}
         </tbody>
       {/each}
-      <tbody>
-        <tr>
-          <th scope="row" colspan="2" class="nom">Réunion</th>
-          {#each colonnes as c (c.date)}
-            {#if c.etat !== "ouvert"}{@render rien(c)}
-            {:else}
-              <td class={{ manque: c.reunions?.manque }}>
-                {#if c.reunions}<button type="button" class="plusieurs" tabindex="-1" data-rang={R_REUNION} data-date={c.date} aria-label={`Réunion, ${dateLongue(c.date)} : ${c.reunions.horaires.join(", ")}. Ouvrir la journée`} onclick={() => ouvrirFiche(c.date)}>{#if entier}{c.reunions.horaires.length > 1 ? `${c.reunions.horaires.length} fois` : "1 fois"}{:else}{#each c.reunions.horaires as t, n (n)}<span>{t}</span>{/each}{/if}</button>
-                {:else if !verrou}<button type="button" class="plus" tabindex="-1" data-rang={R_REUNION} data-date={c.date} title="Ajouter une réunion" aria-label={`Ajouter une réunion, ${dateLongue(c.date)}`} onclick={() => ouvrirFiche(c.date)}><Icone nom="plus" /></button>{/if}
-              </td>
-            {/if}
-          {/each}
-        </tr>
-        <tr>
-          <th scope="row" colspan="2" class="nom">Heures sup.</th>
-          {#each colonnes as c (c.date)}
-            {#if c.etat === "a-remplir" && !verrou}
-              <td class={{ oubli: c.aCompleter }}><button type="button" class="remplir" tabindex="-1" data-rang={R_HEURES} data-date={c.date} data-etape="true" title="Appliquer l'horaire habituel" aria-label={`Remplir avec l'horaire habituel, ${dateLongue(c.date)}`} onclick={() => { void remplir(c.date); }}>{#if entier}<Icone nom="plus" />{:else}Remplir{/if}</button></td>
-            {:else if c.heuresSup}<td><b>+{heure(c.heuresSup as Minutes)}</b></td>
-            {:else}{@render rien(c)}{/if}
-          {/each}
-        </tr>
-      </tbody>
+      {#if horaires.length || notes.length || aRemplir}<tbody>
+        {#each horaires as h, k (h.id)}
+          <tr>
+            <th scope="row" colspan="2" class="nom">{h.nom}</th>
+            {#each colonnes as c (c.date)}
+              {const note = $derived(jourDu(mois, c.date))} {const l = $derived(note ? h.lire(note) : [])}
+              {#if c.etat !== "ouvert"}{@render rien(c)}
+              {:else}
+                <td class={{ manque: c.date < limite && l.some(defautDe) }}>
+                  {#if l.length}<button type="button" class="plusieurs" tabindex="-1" data-rang={R_MODULES + k} data-date={c.date} aria-label={`${h.nom}, ${dateLongue(c.date)} : ${l.map(texteCreneau).join(", ")}. Ouvrir la journée`} onclick={() => ouvrirFiche(c.date)}>{#if entier}{l.length} fois{:else}{#each l as t, n (n)}<span>{texteCreneau(t)}</span>{/each}{/if}</button>
+                  {:else if !verrou}<button type="button" class="plus" tabindex="-1" data-rang={R_MODULES + k} data-date={c.date} title={h.phrases.ajouter} aria-label={`${h.phrases.ajouter}, ${dateLongue(c.date)}`} onclick={() => ouvrirFiche(c.date)}><Icone nom="plus" /></button>{/if}
+                </td>
+              {/if}
+            {/each}
+          </tr>
+        {/each}
+        {#each notes as x (x.id)}
+          <tr><th scope="row" colspan="2" class="nom">{x.titre}</th>{#each colonnes as c (c.date)}{const t = $derived(x.notes.get(c.date)?.court)}{#if t}<td><b>{t}</b></td>{:else}{@render rien(c)}{/if}{/each}</tr>
+        {/each}
+        {#if aRemplir}
+          <tr>
+            <th scope="row" colspan="2" class="nom">Rien de noté</th>
+            {#each colonnes as c (c.date)}
+              {#if c.etat === "a-remplir"}
+                <td class={{ oubli: c.aCompleter }}><button type="button" class="remplir" tabindex="-1" data-rang={R_REMPLIR} data-date={c.date} data-etape="true" title="Appliquer l'horaire habituel" aria-label={`Remplir avec l'horaire habituel, ${dateLongue(c.date)}`} onclick={() => { void remplir(c.date); }}>{#if entier}<Icone nom="plus" />{:else}Remplir{/if}</button></td>
+              {:else}{@render rien(c)}{/if}
+            {/each}
+          </tr>
+        {/if}
+      </tbody>{/if}
     </table>
   </div>
 

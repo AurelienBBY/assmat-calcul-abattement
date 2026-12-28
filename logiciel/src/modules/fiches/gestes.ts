@@ -2,11 +2,11 @@
  * Ajouter, tourner, supprimer une photo. Le mois et la face sont fixés au départ : la fenêtre peut être fermée et le mois changé
  * pendant la préparation. Une photo refusée lève `PhotoRefusee` ; un échec d'enregistrement est affiché par `etat`.
  */
-import { estDeclaree } from "../../../core/contexte.ts";
-import type { Face, InfoPhoto } from "../../../stockage/contrat.ts";
-import type { Etat } from "../../etat.svelte.ts";
-import { de, majuscule, moisAnnee } from "../../formats.ts";
-import { PhotoRefusee, pivoter, preparer } from "./photo.ts";
+import { estDeclaree } from "../../core/contexte.ts";
+import type { Face, InfoPhoto } from "../../stockage/contrat.ts";
+import type { Etat } from "../../ui/etat.svelte.ts";
+import { de, majuscule, moisAnnee } from "../../ui/formats.ts";
+import { PhotoRefusee, pivoter, preparer } from "../../ui/photo.ts";
 
 export interface Lieu { readonly etat: Etat; readonly annee: number; readonly mois: number; readonly face: Face }
 const infoDe = (l: Lieu): InfoPhoto | null => l.etat.photos.find((p) => p.annee === l.annee && p.mois === l.mois && p.face === l.face) ?? null;

@@ -1,6 +1,6 @@
 /** Ce que la page Années et l'accueil lisent dans `src/core`. Aucun montant n'est calculé ici. */
 import { donneesAccueil, moisOublies } from "../../core/accueil.ts";
-import { bilanAnnee, bilanMois, estPrete, heuresSupMois, manqueAuBilan, type Beneficiaire, type BilanAnnee, type BilanMois, type ManqueAnnee } from "../../core/bilan.ts";
+import { bilanAnnee, bilanMois, estPrete, manqueAuBilan, type Beneficiaire, type BilanAnnee, type BilanMois, type ManqueAnnee } from "../../core/bilan.ts";
 import { enfantParId, moisVide, reglagesAnnee, vivants } from "../../core/contexte.ts";
 import { cleMois, type Annee, type Mois } from "../../core/modele.ts";
 import { cloturer, commence, etapeMois, saisirSalaire, validerPresences, type EtapeMois } from "../../core/mois.ts";
@@ -15,7 +15,7 @@ export const DOUZE = Array.from({ length: 12 }, (_, i) => i + 1);
 export const anneeEnCours = (etat: Etat): number => Number(etat.contexte.aujourdhui.slice(0, 4));
 export const bareme = (etat: Etat): Bareme => baremeDe(etat.dossier.smicAjoutes);
 export const reglages = (etat: Etat, annee: number): Annee => reglagesAnnee(etat.dossier.annees, annee, "");
-export const accueilDe = (etat: Etat) => donneesAccueil(etat.dossier.mois, etat.contexte, bareme(etat), etat.photos);
+export const accueilDe = (etat: Etat) => donneesAccueil(etat.dossier.mois, etat.contexte, bareme(etat));
 
 /** `clos` : seulement les mois clôturés, montant provisoire d'une année pas finie. */
 export const bilanDe = (etat: Etat, annee: number, clos: boolean): BilanAnnee => bilanAnnee(etat.dossier.mois, reglages(etat, annee), etat.contexte, bareme(etat), clos);
@@ -53,13 +53,12 @@ export interface LigneMois {
   readonly oublie: boolean;
   readonly temps: "passe" | "present" | "futur";
   readonly bilan: BilanMois;
-  readonly heuresSup: number;
 }
 export function lignes(etat: Etat, annee: number): LigneMois[] {
   const ctx = etat.contexte, ici = ctx.aujourdhui.slice(0, 7), r = reglages(etat, annee), b = bareme(etat), oublies = new Set(moisOublies(etat.dossier.mois, ctx).map((m) => cleMois(m.annee, m.mois)));
   return DOUZE.map((n) => {
     const m = moisDe(etat, annee, n), cle = cleMois(annee, n);
-    return { n, etape: etapeMois(m, ctx), vide: !commence(m) && !m.cloture, oublie: oublies.has(cle), temps: cle < ici ? "passe" : cle === ici ? "present" : "futur", bilan: bilanMois(m, r, etat.dossier.enfants, b), heuresSup: heuresSupMois(m, m.cloture ? null : ctx.aujourdhui).duesMinutes };
+    return { n, etape: etapeMois(m, ctx), vide: !commence(m) && !m.cloture, oublie: oublies.has(cle), temps: cle < ici ? "passe" : cle === ici ? "present" : "futur", bilan: bilanMois(m, r, etat.dossier.enfants, b) };
   });
 }
 export function etiquette(l: LigneMois): { readonly etat: EtatEtiquette; readonly texte?: string } {

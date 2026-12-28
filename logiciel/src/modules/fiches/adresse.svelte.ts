@@ -1,7 +1,7 @@
 /** Adresse d'affichage (« blob: ») d'une photo enregistrée : relue quand la photo change, libérée quand elle ne sert plus. */
 import { untrack } from "svelte";
-import type { InfoPhoto } from "../../../stockage/contrat.ts";
-import type { Etat } from "../../etat.svelte.ts";
+import type { InfoPhoto } from "../../stockage/contrat.ts";
+import type { Etat } from "../../ui/etat.svelte.ts";
 
 export interface Adresse { readonly url: string | null; readonly illisible: boolean }
 /** À appeler pendant la création d'un composant : l'adresse est libérée avec lui. */

@@ -6,12 +6,6 @@ import { commence, etatSemaines, joursPreremplis, nombreDeJours, pointsAComplete
 import type { Bareme } from "./smic.ts";
 import type { Centimes } from "./types.ts";
 
-type Face = "recto" | "verso";
-/** `InfoPhoto` du stockage convient. */
-export interface PhotoPresente { readonly annee: number; readonly mois: number; readonly face: Face }
-export const facesManquantes = (photos: readonly PhotoPresente[], annee: number, mois: number): Face[] =>
-  (["recto", "verso"] as const).filter((f) => !photos.some((p) => p.annee === annee && p.mois === mois && p.face === f));
-
 export interface MoisAFinir {
   readonly annee: number;
   readonly mois: number;
@@ -23,11 +17,8 @@ export interface MoisAFinir {
   readonly semaines: number;
   readonly netImposableSaisi: boolean;
   readonly indemnitesSaisies: boolean;
-  readonly facesManquantes: readonly Face[];
 }
-export type PointATraiter =
-  | { readonly type: "mois-a-finir"; readonly annee: number; readonly mois: number }
-  | { readonly type: "fiche-manquante"; readonly annee: number; readonly mois: number; readonly faces: readonly Face[] };
+export interface PointATraiter { readonly type: "mois-a-finir"; readonly annee: number; readonly mois: number }
 export interface Accueil {
   /** Mois passés commencés et pas clôturés, mois en cours qui peut déjà avancer (`aFinirEnAvance`), et mois oubliés (`moisOublies`), du plus ancien au plus récent. Le premier est la tâche principale. */
   readonly moisAFinir: readonly MoisAFinir[];
@@ -35,9 +26,9 @@ export interface Accueil {
   readonly anneeADeclarer: number | null;
   /** Plus ancienne année passée aux 12 mois clôturés, mais où il manque autre chose (SMIC, horaire, montant). */
   readonly anneeAVerifier: number | null;
-  /** Les autres mois à finir, puis les fiches de présence absentes des mois clôturés. */
+  /** Les autres mois à finir. */
   readonly points: readonly PointATraiter[];
-  readonly resume: { readonly annee: number; readonly clotures: readonly number[]; readonly abattement: Centimes; /** L'abattement peut encore changer. */ readonly provisoire: boolean; readonly smicAVerifier: boolean; readonly smicManquant: boolean; readonly repasAVerifier: boolean; readonly heuresSupMinutes: number };
+  readonly resume: { readonly annee: number; readonly clotures: readonly number[]; readonly abattement: Centimes; /** L'abattement peut encore changer. */ readonly provisoire: boolean; readonly smicAVerifier: boolean; readonly smicManquant: boolean; readonly repasAVerifier: boolean };
 }
 
 /** Années passées aux 12 mois clôturés et pas encore déclarées, de la plus ancienne à la plus récente. */
@@ -66,19 +57,18 @@ export function moisOublies(mois: readonly Mois[], ctx: Contexte): Mois[] {
   return out;
 }
 
-export function donneesAccueil(mois: readonly Mois[], ctx: Contexte, bareme: Bareme, photos: readonly PhotoPresente[]): Accueil {
+export function donneesAccueil(mois: readonly Mois[], ctx: Contexte, bareme: Bareme): Accueil {
   const tries = vivants(mois).filter((m) => !estDeclaree(ctx.annees, m.annee)).sort((a, b) => a.annee - b.annee || a.mois - b.mois);
   const ouverts = tries.filter((m) => !m.cloture && commence(m) && (cleMois(m.annee, m.mois) < ctx.aujourdhui.slice(0, 7) || aFinirEnAvance(m, ctx)));
   const moisAFinir = [...ouverts, ...moisOublies(mois, ctx)].sort((a, b) => a.annee - b.annee || a.mois - b.mois).map((m): MoisAFinir => {
     const semaines = etatSemaines(m, ctx), jours = nombreDeJours(pointsACompleter(m, ctx.enfants, ctx.aujourdhui));
-    return { annee: m.annee, mois: m.mois, vide: !commence(m), presencesValidees: m.presencesValidees && !jours, joursACompleter: jours, semainesRelues: semaines.filter((s) => s.relue).length, semaines: semaines.length, netImposableSaisi: m.netImposable !== null, indemnitesSaisies: m.indemnites !== null, facesManquantes: facesManquantes(photos, m.annee, m.mois) };
+    return { annee: m.annee, mois: m.mois, vide: !commence(m), presencesValidees: m.presencesValidees && !jours, joursACompleter: jours, semainesRelues: semaines.filter((s) => s.relue).length, semaines: semaines.length, netImposableSaisi: m.netImposable !== null, indemnitesSaisies: m.indemnites !== null };
   });
   const bilan = (annee: number) => bilanAnnee(mois, reglagesAnnee(ctx.annees, annee, ctx.maintenant), ctx, bareme), closes = anneesCloses(mois, ctx), prete = (a: number) => estPrete(bilan(a));
   const aDeclarer = closes.find(prete) ?? null, aVerifier = closes.find((a) => !prete(a)) ?? null, annee = moisAFinir[moisAFinir.length - 1]?.annee ?? aDeclarer ?? aVerifier ?? anneeDe(ctx.aujourdhui), b = bilan(annee);
   return {
     moisAFinir, anneeADeclarer: aDeclarer, anneeAVerifier: aVerifier,
-    points: [...moisAFinir.slice(1).map((m): PointATraiter => ({ type: "mois-a-finir", annee: m.annee, mois: m.mois })),
-      ...tries.filter((m) => m.cloture).flatMap((m): PointATraiter[] => { const faces = facesManquantes(photos, m.annee, m.mois); return faces.length ? [{ type: "fiche-manquante", annee: m.annee, mois: m.mois, faces }] : []; })],
-    resume: { annee, clotures: b.clotures, abattement: b.abattement, provisoire: !estPrete(b), smicAVerifier: b.smicAVerifier, smicManquant: b.smicManquant, repasAVerifier: b.repas.aVerifier, heuresSupMinutes: b.heuresSupMinutes }
+    points: moisAFinir.slice(1).map((m): PointATraiter => ({ type: "mois-a-finir", annee: m.annee, mois: m.mois })),
+    resume: { annee, clotures: b.clotures, abattement: b.abattement, provisoire: !estPrete(b), smicAVerifier: b.smicAVerifier, smicManquant: b.smicManquant, repasAVerifier: b.repas.aVerifier }
   };
 }

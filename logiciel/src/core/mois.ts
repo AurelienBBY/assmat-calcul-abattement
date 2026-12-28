@@ -32,14 +32,18 @@ export type EtatJour =
   /** `attendu` : un enfant aurait dû être là. `aVenir` : rien d'anormal pour l'instant. */
   | { readonly etat: "rien-note"; readonly attendu: boolean; readonly aVenir: boolean };
 
+/** Ni enfant ni motif : le jour n'existe que pour une donnée d'un module. */
+export const sansPersonne = (j: Jour): boolean => j.sansAccueil === null && !j.presences.length;
 export function etatJour(mois: Mois, date: DateIso, ctx: Pick<Contexte, "enfants" | "aujourdhui">): EtatJour {
-  const j = jourDu(mois, date), habituelles = presencesHabituelles(date, ctx.enfants);
+  const habituelles = presencesHabituelles(date, ctx.enfants), note = jourDu(mois, date);
+  // Une réunion seule n'est pas un accueil : pour la déclaration, le jour n'a rien.
+  const j = note && (habituelles.length || !sansPersonne(note)) ? note : null;
   if (!j) { const nom = ferieLe(date); return nom ? { etat: "ferie", nom } : { etat: "rien-note", attendu: habituelles.length > 0, aVenir: date > ctx.aujourdhui }; }
   if (j.sansAccueil !== null) return { etat: "sans-accueil", motif: j.sansAccueil };
   const points = horairesARevoir(j);
   if (points.length && date < ctx.aujourdhui) /* même borne que l'en-tête et la liste : la journée en cours n'est pas un oubli */ return { etat: "a-completer", points };
   const manque = habituelles.some((h) => !j.presences.some((p) => identique(p.qui, h.qui)));
-  return { etat: manque || j.reunions.length > 0 || !j.presences.every((p) => estHabituelle(p, date, ctx.enfants)) ? "modifie" : "habituel" };
+  return { etat: manque || !j.presences.every((p) => estHabituelle(p, date, ctx.enfants)) ? "modifie" : "habituel" };
 }
 
 // --- Points à compléter
@@ -55,11 +59,11 @@ export function pointsACompleter(mois: Mois, enfants: readonly Enfant[], avant: 
 export const nombreDeJours = (points: readonly Point[]): number => new Set(points.map((p) => p.date)).size;
 
 type Reperes = Pick<Contexte, "enfants" | "aujourdhui">;
-/** Jours après `depuis` (aujourd'hui par défaut) où quelqu'un est encore attendu : présence ou réunion notée, ou jour habituel dont rien n'est dit. */
+/** Jours après `depuis` (aujourd'hui par défaut) où un enfant est encore attendu : présence notée, ou jour habituel dont rien n'est dit. */
 export const accueilsRestants = (mois: Mois, ctx: Reperes, depuis: DateIso = ctx.aujourdhui): DateIso[] => datesDuMois(mois.annee, mois.mois).filter((d) => {
   if (d <= depuis) return false;
   const j = jourDu(mois, d); if (!j) return presencesHabituelles(d, ctx.enfants).length > 0;
-  return j.sansAccueil === null && (j.reunions.length > 0 || j.presences.some((p) => !p.absent));
+  return j.sansAccueil === null && j.presences.some((p) => !p.absent);
 });
 const commencee = (mois: Pick<Mois, "annee" | "mois">, aujourdhui: DateIso): boolean => bornesMois(mois.annee, mois.mois).premier <= aujourdhui;
 /** Un mois commencé peut être validé et clôturé dès qu'il ne reste plus d'accueil (congés de fin de mois, par exemple). Mois vide ou accueils restants : à partir de trois jours avant sa fin. */

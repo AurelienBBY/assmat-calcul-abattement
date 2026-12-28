@@ -6,7 +6,7 @@ import { anneeDe, bornesMois, dateDe, estOuvre, joursOuvres, moisDe } from "../c
 import { moisVide, vivants } from "../core/contexte.ts";
 import { bilanAnnee } from "../core/bilan.ts";
 import { declarerAnnee } from "../core/annee.ts";
-import { ajouterRelais, ajouterReunion, changerHeure, noterAbsent } from "../core/jour.ts";
+import { ajouterRelais, changerHeure, noterAbsent } from "../core/jour.ts";
 import { cloturer, preremplir, validerPresences } from "../core/mois.ts";
 import { REGLAGES_DEPART, dossierVide, type AbsencePrevue, type Annee, type Dossier, type Enfant, type Mois, type Semaine } from "../core/modele.ts";
 import { FICHE_ANCIENNE, MODULES_ANCIENS } from "../modules/anciens.ts";
@@ -53,7 +53,8 @@ export function dossierExemple(aujourdhui: DateIso): Dossier {
   const longue = pris(avecLea, 6);
   x = changerHeure(changerHeure(x, ctx(), longue, cible(lea), 0, "arrivee", h("07:15")), ctx(), longue, cible(lea), 0, "depart", h("18:00"));
   for (const d of jours.slice(9, 13)) if (estOuvre(d)) x = ajouterRelais(x, ctx(), d, "Nino", { arrivee: h("09:00"), depart: h("17:00") });
-  x = ajouterReunion(x, ctx(), pris(jours, 10), { arrivee: h("19:00"), depart: h("20:30") });
+  const soir = pris(jours, 10);
+  x = { ...x, jours: x.jours.map((j) => (j.date === soir ? { ...j, reunions: [{ arrivee: h("19:00"), depart: h("20:30") }] } : j)) };
   x = changerHeure(x, ctx(), pris(jours, 6), cible(tom), 0, "depart", null);
   mois.push({ ...x, jours: x.jours.filter((j) => j.date !== pris(jours, 13)) });
   mois.push(preremplir(moisVide(an, m0, maintenant), ctx()));

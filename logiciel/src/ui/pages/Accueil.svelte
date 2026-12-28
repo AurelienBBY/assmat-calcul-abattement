@@ -2,7 +2,7 @@
   /** Une seule tâche en grand, puis les points à traiter et l'année en résumé. */
   import { BarreAnnee, Bouton, Carte, Icone, TitrePage } from "../composants/index.ts";
   import type { Etat } from "../etat.svelte.ts";
-  import { de, duree, majuscule, moisAnnee, montant, nomMois, pluriel } from "../formats.ts";
+  import { de, majuscule, moisAnnee, montant, nomMois, pluriel } from "../formats.ts";
   import type { CopieFaite } from "../../stockage/copies.ts";
   import { rappelCopie } from "../../stockage/rappel.ts";
   import Points from "../accueil/Points.svelte";
@@ -67,7 +67,6 @@
       <p>{pluriel(r.clotures.length, "mois clôturé", "mois clôturés")} sur 12</p>
       <dl>
         <div><dt>Abattement{r.provisoire ? " provisoire" : ""}{#if r.provisoire && r.clotures.length < 12}<span class="petit">, mois non clôturés compris</span>{/if}</dt><dd class="nombre">{r.smicManquant ? "non calculé" : montant(r.abattement)}</dd></div>
-        <div><dt>Heures sup., pour information</dt><dd class="nombre">{duree(r.heuresSupMinutes)}</dd></div>
       </dl>
       <div><Bouton onclick={() => etat.versAnnee(r.annee)}>Voir l'année {r.annee}</Bouton></div>
     </Carte>

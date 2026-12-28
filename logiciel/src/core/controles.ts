@@ -5,15 +5,12 @@ import type { DateIso } from "./types.ts";
 export const ENFANTS_MAX = 4;
 
 export type DefautHoraire = "horaire-vide" | "arrivee-manquante" | "depart-manquant" | "depart-avant-arrivee" | "chevauchement";
-/** Horaire à compléter ou à corriger. `rang` : place dans `presences` ou `reunions` ; `creneau` : place dans la présence. */
-export type PointHoraire = { readonly type: "horaire"; readonly date: DateIso; readonly defaut: DefautHoraire } & (
-  | { readonly ou: "presence"; readonly rang: number; readonly creneau: number; readonly qui: QuiEstLa }
-  | { readonly ou: "reunion"; readonly rang: number }
-);
+/** Horaire d'un enfant à compléter ou à corriger. `rang` : place dans `presences` ; `creneau` : place dans la présence. Les réunions n'en font pas partie : elles ne changent pas la déclaration. */
+export interface PointHoraire { readonly type: "horaire"; readonly date: DateIso; readonly defaut: DefautHoraire; readonly rang: number; readonly creneau: number; readonly qui: QuiEstLa }
 export type Alerte = { readonly type: "trop-d-enfants"; readonly date: DateIso; readonly nombre: number } | { readonly type: "relais-sans-prenom"; readonly date: DateIso; readonly rang: number };
 
 const complet = (c: Creneau): c is { arrivee: NonNullable<Creneau["arrivee"]>; depart: NonNullable<Creneau["depart"]> } => c.arrivee !== null && c.depart !== null && c.depart > c.arrivee;
-function defautDe(c: Creneau): DefautHoraire | null {
+export function defautDe(c: Creneau): DefautHoraire | null {
   if (c.arrivee === null) return c.depart === null ? "horaire-vide" : "arrivee-manquante";
   if (c.depart === null) return "depart-manquant";
   return c.depart <= c.arrivee ? "depart-avant-arrivee" : null;
@@ -27,13 +24,10 @@ export function defautPresence(creneaux: readonly Creneau[]): { readonly defaut:
   return null;
 }
 
-/** Un point au plus par présence et par réunion. */
+/** Un point au plus par présence. */
 export function horairesARevoir(jour: Jour): PointHoraire[] {
   if (jour.sansAccueil !== null) return [];
-  return [
-    ...jour.presences.flatMap((p, rang): PointHoraire[] => { const d = p.absent ? null : defautPresence(p.creneaux); return d ? [{ type: "horaire", date: jour.date, ou: "presence", rang, qui: p.qui, ...d }] : []; }),
-    ...jour.reunions.flatMap((c, rang): PointHoraire[] => { const defaut = defautDe(c); return defaut ? [{ type: "horaire", date: jour.date, ou: "reunion", rang, defaut }] : []; })
-  ];
+  return jour.presences.flatMap((p, rang): PointHoraire[] => { const d = p.absent ? null : defautPresence(p.creneaux); return d ? [{ type: "horaire", date: jour.date, rang, qui: p.qui, ...d }] : []; });
 }
 
 /** Un départ et une arrivée à la même minute ne se croisent pas. Un même enfant ne compte qu'une fois. */

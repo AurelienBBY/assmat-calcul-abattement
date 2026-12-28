@@ -1,13 +1,13 @@
 <script lang="ts">
   import { onDestroy, tick } from "svelte";
-  import { bornesMois } from "../../../core/calendrier.ts";
-  import type { Face } from "../../../stockage/contrat.ts";
-  import { Bouton, Icone } from "../../composants/index.ts";
-  import { majuscule } from "../../formats.ts";
-  import type { MoisOuvert } from "../ouvert.svelte.ts";
+  import { bornesMois } from "../../core/calendrier.ts";
+  import type { Face } from "../../stockage/contrat.ts";
+  import { Bouton, Icone } from "../../ui/composants/index.ts";
+  import { majuscule } from "../../ui/formats.ts";
+  import type { MoisOuvert } from "../../ui/saisie/ouvert.svelte.ts";
   import { suivrePhoto } from "./adresse.svelte.ts";
   import { ajouterPhoto, nomDuLieu, supprimerPhoto, tournerPhoto, type Lieu } from "./gestes.ts";
-  import { PhotoRefusee } from "./photo.ts";
+  import { PhotoRefusee } from "../../ui/photo.ts";
   import Visionneuse from "./Visionneuse.svelte";
 
   let { ouvert, agrandie = $bindable() }: { ouvert: MoisOuvert; agrandie: Face | null } = $props();

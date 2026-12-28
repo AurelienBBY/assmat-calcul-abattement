@@ -16,7 +16,7 @@
   const connues = $derived(tous.filter(commence).map((m) => m.annee));
   // Une année de plus de chaque côté : reprendre un ancien mois, préparer le suivant.
   const min = $derived(Math.min(...connues, ouvert.annee, cetteAnnee) - 1), max = $derived(Math.max(...connues, ouvert.annee, cetteAnnee) + 1);
-  const aFinir = $derived(ouverte ? donneesAccueil(ouvert.etat.dossier.mois, ouvert.ctx, ouvert.bareme, ouvert.etat.photos).moisAFinir[0] : undefined);
+  const aFinir = $derived(ouverte ? donneesAccueil(ouvert.etat.dossier.mois, ouvert.ctx, ouvert.bareme).moisAFinir[0] : undefined);
 
   type EtatMois = { readonly genre: "fait" | "a-finir" | "neutre"; readonly texte: string };
   function etatDe(a: number, n: number): EtatMois {

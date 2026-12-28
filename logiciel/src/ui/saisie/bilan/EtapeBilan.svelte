@@ -1,6 +1,7 @@
 <script lang="ts">
   import { tick } from "svelte";
   import { Carte } from "../../composants/index.ts";
+  import Place from "../../modules/Place.svelte";
   import type { MoisOuvert } from "../ouvert.svelte.ts";
   import AvantCloture from "./AvantCloture.svelte";
   import Equation from "./Equation.svelte";
@@ -33,6 +34,7 @@
       {:else}<AvantCloture {ouvert} onenregistrer={(f) => { void enregistrer(f); }} />{/if}
     </div>
     <VersDeclaration {ouvert} />
+    <Place etat={ouvert.etat} ou="bilan" avec={{ ouvert }} />
   </div>
 </div>
 

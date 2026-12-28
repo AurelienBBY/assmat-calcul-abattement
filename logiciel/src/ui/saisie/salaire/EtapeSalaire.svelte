@@ -3,10 +3,9 @@
   import { saisirSalaire, salaireSaisi } from "../../../core/mois.ts";
   import type { Centimes } from "../../../core/types.ts";
   import { Bouton, Carte, peutQuitter } from "../../composants/index.ts";
-  import { duree, montant } from "../../formats.ts";
+  import { montant } from "../../formats.ts";
   import FenetreCalcul from "../bilan/FenetreCalcul.svelte";
-  import FenetreHeures from "../bilan/FenetreHeures.svelte";
-  import { bilanDe, heuresDe, inhabituel, titreAbattement } from "../bilan/lecture.ts";
+  import { bilanDe, inhabituel, titreAbattement } from "../bilan/lecture.ts";
   import type { MoisOuvert } from "../ouvert.svelte.ts";
   import { garder } from "../bilan/garder.ts";
   import ChampSalaire from "./ChampSalaire.svelte";
@@ -18,8 +17,8 @@
     { champ: "netImposable", rang: 1, titre: "1. Net imposable du mois", aide: "Pas le net payé, ni le cumul. 0 s'il n'y en a pas." },
     { champ: "indemnites", rang: 2, titre: "2. Indemnités (entretien et repas)", aide: "Les deux additionnées. 0 s'il n'y en a pas." }
   ] as const;
-  const b = $derived(bilanDe(ouvert)), heures = $derived(heuresDe(ouvert)), saisi = $derived(salaireSaisi(ouvert.mois));
-  let actif = $state<1 | 2 | null>(null), calcul = $state(false), detail = $state(false);
+  const b = $derived(bilanDe(ouvert)), saisi = $derived(salaireSaisi(ouvert.mois));
+  let actif = $state<1 | 2 | null>(null), calcul = $state(false);
   const saisir = (champ: Champ, v: Centimes | null): void => { void garder(ouvert, champ, () => ouvert.changer((m, ctx) => saisirSalaire(m, ctx, { [champ]: v }))); };
 
   // Ces textes déplacent la suite de la page : changés entre l'appui et le relâcher, ils feraient manquer le bouton visé.
@@ -57,7 +56,6 @@
     <div class="pied">
       <dl>
         <div><dt>{titreAbattement(ouvert)}</dt><dd><b class="nombre">{b.smicManquant ? "non calculé" : montant(b.abattement)}</b><Bouton genre="discret" aria-haspopup="dialog" aria-label="Détail de l'abattement" onclick={() => { calcul = true; }}>Détail</Bouton></dd></div>
-        <div><dt>Heures sup.</dt><dd><b class="nombre">{heures.duesMinutes ? duree(heures.duesMinutes) : "0 h"}</b>{#if heures.duesMinutes || heures.incomplets.length}<Bouton genre="discret" aria-haspopup="dialog" aria-label="Détail des heures supplémentaires" onclick={() => { detail = true; }}>Détail</Bouton>{/if}</dd></div>
       </dl>
       <div class="suite">
         {#if attente && !ouvert.verrou}<p class="doux">Fiche de paie pas encore reçue ? Rien ne presse : le mois reste enregistré, à compléter plus tard.</p>{/if}
@@ -67,7 +65,6 @@
   </Carte>
 </div>
 <FenetreCalcul {ouvert} ouverte={calcul} onfermer={() => { calcul = false; }} />
-<FenetreHeures {ouvert} ouverte={detail} onfermer={() => { detail = false; }} />
 
 <style>
   .etape { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--e-4); }

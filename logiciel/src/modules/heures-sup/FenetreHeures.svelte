@@ -1,9 +1,9 @@
 <script lang="ts">
   /** Heures supplémentaires, jour par jour. Elles n'entrent dans aucun montant. */
-  import { SEUIL } from "../../../core/heures-sup.ts";
-  import { Fenetre } from "../../composants/index.ts";
-  import { dateLongue, duree, majuscule, moisAnnee, pluriel } from "../../formats.ts";
-  import type { MoisOuvert } from "../ouvert.svelte.ts";
+  import { SEUIL } from "../../core/heures-sup.ts";
+  import { Fenetre } from "../../ui/composants/index.ts";
+  import { dateLongue, duree, majuscule, moisAnnee, pluriel } from "../../ui/formats.ts";
+  import type { MoisOuvert } from "../../ui/saisie/ouvert.svelte.ts";
   import { heuresDe } from "./lecture.ts";
 
   const { ouvert, ouverte, onfermer }: { ouvert: MoisOuvert; ouverte: boolean; onfermer: () => void } = $props();

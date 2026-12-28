@@ -1,12 +1,10 @@
 <script lang="ts">
   /** Ce qui manque encore, avec un bouton qui y mène, puis la clôture. */
-  import { facesManquantes } from "../../../core/accueil.ts";
   import type { PointHoraire } from "../../../core/controles.ts";
   import { accueilsRestants, cloturer, manquePourCloturer, type Point } from "../../../core/mois.ts";
   import type { DateIso } from "../../../core/types.ts";
   import { Bouton, Carte, Icone } from "../../composants/index.ts";
   import { dateLongue, montant, nomMois, pluriel } from "../../formats.ts";
-  import FenetreFiche from "../fiche/FenetreFiche.svelte";
   import type { MoisOuvert } from "../ouvert.svelte.ts";
   import { aVenir, bilanDe, inhabituel, nomDe, smicDouteux } from "./lecture.ts";
 
@@ -14,16 +12,14 @@
   interface Ligne { cle: string; ton: "fait" | "manque" | "conseil"; titre: string; detail: string; bouton?: string; aller?: () => void }
   /** Au-delà, le bouton « Ouvrir » suffit : les jours sont signalés dans les présences. */
   const JOURS_MAX = 4;
-  let fiche = $state(false);
 
   const vers = (jour: DateIso | null) => (): void => { ouvert.jour = jour; ouvert.etape = "presences"; };
   const salaire = (): void => { ouvert.etape = "salaire"; };
   const DEFAUTS: Record<PointHoraire["defaut"], string> = { "horaire-vide": "horaire à saisir", "arrivee-manquante": "arrivée manquante", "depart-manquant": "départ manquant", "depart-avant-arrivee": "départ avant l'arrivée", chevauchement: "horaires qui se chevauchent" };
-  const dire = (p: Point): string => p.type === "jour-vide" ? "rien de noté" : `${p.ou === "reunion" ? "réunion" : nomDe(ouvert, p.qui)}, ${p.ou === "reunion" && p.defaut === "depart-avant-arrivee" ? "fin avant le début" : DEFAUTS[p.defaut]}`;
+  const dire = (p: Point): string => p.type === "jour-vide" ? "rien de noté" : `${nomDe(ouvert, p.qui)}, ${DEFAUTS[p.defaut]}`;
 
   const manque = $derived(manquePourCloturer(ouvert.mois, ouvert.ctx)), enCours = $derived(manque.some((m) => m.type === "mois-en-cours"));
   const restants = $derived(accueilsRestants(ouvert.mois, ouvert.ctx));
-  const faces = $derived(facesManquantes(ouvert.etat.photos, ouvert.annee, ouvert.numero));
   const lignes = $derived.by((): Ligne[] => {
     const l: Ligne[] = [], a = (t: string) => manque.some((m) => m.type === t);
     const presences = (detail: string, jour: DateIso | null = null) => l.push({ cle: "presences", ton: "manque", titre: "Présences", detail, bouton: "Ouvrir", aller: vers(jour) });
@@ -49,7 +45,6 @@
     }
     const inconnu = bilanDe(ouvert).smicManquant;
     if (inconnu || smicDouteux(ouvert)) l.push({ cle: "smic", ton: "conseil", titre: `SMIC ${ouvert.annee}`, detail: inconnu ? "non connu : l'abattement n'est pas calculé. Le mois peut être clôturé, mais il faudra l'ajouter avant la déclaration" : "à vérifier : l'abattement reste provisoire. Le mois peut être clôturé", bouton: "Ouvrir les Paramètres", aller: () => ouvert.etat.versParametres("smic") });
-    l.push(faces.length ? { cle: "fiche", ton: "conseil", titre: "Fiche de présence", detail: `${faces.length === 2 ? "photo" : `photo du ${faces[0]}`} à ajouter, facultative`, bouton: "Ajouter", aller: () => { fiche = true; } } : { cle: "fiche", ton: "fait", titre: "Fiche de présence", detail: "photo enregistrée" });
     return l;
   });
   function clore(): void {
@@ -71,7 +66,6 @@
     <div class="fin"><Bouton genre="principal" gros onclick={clore}>Clôturer {nomMois(ouvert.numero)}</Bouton><span class="petit doux">Le mois pourra être rouvert.</span></div>
   {:else if enCours}<p class="doux">{aVenir(ouvert) ? "La clôture sera possible une fois le mois commencé." : restants.length ? "La clôture sera possible dès qu'il ne restera plus d'accueil prévu." : "La clôture sera possible à la fin du mois."}</p>{/if}
 </Carte>
-<FenetreFiche {ouvert} ouverte={fiche} onfermer={() => { fiche = false; }} />
 
 <style>
   ul { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: minmax(0, 1fr); gap: .6rem; }

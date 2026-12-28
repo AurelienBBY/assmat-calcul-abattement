@@ -1,7 +1,6 @@
 import { abattementPresence } from "./abattement.ts";
 import { identique, vivants, type Contexte } from "./contexte.ts";
 import { defautPresence } from "./controles.ts";
-import { heuresSup } from "./heures-sup.ts";
 import { commence, etapeMois, type EtapeMois } from "./mois.ts";
 import { repasDuMois, totalRepas, type Repas } from "./repas.ts";
 import { smicAVerifier, smicPour, type Bareme } from "./smic.ts";
@@ -28,23 +27,6 @@ function reunir(l: readonly DetailEnfant[]): DetailEnfant[] {
     par.set(cle(d.qui), x ? { qui: x.qui, joursPleins: x.joursPleins + d.joursPleins, joursPartiels: x.joursPartiels + d.joursPartiels, minutesPartielles: x.minutesPartielles + d.minutesPartielles, majore: x.majore || d.majore, montant: somme([x.montant, d.montant]) } : d);
   }
   return [...par.values()];
-}
-
-export interface HeuresSupMois {
-  readonly duesMinutes: number;
-  readonly jours: readonly { readonly date: DateIso; readonly totalMinutes: number; readonly duesMinutes: number }[];
-  /** Journées à l'horaire incomplet, pas comptées. */
-  readonly incomplets: readonly DateIso[];
-}
-/** `avant` : seulement les jours strictement avant cette date ; null = tout le mois. */
-export function heuresSupMois(mois: Mois, avant: DateIso | null): HeuresSupMois {
-  const jours: { date: DateIso; totalMinutes: number; duesMinutes: number }[] = [], incomplets: DateIso[] = [];
-  for (const j of mois.jours) {
-    if (avant !== null && j.date >= avant) continue;
-    const h = heuresSup(j);
-    if (h.etat === "incomplet") incomplets.push(j.date); else if (h.etat === "ok" && h.duesMinutes > 0) jours.push({ date: j.date, totalMinutes: h.totalMinutes, duesMinutes: h.duesMinutes });
-  }
-  return { duesMinutes: jours.reduce((t, j) => t + j.duesMinutes, 0), jours, incomplets };
 }
 
 /** Totaux communs au mois et à l'année, en centimes. */
@@ -101,7 +83,7 @@ export type Choix = "avec" | "sans";
 /** Ce que la déclaration reçoit vraiment. Sans abattement : le salaire seul, sans les indemnités ni les repas. */
 const montantsDuChoix = (m: Montants, net: Centimes, choix: Choix): Montants => (choix === "avec" ? m : { recu: net, abattement: centimes(0), resteImposable: net });
 
-export interface LigneMois { readonly bilan: BilanMois; readonly etape: EtapeMois; readonly heuresSup: HeuresSupMois }
+export interface LigneMois { readonly bilan: BilanMois; readonly etape: EtapeMois }
 export interface BilanAnnee extends Totaux {
   readonly annee: number;
   readonly declaree: boolean;
@@ -119,12 +101,11 @@ export interface BilanAnnee extends Totaux {
   readonly recalcul: Montants | null;
   /** Aucun montant du SMIC daté de cette année : le dernier connu a servi. */
   readonly smicAVerifier: boolean;
-  readonly heuresSupMinutes: number;
 }
 /** `seulementClotures` : montant provisoire d'une année en cours. */
 export function bilanAnnee(mois: readonly Mois[], reglages: Annee, ctx: Pick<Contexte, "enfants" | "aujourdhui">, bareme: Bareme, seulementClotures = false): BilanAnnee {
   const tous = vivants(mois).filter((m) => m.annee === reglages.annee).sort((a, b) => a.mois - b.mois);
-  const l = tous.filter((m) => m.cloture || (!seulementClotures && commence(m))).map((m): LigneMois => ({ bilan: bilanMois(m, reglages, ctx.enfants, bareme), etape: etapeMois(m, ctx), heuresSup: heuresSupMois(m, m.cloture ? null : ctx.aujourdhui) }));
+  const l = tous.filter((m) => m.cloture || (!seulementClotures && commence(m))).map((m): LigneMois => ({ bilan: bilanMois(m, reglages, ctx.enfants, bareme), etape: etapeMois(m, ctx) }));
   const b = l.map((x) => x.bilan), calcul = totaliser(b), net = somme(b.map((x) => x.netImposable)), meilleur: Choix = calcul.resteImposable <= net ? "avec" : "sans", garde = reglages.declaree ? reglages.montantsDeclares : null, montants = garde ?? calcul, total = (f: (x: BilanMois) => number) => b.reduce((t, x) => t + f(x), 0);
   // Montants gardés sous leur forme « sans abattement ». Les plus anciens gardent ceux de l'abattement même s'il n'a pas servi.
   const sans = garde !== null && calcul.recu > net && identique(garde, montantsDuChoix(garde, net, "sans")), choix: Choix = garde ? (sans || garde.resteImposable > net ? "sans" : "avec") : meilleur;
@@ -133,7 +114,7 @@ export function bilanAnnee(mois: readonly Mois[], reglages: Annee, ctx: Pick<Con
     annee: reglages.annee, declaree: reglages.declaree, mois: l, clotures: tous.filter((m) => m.cloture).map((m) => m.mois),
     netImposable: net, indemnites: somme(b.map((x) => x.indemnites)), ...montants, calcul, choix, recalcul: garde === null || identique(garde, calcul) || identique(garde, aujourdhui) ? null : aujourdhui,
     parEnfant: reunir(b.flatMap((x) => x.parEnfant)), joursAccueil: total((x) => x.joursAccueil), horairesIncomplets: total((x) => x.horairesIncomplets), smicManquant: b.some((x) => x.smicManquant), smicAVerifier: smicAVerifier(reglages, bareme),
-    repas: totalRepas(b.map((x) => x.repas)), heuresSupMinutes: l.reduce((t, x) => t + x.heuresSup.duesMinutes, 0)
+    repas: totalRepas(b.map((x) => x.repas))
   };
 }
 

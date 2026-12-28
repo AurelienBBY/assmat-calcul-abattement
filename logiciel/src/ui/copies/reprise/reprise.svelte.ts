@@ -8,7 +8,7 @@ import { estDeclaree, vivants } from "../../../core/contexte.ts";
 import type { Dossier } from "../../../core/modele.ts";
 import { ErreurStockage, type PhotoReprise } from "../../../stockage/contrat.ts";
 import type { Etat } from "../../etat.svelte.ts";
-import { PhotoRefusee, preparer } from "../../saisie/fiche/photo.ts";
+import { PhotoRefusee, preparer } from "../../photo.ts";
 import { pluriel } from "../../formats.ts";
 import { lirePhoto, lireStockage, phraseErreur, toutEcrire } from "../outils.ts";
 

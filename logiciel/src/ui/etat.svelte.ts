@@ -6,6 +6,7 @@ import type { Contexte } from "../core/contexte.ts";
 import { ErreurStockage, type Face, type InfoPhoto, type Stockage } from "../stockage/contrat.ts";
 import type { Copies } from "../stockage/copies.ts";
 import type { Page } from "./affichage.ts";
+import { Modules } from "./modules/modules.svelte.ts";
 import { MoisOuvert } from "./saisie/ouvert.svelte.ts";
 import type { CleEtape, MessageBref } from "./composants/index.ts";
 import { tableau } from "./composants/messages.svelte.ts";
@@ -19,7 +20,7 @@ export function dateLocale(d: Date): DateIso {
 const enErreur = (e: unknown): ErreurStockage => (e instanceof ErreurStockage ? e : new ErreurStockage("autre", "Un problème inattendu est survenu."));
 
 export type PartieAnnee = "mois" | "declaration" | "justificatifs";
-export type PartieParametres = "personne" | "enfants" | "absences" | "repas" | "smic" | "logiciel";
+export type PartieParametres = "personne" | "enfants" | "absences" | "repas" | "smic" | "modules" | "logiciel";
 
 export class Etat {
   readonly #stockage: Stockage;
@@ -36,6 +37,7 @@ export class Etat {
   instant = $state.raw(new Date());
   readonly #horloge: () => Date;
   readonly saisie = new MoisOuvert(this);
+  readonly modules = new Modules(this);
 
   /** `horloge` : fixée par les essais seulement. */
   constructor(stockage: Stockage, horloge: () => Date = () => new Date(), copies: Copies | null = null) { this.copies = copies; this.#stockage = stockage; this.#horloge = horloge; this.instant = horloge(); }
@@ -48,8 +50,8 @@ export class Etat {
   partieParametres = $state<PartieParametres | null>(null);
   /** Saisie ouverte depuis une autre page : le bouton de retour y ramène. */
   retour = $state<"annees" | "accueil" | null>(null);
-  /** Fenêtres ouvertes depuis plusieurs pages. */
-  fenetre = $state<"sauvegarde" | "reprise" | "affichage" | "aide" | null>(null);
+  /** Fenêtres ouvertes depuis plusieurs pages ; « module:… » : celle d'un module. */
+  fenetre = $state<"sauvegarde" | "affichage" | "aide" | `module:${string}` | null>(null);
 
   // --- Navigation. Une fois `peutQuitter()` demandé, seuls moyens de changer de page depuis un écran.
   // Tant que rien n'est saisi, seule la première ouverture s'affiche : aucun détour n'ouvre une page.

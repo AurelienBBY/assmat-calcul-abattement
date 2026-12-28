@@ -5,7 +5,8 @@
   import { tarifRepas } from "../../core/repas.ts";
   import { Bouton, Carte, Etiquette } from "../composants/index.ts";
   import type { Etat } from "../etat.svelte.ts";
-  import { duree, majuscule, montant, nomMois, pluriel } from "../formats.ts";
+  import { majuscule, montant, nomMois, pluriel } from "../formats.ts";
+  import Place from "../modules/Place.svelte";
   import { bilanDe, etapeUtile, etiquette, lignes, reglages, type LigneMois } from "./lecture.ts";
 
   const { etat, annee }: { etat: Etat; annee: number } = $props();
@@ -60,13 +61,13 @@
   {#if clos.choix === "sans" && n === 12}<p class="petit">{clos.declaree ? "L'année a été déclarée sans abattement : le salaire seul, sans les indemnités. Le détail par mois reste avec l'abattement, pour information." : `Cette année, déclarer sans l'abattement donne un montant imposable plus bas : ${montant(clos.netImposable)}.`}</p>{/if}
   {#if clos.recalcul}<p class="petit">Le détail par mois est recalculé aujourd'hui : il ne tombe pas juste avec les montants déclarés. L'explication est dans la partie Déclaration.</p>{/if}
 </Carte>
-<Carte titre="Absences et heures supplémentaires">
+<Carte titre="Absences">
   <dl>
     {#each posees as [m, nom] (m)}<div><dt>{nom}</dt><dd>{pluriel(absences[m], "jour")}</dd></div>{/each}
     {#if !posees.length}<div><dt>Absences de l'assistante maternelle</dt><dd>aucune</dd></div>{/if}
-    <div><dt>Heures supplémentaires, pour information</dt><dd>{duree(clos.heuresSupMinutes)} <span class="doux">dans les mois clôturés</span></dd></div>
   </dl>
 </Carte>
+<Place {etat} ou="annee" avec={{ etat, annee }} />
 
 <style>
   table { width: 100%; border-collapse: collapse; }
@@ -85,7 +86,6 @@
   dl div { display: grid; }
   dt { color: var(--doux); font-size: var(--t-petit); }
   dd { margin: 0; font-weight: 700; }
-  dd span { font-weight: 400; }
 
   /* Étroit ou très grand texte : une fiche par mois, chaque montant porte son nom. */
   @media (max-width: 58rem) {

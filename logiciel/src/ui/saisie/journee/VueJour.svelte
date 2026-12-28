@@ -19,7 +19,7 @@
   const mois = $derived(ouvert.mois), enfants = $derived(ouvert.etat.dossier.enfants), aujourdhui = $derived(ouvert.ctx.aujourdhui);
   const limite = $derived(aujourdhui); // même borne que l'en-tête
   const calculer = creerColonnes();
-  const tous = $derived(calculer(mois, datesDuMois(ouvert.annee, ouvert.numero), { enfants }, limite));
+  const tous = $derived(calculer(mois, datesDuMois(ouvert.annee, ouvert.numero), { enfants, aUnHoraire: ouvert.etat.modules.aUnHoraire }, limite));
   const aCompleter = $derived(ouvert.verrou ? [] : [...new Set(pointsACompleter(mois, enfants, limite).map((p) => p.date))]);
 
   const reste = figer(() => aCompleter);

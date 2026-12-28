@@ -1,16 +1,15 @@
 <script lang="ts">
   /** Reçu − Abattement = Reste imposable. */
   import { Bouton, Carte } from "../../composants/index.ts";
-  import { de, duree, montant, nomMois, pluriel } from "../../formats.ts";
+  import { de, montant, nomMois, pluriel } from "../../formats.ts";
   import type { MoisOuvert } from "../ouvert.svelte.ts";
   import FenetreCalcul from "./FenetreCalcul.svelte";
-  import FenetreHeures from "./FenetreHeures.svelte";
-  import { bilanDe, heuresDe, periodesSmic, smicDouteux, titreAbattement, titreReste } from "./lecture.ts";
+  import { bilanDe, periodesSmic, smicDouteux, titreAbattement, titreReste } from "./lecture.ts";
 
   const { ouvert }: { ouvert: MoisOuvert } = $props();
-  const b = $derived(bilanDe(ouvert)), heures = $derived(heuresDe(ouvert)), negatif = $derived(b.resteImposable < 0), connu = $derived(b.salaireSaisi && !b.smicManquant);
+  const b = $derived(bilanDe(ouvert)), negatif = $derived(b.resteImposable < 0), connu = $derived(b.salaireSaisi && !b.smicManquant);
   const dernierSmic = $derived(periodesSmic(ouvert).at(-1)?.smic ?? null);
-  let calcul = $state(false), detail = $state(false);
+  let calcul = $state(false);
 </script>
 
 <Carte titre={`Le bilan ${de(nomMois(ouvert.numero))}`}>
@@ -28,15 +27,12 @@
   {:else if smicDouteux(ouvert) && dernierSmic !== null}
     <div class="avis"><p><b>SMIC {ouvert.annee} à vérifier.</b> Il n'est pas encore dans le logiciel : le calcul utilise le dernier montant connu, <span class="nombre">{montant(dernierSmic)}</span>.</p><Bouton onclick={() => ouvert.etat.versParametres("smic")}>Ouvrir les Paramètres</Bouton></div>
   {/if}
-  <p class="doux ligne">Heures supplémentaires, pour information : <b class="nombre">{heures.duesMinutes ? duree(heures.duesMinutes) : "0 h"}</b>
-    {#if heures.duesMinutes || heures.incomplets.length}<Bouton genre="discret" aria-haspopup="dialog" aria-label="Détail des heures supplémentaires" onclick={() => { detail = true; }}>Détail</Bouton>{/if}</p>
   {#if b.repas.nombre}
     <p class="doux">Repas fournis par les parents : <b class="nombre">{pluriel(b.repas.nombre, "jour")}</b>, soit <b class="nombre">{montant(b.repas.montant)}</b> ajoutés au reçu. C'est un avantage en nature, compté au forfait{b.repas.aVerifier ? ` ; le forfait ${ouvert.annee} est à vérifier` : ""}.</p>
     {#if b.repas.aVerifier && ouvert.verrou !== "annee-declaree"}<div><Bouton onclick={() => ouvert.etat.versParametres("repas")}>Vérifier le forfait repas</Bouton></div>{/if}
   {/if}
 </Carte>
 <FenetreCalcul {ouvert} ouverte={calcul} onfermer={() => { calcul = false; }} />
-<FenetreHeures {ouvert} ouverte={detail} onfermer={() => { detail = false; }} />
 
 <style>
   .equation { display: grid; grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr) auto minmax(0, 1fr); gap: var(--e-3); align-items: center; }
@@ -49,7 +45,6 @@
   i { font-style: normal; font-size: 2rem; font-weight: 700; line-height: 1; text-align: center; }
   .part button { justify-self: start; min-height: 44px; margin: -.3rem 0 -.6rem -.5rem; padding: 0 .5rem; border: 0; border-radius: var(--r-petit); background: transparent; color: inherit; font-size: var(--t-petit); font-weight: 700; text-decoration: underline; text-underline-offset: .2em; }
   .part button:hover { text-decoration-thickness: .15em; }
-  .ligne { display: flex; flex-wrap: wrap; align-items: center; column-gap: .35rem; }
   .avis { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--e-3); padding: .8rem 1rem; border: 2px solid var(--alerte); border-radius: var(--r-moyen); }
   .avis p { flex: 1 1 20rem; min-width: 0; }
   @media (max-width: 58rem) { .equation { grid-template-columns: minmax(0, 1fr); } i { line-height: .7; } }

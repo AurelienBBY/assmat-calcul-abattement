@@ -10,8 +10,8 @@
   import Saisie from "./pages/Saisie.svelte";
   import Annees from "./pages/Annees.svelte";
   import OuvrirCopie from "./copies/OuvrirCopie.svelte";
-  import FenetreReprise from "./copies/FenetreReprise.svelte";
   import FenetreSauvegarde from "./copies/FenetreSauvegarde.svelte";
+  import FenetresModules from "./modules/Fenetres.svelte";
   import BandeauExemple from "./ouverture/BandeauExemple.svelte";
   import PremiereOuverture from "./ouverture/PremiereOuverture.svelte";
 
@@ -80,7 +80,7 @@
     options={[{ valeur: "oui", texte: "Oui" }, { valeur: "non", texte: "Non" }]} />
 </Fenetre>
 <FenetreSauvegarde {etat} ouverte={etat.fenetre === "sauvegarde"} onfermer={fermer} />
-<FenetreReprise {etat} ouverte={etat.fenetre === "reprise"} onfermer={fermer} />
+<FenetresModules {etat} />
 <Fenetre ouverte={etat.fenetre === "aide"} titre="Aide" onfermer={fermer}>
   <p>L'aide n'est pas encore disponible dans cette version.</p>
 </Fenetre>
