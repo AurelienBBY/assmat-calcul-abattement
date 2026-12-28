@@ -11,7 +11,7 @@
  * - `modifieLe` est fixé par l'appelant. Supprimer = écrire avec `supprimeLe` non nul ; les éléments supprimés sont rendus par `lireDossier`.
  * - Une erreur est toujours une `ErreurStockage`, avec un message affichable tel quel.
  */
-import type { AbsencePrevue, Annee, Dossier, Enfant, Mois, Reglages, SmicAjoute } from "../core/modele.ts";
+import type { AbsencePrevue, Annee, Dossier, DonneeModule, Employeur, Enfant, ModuleRegle, Mois, Reglages, SmicAjoute } from "../core/modele.ts";
 
 export type CodeErreur =
   | "fichier-abime"      // la base est illisible : ne jamais l'écraser
@@ -41,7 +41,7 @@ export interface PhotoReprise { readonly annee: number; readonly mois: number; r
 export const PHOTO_MAX = 12 * 1024 * 1024;
 
 /** Valeurs acceptées. La reprise d'anciennes copies les contrôle elle-même, pour dire où est le problème. */
-export const BORNES = { annee: [2000, 2100], montant: [0, 100_000_000], texte: 1000, identifiant: 100, rttJours: [0, 366] } as const;
+export const BORNES = { annee: [2000, 2100], montant: [0, 100_000_000], texte: 1000, identifiant: 100, rttJours: [0, 366], enfantsMax: [1, 12], json: 100_000 } as const;
 
 export interface Stockage {
   lireDossier(): Promise<Dossier>;
@@ -49,6 +49,11 @@ export interface Stockage {
   repartirDeZero(): Promise<void>;
   ecrireIdentite(i: Identite): Promise<void>;
   ecrireReglages(r: Reglages): Promise<void>;
+  ecrireEmployeur(e: Employeur): Promise<void>;
+  /** Remplace toute la liste. Identifiants uniques. `reglages` : au plus `BORNES.json` caractères une fois écrit. */
+  ecrireModules(l: readonly ModuleRegle[]): Promise<void>;
+  /** Ajoute la donnée ou remplace celle du même module et de la même clé. `valeur` null : la retire. Le module n'a pas besoin d'être activé. */
+  ecrireDonneeModule(d: DonneeModule): Promise<void>;
   /** Remplace toute la liste. */
   ecrireSmicAjoutes(l: readonly SmicAjoute[]): Promise<void>;
   /** Ajoute l'enfant, ou remplace celui qui a le même identifiant. */

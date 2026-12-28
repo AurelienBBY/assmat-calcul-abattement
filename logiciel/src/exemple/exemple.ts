@@ -8,7 +8,8 @@ import { bilanAnnee } from "../core/bilan.ts";
 import { declarerAnnee } from "../core/annee.ts";
 import { ajouterRelais, ajouterReunion, changerHeure, noterAbsent } from "../core/jour.ts";
 import { cloturer, preremplir, validerPresences } from "../core/mois.ts";
-import { dossierVide, type AbsencePrevue, type Annee, type Dossier, type Enfant, type Mois, type Semaine } from "../core/modele.ts";
+import { REGLAGES_DEPART, dossierVide, type AbsencePrevue, type Annee, type Dossier, type Enfant, type Mois, type Semaine } from "../core/modele.ts";
+import { FICHE_ANCIENNE, MODULES_ANCIENS } from "../modules/anciens.ts";
 import { bareme } from "../core/smic.ts";
 import { centimes, lireHeure, type DateIso, type Id, type Minutes } from "../core/types.ts";
 
@@ -60,7 +61,7 @@ export function dossierExemple(aujourdhui: DateIso): Dossier {
   const passee = annees[0], declaree = passee && bilanAnnee(mois, passee, ctx(), bareme([])) && declarerAnnee(mois, passee, ctx(), bareme([]));
   if (!declaree || declaree.etat === "refuse") throw new Error("Exemple : année passée incomplète");
   annees = annees.map((a) => (a.annee === base - 1 ? declaree.annee : a));
-  return { ...dossierVide(), prenom: "Sylvie", nom: "Martin", employeur: "CCAS", enfants, absences, annees, mois };
+  return { ...dossierVide(), prenom: "Sylvie", nom: "Martin", employeur: "CCAS", ficheEmployeur: FICHE_ANCIENNE, modules: MODULES_ANCIENS, reglages: { ...REGLAGES_DEPART, vueSaisie: "semaine" }, enfants, absences, annees, mois };
 }
 
 /**

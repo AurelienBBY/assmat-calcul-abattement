@@ -1,4 +1,4 @@
-import { cleMois, dossierVide, VERSION_DONNEES, type AbsencePrevue, type Annee, type Creneau, type Dossier, type Enfant, type Mois, type Reglages, type SmicAjoute, type Suivi } from "../core/modele.ts";
+import { cleMois, dossierVide, VERSION_DONNEES, type AbsencePrevue, type Annee, type Creneau, type DonneeModule, type Dossier, type Employeur, type Enfant, type Json, type ModuleRegle, type Mois, type Reglages, type SmicAjoute, type Suivi } from "../core/modele.ts";
 import { lireDate } from "../core/types.ts";
 import { BORNES, ErreurStockage, PHOTO_MAX, type Face, type Identite, type InfoPhoto, type PhotoReprise, type Stockage } from "./contrat.ts";
 
@@ -21,7 +21,12 @@ const creneau = (c: Creneau) => { for (const h of [c.arrivee, c.depart]) siDonne
 const mois1a12 = (annee: number, mois: number) => { entier(annee, BORNES.annee); entier(mois, [1, 12]); };
 
 const verifierIdentite = (i: Identite) => { libelle(i.prenom); libelle(i.nom); libelle(i.employeur); };
-const verifierReglages = (r: Reglages) => { parmi(r.tailleTexte, ["normale", "grande", "tres-grande"]); parmi(r.vueSaisie, ["semaine", "tableau", "jour"]); };
+const verifierReglages = (r: Reglages) => { parmi(r.tailleTexte, ["normale", "grande", "tres-grande"]); identifiant(r.vueSaisie); exiger(r.declarant === 1 || r.declarant === 2); siDonne(r.enfantsMax, (n) => entier(n, BORNES.enfantsMax)); };
+const verifierEmployeur = (e: Employeur) => { siDonne(e.fiche, identifiant); siDonne(e.type, (t) => parmi(t, ["collectivite", "parents"])); parmi(e.indemnites, ["a-part", "comprises"]); };
+const json = (x: Json) => { const t = JSON.stringify(x); exiger(typeof t === "string" && !/\\ud[89a-f]/i.test(t)); texte(t, 1, BORNES.json); };
+const verifierModules = (l: readonly ModuleRegle[]) => { for (const m of l) { identifiant(m.id); json(m.reglages); } sansDoublon(l.map((m) => m.id)); };
+const verifierDonnee = (d: DonneeModule) => { identifiant(d.module); identifiant(d.cle); horodatage(d.modifieLe); json(d.valeur); };
+const cleDonnee = (d: DonneeModule): string => JSON.stringify([d.module, d.cle]);
 const verifierSmic = (l: readonly SmicAjoute[]) => { for (const s of l) { date(s.du); montantSmic(s.montant); } };
 function verifierEnfant(e: Enfant): void {
   identifiant(e.id); libelle(e.prenom); siDonne(e.ancienId, identifiant); suivi(e);
@@ -48,7 +53,7 @@ function verifierMois(m: Mois, enfants: ReadonlySet<string>): void {
 
 function verifierDossier(n: Dossier): void {
   if (n.version > VERSION_DONNEES) throw new ErreurStockage("version-recente", "Ces données viennent d'une version plus récente du logiciel. Installez la dernière version pour les reprendre. Rien n'a été modifié.");
-  exiger(n.version === VERSION_DONNEES); verifierIdentite(n); verifierReglages(n.reglages); verifierSmic(n.smicAjoutes);
+  exiger(n.version === VERSION_DONNEES); verifierIdentite(n); verifierEmployeur(n.ficheEmployeur); verifierReglages(n.reglages); verifierModules(n.modules); n.donneesModules.forEach((x) => { verifierDonnee(x); exiger(x.valeur !== null); }); sansDoublon(n.donneesModules.map(cleDonnee)); verifierSmic(n.smicAjoutes);
   n.enfants.forEach(verifierEnfant); n.absences.forEach(verifierAbsence); n.annees.forEach(verifierAnnee);
   const connus = new Set(n.enfants.map((e) => e.id)); n.mois.forEach((m) => verifierMois(m, connus));
   sansDoublon(n.enfants.map((e) => e.id)); sansDoublon(n.absences.map((a) => a.id)); sansDoublon(n.annees.map((a) => a.annee)); sansDoublon(n.mois.map((m) => cleMois(m.annee, m.mois)));
@@ -76,6 +81,9 @@ export function stockageMemoire(depart: Dossier = dossierVide()): Stockage {
     lireDossier: async () => copie(d),
     ecrireIdentite: async (i) => { verifierIdentite(i); d = { ...d, prenom: i.prenom, nom: i.nom, employeur: i.employeur }; },
     ecrireReglages: async (r) => { verifierReglages(r); d = { ...d, reglages: copie(r) }; },
+    ecrireEmployeur: async (e) => { verifierEmployeur(e); d = { ...d, ficheEmployeur: copie(e) }; },
+    ecrireModules: async (l) => { verifierModules(l); d = { ...d, modules: copie(l) }; },
+    ecrireDonneeModule: async (x) => { verifierDonnee(x); d = { ...d, donneesModules: x.valeur === null ? d.donneesModules.filter((y) => cleDonnee(y) !== cleDonnee(x)) : poser(d.donneesModules, x, cleDonnee) }; },
     ecrireSmicAjoutes: async (l) => { verifierSmic(l); d = { ...d, smicAjoutes: copie(l) }; },
     ecrireEnfant: (e) => ensemble({ enfants: [e] }),
     ecrireAbsence: (a) => ensemble({ absences: [a] }),

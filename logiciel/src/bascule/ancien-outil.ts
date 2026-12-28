@@ -7,6 +7,7 @@ import { bilanMois, totaliser, type Montants } from "../core/bilan.ts";
 import { bareme, smicAVerifier, smicPour } from "../core/smic.ts";
 import { BORNES } from "../stockage/contrat.ts";
 import { eurosEnCentimes, lireDate, lireHeure, type Centimes, type DateIso, type Id } from "../core/types.ts";
+import { MODULES_ANCIENS, FICHE_ANCIENNE } from "../modules/anciens.ts";
 import { REGLAGES_DEPART, VERSION_DONNEES, type Annee, type Creneau, type Dossier, type Enfant, type Jour, type Mois, type MotifEnfant, type Presence, type Semaine } from "../core/modele.ts";
 
 type Objet = Readonly<Record<string, unknown>>;
@@ -167,7 +168,7 @@ export function reprendre(fichiers: readonly { readonly nom: string; readonly te
     if (ancien.some((b) => b.smicManquant)) { dire(`Année ${a.annee}`, "Montants déclarés inconnus : le SMIC de cette année manque."); return a; }
     return { ...a, montantsDeclares: totaliser(ancien) };
   });
-  const dossier: Dossier = { version: VERSION_DONNEES, prenom: mot(profil?.["firstName"], "Profil", "Prénom"), nom: mot(profil?.["lastName"], "Profil", "Nom"), employeur: mot(profil?.["employer"], "Profil", "Employeur"), enfants: tous, absences: [], smicAjoutes: [], reglages: REGLAGES_DEPART, annees: finales, mois };
+  const dossier: Dossier = { version: VERSION_DONNEES, ficheEmployeur: FICHE_ANCIENNE, modules: MODULES_ANCIENS, donneesModules: [], prenom: mot(profil?.["firstName"], "Profil", "Prénom"), nom: mot(profil?.["lastName"], "Profil", "Nom"), employeur: mot(profil?.["employer"], "Profil", "Employeur"), enfants: tous, absences: [], smicAjoutes: [], reglages: { ...REGLAGES_DEPART, vueSaisie: "semaine" }, annees: finales, mois };
   return { dossier, photos, compteRendu: {
     enfants: tous.length, photos: photos.length, avertissements,
     mois: lignes.flatMap(({ ancien, nouveau }) => ancien.map((b, i) => ({ annee: b.annee, mois: b.mois, jours: mois.find((m) => m.annee === b.annee && m.mois === b.mois)?.jours.length ?? 0, abattementAncien: b.abattement, abattementNouveau: nouveau[i]?.abattement ?? b.abattement }))),

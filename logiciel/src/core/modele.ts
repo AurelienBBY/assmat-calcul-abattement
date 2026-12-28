@@ -1,7 +1,7 @@
 import type { Centimes, DateIso, Id, Minutes } from "./types.ts";
 
 /** Version du format de données. À augmenter à chaque changement, avec une conversion. */
-export const VERSION_DONNEES = 1;
+export const VERSION_DONNEES = 2;
 
 /** Date de modification et trace de suppression : prêts pour une éventuelle synchronisation. */
 export interface Suivi { readonly modifieLe: string; readonly supprimeLe: string | null }
@@ -86,16 +86,41 @@ export interface SmicAjoute { readonly du: DateIso; readonly montant: Centimes }
 export interface Reglages {
   readonly tailleTexte: "normale" | "grande" | "tres-grande";
   readonly animations: boolean;
-  readonly vueSaisie: "semaine" | "tableau" | "jour";
+  /** « tableau » (toujours là) ou identifiant d'un module de saisie. Vue inconnue ou désactivée : le tableau. */
+  readonly vueSaisie: string;
+  /** Personne du foyer fiscal qui déclare : cases 1AJ, 1AA et 1GA, ou 1BJ, 1BA et 1HA. */
+  readonly declarant: 1 | 2;
+  /** Enfants accueillis en même temps selon l'agrément. null : pas d'alerte. */
+  readonly enfantsMax: number | null;
   readonly chercherMisesAJour: boolean;
 }
-export const REGLAGES_DEPART: Reglages = { tailleTexte: "normale", animations: true, vueSaisie: "semaine", chercherMisesAJour: true };
+export const REGLAGES_DEPART: Reglages = { tailleTexte: "normale", animations: true, vueSaisie: "tableau", declarant: 1, enfantsMax: 4, chercherMisesAJour: true };
+
+/** Ce que l'employeur change dans la lecture de la fiche de paie et dans les cases à remplir. Jamais dans le calcul de l'abattement. */
+export interface Employeur {
+  /** Fiche de src/employeurs dont viennent ces réponses. null : réglé à la main. */
+  readonly fiche: string | null;
+  /** « parents » : un ou plusieurs particuliers. null : pas encore répondu, traité comme « collectivite ». */
+  readonly type: "collectivite" | "parents" | null;
+  /** « comprises » : les indemnités sont déjà dans le net imposable, le logiciel ne les demande plus. Un montant déjà saisi compte toujours. */
+  readonly indemnites: "a-part" | "comprises";
+}
+export const EMPLOYEUR_DEPART: Employeur = { fiche: null, type: null, indemnites: "a-part" };
+
+/** Valeur gardée par un module : du JSON, rien d'autre. */
+export type Json = null | boolean | number | string | JsonListe | JsonObjet;
+export interface JsonListe extends ReadonlyArray<Json> {}
+export interface JsonObjet { readonly [cle: string]: Json }
+/** Module activé ou désactivé au moins une fois. Désactiver ne retire ni les réglages ni les données. Un identifiant inconnu est gardé tel quel. */
+export interface ModuleRegle { readonly id: string; readonly actif: boolean; readonly reglages: Json }
+export interface DonneeModule { readonly module: string; readonly cle: string; readonly valeur: Json; readonly modifieLe: string }
 
 export interface Dossier {
   readonly version: number;
   readonly prenom: string;
   readonly nom: string;
   readonly employeur: string;
+  readonly ficheEmployeur: Employeur;
   readonly enfants: readonly Enfant[];
   readonly absences: readonly AbsencePrevue[];
   /** Montants ajoutés ou corrigés à la main ; ils passent avant le barème fourni. */
@@ -103,8 +128,10 @@ export interface Dossier {
   readonly reglages: Reglages;
   readonly annees: readonly Annee[];
   readonly mois: readonly Mois[];
+  readonly modules: readonly ModuleRegle[];
+  readonly donneesModules: readonly DonneeModule[];
 }
 
-export const dossierVide = (): Dossier => ({ version: VERSION_DONNEES, prenom: "", nom: "", employeur: "", enfants: [], absences: [], smicAjoutes: [], reglages: REGLAGES_DEPART, annees: [], mois: [] });
+export const dossierVide = (): Dossier => ({ version: VERSION_DONNEES, prenom: "", nom: "", employeur: "", ficheEmployeur: EMPLOYEUR_DEPART, enfants: [], absences: [], smicAjoutes: [], reglages: REGLAGES_DEPART, annees: [], mois: [], modules: [], donneesModules: [] });
 /** « 2026-12 » : clé d'un mois partout dans le logiciel. */
 export const cleMois = (annee: number, mois: number): string => `${annee}-${String(mois).padStart(2, "0")}`;

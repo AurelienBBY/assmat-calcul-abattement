@@ -113,7 +113,15 @@ Les lots 4 et 5 se ressemblent : la fiche du jour appartient au lot 4, le lot 5 
 | 9. Reprise de l'ancien outil, copies | Fait, contrôlé, corrigé |
 | 10 à 12 (PDF, aide, installation) | À faire |
 
-**Prochaine action** : point d'arrêt C, essai par le propriétaire, sur son ordinateur, avec ses vraies copies. Avant : garder une copie du dossier de l'ancien outil. Après : comparer années, mois et photos. Puis vague 4 (lots 10, 11, 12), sur accord.
+**Vague 3 bis, base et modules** (accord du propriétaire, 28 décembre 2026 ; règles dans `docs/modules.md`) :
+| Lot | Contenu | État |
+|---|---|---|
+| 13. Données | 003.sql, Rust, conformité, week-end et cases « parents » dans `src/core`, déclarant, agrément | En cours |
+| 14. Extraction | Registre, heures supplémentaires, fiches en photo, vues et reprise deviennent des modules | En cours |
+| 15. Bibliothèque | Maquette à valider, pages des modules, fiche employeur, première ouverture, captures automatiques | Maquette en cours |
+| 16. Contribuer | Module modèle, guide, essai par quelqu'un qui ne connaît pas le projet, contrôle | À faire |
+
+**Prochaine action** : assembler 13 et 14, faire valider la maquette, puis lot 15. La vague 4 vient après, avec les PDF ouverts aux modules.
 
 ### À ne pas oublier
 - **Structure de la base gelée** : 001.sql et 002.sql ne changent plus jamais. Tout ajout passe par 003.sql.
