@@ -1,4 +1,4 @@
-import { ajouterJours, ferieLe, joursOuvres, bornesMois, jourSemaine, lundiDe } from "./calendrier.ts";
+import { ajouterJours, datesDuMois, ferieLe, estWeekend, jourSemaine, lundiDe } from "./calendrier.ts";
 import { enfantParId, ModificationRefusee, remplacerJours, verrou, vivants, type Contexte } from "./contexte.ts";
 import type { AbsencePrevue, Creneau, Enfant, Jour, Mois, Periode, Presence, QuiEstLa, Semaine } from "./modele.ts";
 import type { DateIso, Id } from "./types.ts";
@@ -45,6 +45,11 @@ export function presencesHabituelles(date: DateIso, enfants: readonly Enfant[], 
   return vivants(enfants).flatMap((e) => { const c = memeFerie ? horaireType(e, date) : horaireHabituel(e, date); return c ? [presenceDe(e.id, [c])] : []; });
 }
 
+/** Samedi ou dimanche où un enfant a un horaire habituel. */
+export const weekendAttendu = (date: DateIso, enfants: readonly Enfant[]): boolean => estWeekend(date) && vivants(enfants).some((e) => horaireHabituel(e, date) !== null);
+/** Jour de travail : du lundi au vendredi, et le week-end seulement si un enfant y est attendu. Jamais un jour férié. */
+export const estTravaille = (date: DateIso, enfants: readonly Enfant[]): boolean => (estWeekend(date) ? weekendAttendu(date, enfants) : ferieLe(date) === null);
+
 /** Absence prévue ce jour-là ; si deux se recouvrent, la dernière commencée. */
 export const absenceLe = (absences: readonly AbsencePrevue[], date: DateIso): AbsencePrevue | null =>
   vivants(absences).filter((a) => a.du <= date && date <= a.au).sort((a, b) => (a.du < b.du ? 1 : -1))[0] ?? null;
@@ -81,7 +86,7 @@ export function changerDates(e: Enfant, premierJour: DateIso | null, dernierJour
 }
 
 // --- Partir puis revenir. L'interruption s'écrit comme des horaires vides entre le départ et le retour : personne n'est attendu.
-const SANS_HORAIRES: Semaine = [null, null, null, null, null];
+export const SANS_HORAIRES: Semaine = [null, null, null, null, null, null, null];
 const semaineVide = (s: Semaine): boolean => s.every((c) => c === null || creneauVide(c));
 const parDate = (l: readonly Horaire[]): Horaire[] => [...l].sort((a, b) => ((a.du ?? "") < (b.du ?? "") ? -1 : 1));
 /** L'enfant est parti (`dernierJour`) et revient à cette date, avec ces horaires. Les changements qui étaient prévus entre-temps sont oubliés. */
@@ -113,8 +118,8 @@ export function reporterEnfant(mois: readonly Mois[], ctx: Contexte, avant: Enfa
   if (apres.supprimeLe !== null) return []; // ses présences restent
   return vivants(mois).flatMap((m) => {
     if (verrou(m, ctx.annees) || !m.jours.length) return []; // un mois vide sera prérempli avec les nouveaux horaires
-    const b = bornesMois(m.annee, m.mois), jours = new Map(m.jours.map((j) => [j.date, j])), nouveaux = new Map<DateIso, Jour | null>();
-    for (const date of joursOuvres(b.premier, b.dernier)) {
+    const jours = new Map(m.jours.map((j) => [j.date, j])), nouveaux = new Map<DateIso, Jour | null>();
+    for (const date of datesDuMois(m.annee, m.mois)) {
       const vieux = liste(horaireHabituel(avant, date)), neufs = liste(horaireHabituel(apres, date)), jour = jours.get(date);
       if (jour?.sansAccueil || jour?.confirme || memesCreneaux(vieux, neufs)) continue;
       const notee = jour?.presences.find((p) => p.qui.type === "enfant" && p.qui.enfant === avant.id), autres = jour?.presences.filter((p) => p !== notee) ?? [];

@@ -18,6 +18,8 @@ export interface FicheEmployeur {
     /** `surLaFiche` : les lignes à additionner, telles qu'elles sont écrites sur la fiche de paie. */
     readonly indemnites: { readonly nom: string; readonly aide: string; readonly surLaFiche: readonly [string, ...string[]] };
   };
+  /** Mot de cet employeur pour un accueil ponctuel : « relais » donne « Accueil relais ». Absent : « Accueil ponctuel ». */
+  readonly motPonctuel?: string;
   /** Proposés d'un coup au choix de cet employeur, jamais activés sans le dire. */
   readonly modules: readonly { readonly id: string; readonly reglages?: Json }[];
   /** D'où viennent ces règles, et quand elles ont été vérifiées (AAAA-MM-JJ). null : « à vérifier » à l'écran. */

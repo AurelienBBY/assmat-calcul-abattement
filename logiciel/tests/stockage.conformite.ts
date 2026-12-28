@@ -1,7 +1,7 @@
 /** Exigences communes à toute réalisation du contrat de stockage. Données inventées, hasard reproductible. */
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { dossierVide, VERSION_DONNEES, type AbsencePrevue, type Annee, type Dossier, type Enfant, type Jour, type Mois, type MotifEnfant, type MotifSansAccueil, type Periode, type Presence, type Reglages, type Creneau, type Semaine } from "../src/core/modele.ts";
+import { dossierVide, REGLAGES_DEPART, VERSION_DONNEES, type AbsencePrevue, type Annee, type Dossier, type DonneeModule, type Employeur, type Enfant, type Json, type ModuleRegle, type Jour, type Mois, type MotifEnfant, type MotifSansAccueil, type Periode, type Presence, type Reglages, type Creneau, type Semaine } from "../src/core/modele.ts";
 import type { Centimes, DateIso, Id, Minutes } from "../src/core/types.ts";
 import { BORNES, ErreurStockage, PHOTO_MAX, type CodeErreur, type Stockage } from "../src/stockage/contrat.ts";
 import { hasard } from "./ancien.ts";
@@ -21,7 +21,9 @@ export function dossierInvente(graine: number, taille: { annees: number; joursPa
   const texte = () => parmi(["Léa", "", "Zoé-Lou", "  d'Arc ", "l'été ; DROP", "名前 🚂", "é", "a\nb\t\"\\"]);
   const creneau = (): Creneau => ({ arrivee: parfois(minutes, .15), depart: parfois(minutes, .15) });
   const periode = (): Periode => ({ du: date(), au: parfois(date) });
-  const semaine = (): Semaine => [parfois(creneau), parfois(creneau), parfois(creneau), parfois(creneau), parfois(creneau)];
+  const semaine = (): Semaine => [parfois(creneau), parfois(creneau), parfois(creneau), parfois(creneau), parfois(creneau), parfois(creneau, .8), parfois(creneau, .8)];
+  /** Du JSON de toutes les formes ; les nombres à virgule et les clés inhabituelles doivent revenir à l'identique. */
+  const json = (): Json => parmi<() => Json>([() => null, () => r() < .5, () => parmi([0, -1, 0.1, 1234567.89, 1e21, 5e-324, 0.30000000000000004]), texte, () => [entier(1, 9), null, [texte()], {}], () => ({ regle: "ccas-grenoble", "clé é": { liste: [], vide: null, n: entier(1, 9) }, a: texte() })])();
   const enfants: Enfant[] = Array.from({ length: entier(2, 5) }, (_, i) => ({
     // Identifiants volontairement hors de l'ordre alphabétique : seul l'ordre de la liste compte.
     id: `enfant-${(i * 7 + 3) % 10}-${graine}` as Id, prenom: texte(), premierJour: parfois(date), dernierJour: parfois(date),
@@ -48,7 +50,10 @@ export function dossierInvente(graine: number, taille: { annees: number; joursPa
     version: VERSION_DONNEES, prenom: texte(), nom: texte(), employeur: texte(), enfants, annees, mois,
     absences: liste(4, (i): AbsencePrevue => ({ id: `absence-${(i * 7 + 3) % 10}` as Id, du: date(), au: date(), motif: parmi(["conges", "arret", "formation", "rtt", "autre"]), ...suivi() })),
     smicAjoutes: liste(3, () => ({ du: date(), montant: entier(1, 1500) as Centimes })),
-    reglages: { tailleTexte: parmi(["normale", "grande", "tres-grande"]), animations: r() < .5, vueSaisie: parmi(["semaine", "tableau", "jour"]), chercherMisesAJour: r() < .5 }
+    reglages: { tailleTexte: parmi(["normale", "grande", "tres-grande"]), animations: r() < .5, vueSaisie: parmi(["semaine", "tableau", "jour", "une-autre-vue"]), declarant: parmi([1, 2]), enfantsMax: parfois(() => entier(1, 12)), chercherMisesAJour: r() < .5 },
+    ficheEmployeur: { fiche: parfois(() => parmi(["ccas-grenoble", "employeur-inconnu"])), type: parfois(() => parmi(["collectivite", "parents"])), indemnites: parmi(["a-part", "comprises"]) },
+    modules: ["zoo", "week-end", "module-inconnu", "é 1"].filter(() => r() < .6).map((id) => ({ id, actif: r() < .5, reglages: parfois(json, .3) })),
+    donneesModules: ["zoo", "module-inconnu"].flatMap((module) => ["z", "2026-01", "a b"].filter(() => r() < .5).map((cle) => ({ module, cle, valeur: json() ?? false, modifieLe: LE })))
   };
 }
 
@@ -60,6 +65,8 @@ export function photoInventee(type: keyof typeof SIGNATURES, octets: number, rem
 const refuse = (p: Promise<unknown>, code: CodeErreur) => assert.rejects(p, (e) => { assert.ok(e instanceof ErreurStockage, String(e)); assert.equal(e.code, code); assert.ok(e.message.length > 5); return true; });
 const premier = <T>(l: readonly T[]): T => { const x = l[0]; if (x === undefined) throw new Error("élément attendu"); return x; };
 const enfantSimple = (id: string, prenom: string): Enfant => ({ id: id as Id, prenom, premierJour: null, dernierJour: null, horaires: [], salaireMajore: [], repasFournis: [], ancienId: null, modifieLe: LE, supprimeLe: null });
+/** Listes emboîtées : n niveaux. */
+const profond = (n: number): Json => { let x: Json = 1; for (let i = 0; i < n; i++) x = [x]; return x; };
 const moisSimple = (annee: number, mois: number, plus: Partial<Mois> = {}): Mois => ({ annee, mois, netImposable: null, indemnites: null, presencesValidees: false, semainesRelues: [], cloture: false, jours: [], modifieLe: LE, supprimeLe: null, ...plus });
 const anneeSimple = (annee: number, plus: Partial<Annee> = {}): Annee => ({ annee, declaree: false, regleSmic: "jour", smicImpose: null, forfaitRepas: null, rtt: null, montantsDeclares: null, modifieLe: LE, supprimeLe: null, ...plus });
 
@@ -74,7 +81,8 @@ export const EXIGENCES: readonly { readonly nom: string; readonly verifier: (s: 
 
   { nom: "élément par élément, le résultat est le même qu'en une fois", verifier: async (s) => {
     const d = dossierInvente(50);
-    await s.ecrireIdentite({ prenom: d.prenom, nom: d.nom, employeur: d.employeur }); await s.ecrireReglages(d.reglages); await s.ecrireSmicAjoutes(d.smicAjoutes);
+    await s.ecrireIdentite({ prenom: d.prenom, nom: d.nom, employeur: d.employeur }); await s.ecrireReglages(d.reglages); await s.ecrireSmicAjoutes(d.smicAjoutes); await s.ecrireEmployeur(d.ficheEmployeur); await s.ecrireModules(d.modules);
+    for (const x of d.donneesModules) await s.ecrireDonneeModule(x);
     for (const e of d.enfants) await s.ecrireEnfant(e);
     for (const a of d.absences) await s.ecrireAbsence(a);
     for (const a of [...d.annees].reverse()) await s.ecrireAnnee(a);
@@ -86,11 +94,14 @@ export const EXIGENCES: readonly { readonly nom: string; readonly verifier: (s: 
     let d = dossierInvente(51); const autre = dossierInvente(52); await s.remplacerDossier(d);
     const voir = async () => assert.deepEqual(await s.lireDossier(), d);
     await s.ecrireIdentite({ prenom: "A", nom: "B", employeur: "" }); d = { ...d, prenom: "A", nom: "B", employeur: "" }; await voir();
-    const reglages: Reglages = { tailleTexte: "tres-grande", animations: false, vueSaisie: "jour", chercherMisesAJour: false };
+    const reglages: Reglages = { tailleTexte: "tres-grande", animations: false, vueSaisie: "x".repeat(BORNES.identifiant), declarant: 2, enfantsMax: null, chercherMisesAJour: false };
     await s.ecrireReglages(reglages); d = { ...d, reglages }; await voir();
     const smicAjoutes = [{ du: "2026-06-01" as DateIso, montant: 1250 as Centimes }, { du: "2025-01-01" as DateIso, montant: 1 as Centimes }];
     await s.ecrireSmicAjoutes(smicAjoutes); d = { ...d, smicAjoutes }; await voir();
     await s.ecrireSmicAjoutes([]); d = { ...d, smicAjoutes: [] }; await voir();
+    const ficheEmployeur: Employeur = { fiche: "une-fiche", type: "parents", indemnites: "comprises" }; await s.ecrireEmployeur(ficheEmployeur); d = { ...d, ficheEmployeur }; await voir();
+    const modules: ModuleRegle[] = [{ id: "z", actif: false, reglages: { a: [1, "é"] } }, { id: "a", actif: true, reglages: null }]; await s.ecrireModules(modules); d = { ...d, modules }; await voir();
+    await s.ecrireIdentite({ prenom: "A", nom: "C", employeur: "" }); d = { ...d, nom: "C" }; await voir();
     const m = premier(d.mois), n: Mois = { ...premier(autre.mois), annee: m.annee, mois: m.mois, jours: [{ date: `${m.annee}-${P(m.mois)}-28` as DateIso, sansAccueil: "rtt", confirme: true, presences: [], reunions: [] }] };
     await s.ecrireMois(n); d = { ...d, mois: [n, ...d.mois.slice(1)] }; await voir();
   } },
@@ -99,13 +110,22 @@ export const EXIGENCES: readonly { readonly nom: string; readonly verifier: (s: 
     for (const [id, p] of [["z", "Zoé"], ["m", "Max"], ["a", "Ana"]] as const) await s.ecrireEnfant(enfantSimple(id, p));
     await s.ecrireMois(moisSimple(2026, 3, { jours: [{ date: "2026-03-02" as DateIso, sansAccueil: null, confirme: false, presences: [{ qui: { type: "enfant", enfant: "z" as Id }, absent: false, creneaux: [{ arrivee: 480 as Minutes, depart: null }] }], reunions: [] }] }));
     const jours = (await s.lireDossier()).mois;
-    await s.ecrireEnfant({ ...enfantSimple("z", "Zoé B."), horaires: [{ du: null, semaine: [null, { arrivee: null, depart: null }, null, null, null] }] });
+    await s.ecrireEnfant({ ...enfantSimple("z", "Zoé B."), horaires: [{ du: null, semaine: [null, { arrivee: null, depart: null }, null, null, null, null, null] }] });
     const d = await s.lireDossier();
     assert.deepEqual(d.enfants.map((e) => e.prenom), ["Zoé B.", "Max", "Ana"]); assert.deepEqual(d.mois, jours, "les présences de l'enfant restent");
-    assert.deepEqual(d.enfants[0]?.horaires[0]?.semaine, [null, { arrivee: null, depart: null }, null, null, null]);
+    assert.deepEqual(d.enfants[0]?.horaires[0]?.semaine, [null, { arrivee: null, depart: null }, null, null, null, null, null]);
     const absence = (id: string, motif: AbsencePrevue["motif"]): AbsencePrevue => ({ id: id as Id, du: "2026-08-01" as DateIso, au: "2026-08-15" as DateIso, motif, modifieLe: LE, supprimeLe: null });
     await s.ecrireAbsence(absence("y", "conges")); await s.ecrireAbsence(absence("b", "arret")); await s.ecrireAbsence(absence("y", "autre"));
     assert.deepEqual((await s.lireDossier()).absences, [absence("y", "autre"), absence("b", "arret")]);
+  } },
+
+  { nom: "modules : ordre, réglages et données gardés, même d'un module inconnu", verifier: async (s) => {
+    const x = (module: string, cle: string, valeur: Json, modifieLe = LE): DonneeModule => ({ module, cle, valeur, modifieLe }), lues = async () => (await s.lireDossier()).donneesModules;
+    await s.ecrireDonneeModule(x("inconnu", "z", { net: 1.5 })); await s.ecrireDonneeModule(x("autre", "z", [])); await s.ecrireDonneeModule(x("inconnu", "a", "")); assert.deepEqual((await s.lireDossier()).modules, [], "écrire une donnée n'active rien");
+    await s.ecrireDonneeModule(x("inconnu", "z", 0, APRES)); assert.deepEqual(await lues(), [x("inconnu", "z", 0, APRES), x("autre", "z", []), x("inconnu", "a", "")]);
+    await s.ecrireModules([{ id: "autre", actif: false, reglages: null }]); await s.ecrireModules([]); assert.equal((await lues()).length, 3, "désactiver ou oublier un module ne retire pas ses données");
+    await s.ecrireDonneeModule(x("autre", "z", null)); await s.ecrireDonneeModule(x("jamais", "vue", null)); assert.deepEqual((await lues()).map((d) => d.cle), ["z", "a"]);
+    const modules = ["m", "b", "é", "a"].map((id, i): ModuleRegle => ({ id, actif: i % 2 === 0, reglages: { rang: i } })); await s.ecrireModules(modules); assert.deepEqual((await s.lireDossier()).modules, modules);
   } },
 
   { nom: "vide, zéro et liste vide restent différents", verifier: async (s) => {
@@ -185,9 +205,9 @@ export const EXIGENCES: readonly { readonly nom: string; readonly verifier: (s: 
     await s.remplacerDossier(d); assert.deepEqual(await s.lirePhotosReprises(), []);
   } },
 
-  { nom: "tout effacer : seuls restent les réglages d'affichage", verifier: async (s) => {
-    const d = dossierInvente(69); await s.enregistrerReprise(d, d, [{ annee: 2026, mois: 1, face: "recto", modifieLe: LE, etat: "attendue" }]); await s.ecrirePhoto(2026, 1, "recto", photoInventee("image/jpeg", 9, 1), LE);
-    await s.toutEffacer(); const vide = { ...dossierVide(), reglages: d.reglages }; assert.deepEqual([await s.lireDossier(), await s.lireBaseReprise(), await s.lirePhotosReprises(), await s.listerPhotos()], [vide, null, [], []]);
+  { nom: "tout effacer : seules restent la taille du texte et les animations", verifier: async (s) => {
+    const d: Dossier = { ...dossierInvente(69), reglages: { tailleTexte: "grande", animations: false, vueSaisie: "jour", declarant: 2, enfantsMax: null, chercherMisesAJour: false } }; await s.enregistrerReprise(d, d, [{ annee: 2026, mois: 1, face: "recto", modifieLe: LE, etat: "attendue" }]); await s.ecrirePhoto(2026, 1, "recto", photoInventee("image/jpeg", 9, 1), LE);
+    await s.toutEffacer(); const vide = { ...dossierVide(), reglages: { ...REGLAGES_DEPART, tailleTexte: "grande", animations: false } }; assert.deepEqual([await s.lireDossier(), await s.lireBaseReprise(), await s.lirePhotosReprises(), await s.listerPhotos()], [vide, null, [], []]);
     await s.toutEffacer(); await s.ecrireIdentite({ prenom: "Z", nom: "", employeur: "" }); assert.equal((await s.lireDossier()).prenom, "Z", "le logiciel sert aussitôt");
   } },
 
@@ -215,15 +235,30 @@ export const EXIGENCES: readonly { readonly nom: string; readonly verifier: (s: 
     const d = dossierInvente(56); await s.remplacerDossier(d); await refuse(s.repartirDeZero(), "autre"); assert.deepEqual(await s.lireDossier(), d);
   } },
 
+  { nom: "modules, employeur et réglages non valables : refusés, rien ne change", verifier: async (s) => {
+    const long = "é".repeat(BORNES.json - 2), d: Dossier = { ...dossierVide(), modules: [{ id: "x".repeat(BORNES.identifiant), actif: true, reglages: profond(BORNES.jsonNiveaux) }], donneesModules: [{ module: "m", cle: "\\ud800 en toutes lettres", valeur: "\\ud800", modifieLe: LE }] };
+    await s.remplacerDossier(d); assert.deepEqual(await s.lireDossier(), d, "les limites elles-mêmes sont acceptées");
+    const module: ModuleRegle = { id: "m", actif: true, reglages: null }, donnee: DonneeModule = { module: "m", cle: "c", valeur: 1, modifieLe: LE }, faux = "\ud83d", mauvais: unknown[] = [profond(BORNES.jsonNiveaux + 1), faux, { [faux]: 1 }, [NaN], { a: undefined }, undefined];
+    const modules: unknown[] = [{ ...module, id: "" }, { ...module, id: "x".repeat(101) }, { ...module, actif: 1 }, ...mauvais.map((reglages) => ({ ...module, reglages }))], donnees: unknown[] = [{ ...donnee, module: "" }, { ...donnee, cle: "" }, { ...donnee, cle: "x".repeat(101) }, { ...donnee, modifieLe: "" }, ...mauvais.map((valeur) => ({ ...donnee, valeur }))];
+    for (const x of modules as ModuleRegle[]) { await refuse(s.ecrireModules([module, x]), "autre"); await refuse(s.remplacerDossier({ ...d, modules: [x] }), "autre"); }
+    for (const x of donnees as DonneeModule[]) { await refuse(s.ecrireDonneeModule(x), "autre"); await refuse(s.remplacerDossier({ ...d, donneesModules: [x] }), "autre"); }
+    await refuse(s.ecrireModules([module, module]), "autre");
+    for (const x of [{ fiche: "" }, { type: "mairie" }, { type: undefined }, { indemnites: null }, { indemnites: "peut-être" }]) await refuse(s.ecrireEmployeur({ ...d.ficheEmployeur, ...x } as Employeur), "autre");
+    for (const x of [{ vueSaisie: "" }, { vueSaisie: "x".repeat(101) }, { declarant: 3 }, { declarant: "1" }, { enfantsMax: 0 }, { enfantsMax: 13 }, { enfantsMax: 2.5 }, { animations: 1 }, { chercherMisesAJour: null }, { tailleTexte: "petite" }]) await refuse(s.ecrireReglages({ ...d.reglages, ...x } as Reglages), "autre");
+    for (const x of [{ modules: [module, module] }, { donneesModules: [donnee, donnee] }, { donneesModules: [{ ...donnee, valeur: null }] }]) await refuse(s.remplacerDossier({ ...d, ...x }), "autre");
+    assert.deepEqual(await s.lireDossier(), d);
+    await s.ecrireDonneeModule({ ...donnee, valeur: long }); await refuse(s.ecrireDonneeModule({ ...donnee, valeur: `${long}é` }), "autre"); assert.equal((await s.lireDossier()).donneesModules[1]?.valeur, long);
+  } },
+
   { nom: "données non valables : refusées en bloc", verifier: async (s) => {
     const D = (t: string) => t as DateIso, C = (n: number) => n as Centimes, M = (n: number) => n as Minutes, long = "é".repeat(BORNES.texte), e = { ...enfantSimple("e", long), ancienId: "x".repeat(BORNES.identifiant) }, max = C(BORNES.montant[1]);
     const jour = (date: string, plus: Partial<Jour> = {}): Jour => ({ date: D(date), sansAccueil: null, confirme: false, presences: [], reunions: [], ...plus });
     const m = moisSimple(2026, 2, { netImposable: max, jours: [jour("2026-02-02", { presences: [{ qui: { type: "enfant", enfant: e.id }, absent: false, creneaux: [{ arrivee: M(0), depart: M(1439) }] }] })] });
-    const a = anneeSimple(2100, { smicImpose: C(1), forfaitRepas: max, rtt: { actif: true, jours: 366, du: D("2028-02-29"), au: D("2028-12-31") } }), limites: Dossier = { ...dossierVide(), nom: long, enfants: [e], annees: [anneeSimple(2000), a], mois: [m] };
+    const a = anneeSimple(2100, { smicImpose: C(1), forfaitRepas: max, rtt: { actif: true, jours: 366, du: D("2028-02-29"), au: D("2028-12-31") } }), limites: Dossier = { ...dossierVide(), reglages: { ...REGLAGES_DEPART, enfantsMax: BORNES.enfantsMax[1] }, nom: long, enfants: [e], annees: [anneeSimple(2000), a], mois: [m] };
     await s.remplacerDossier(limites); assert.deepEqual(await s.lireDossier(), limites, "les limites elles-mêmes sont acceptées");
     const relais = (prenom: string, ancienId: string | null): Presence => ({ qui: { type: "relais", prenom, ancienId }, absent: true, motif: "malade" }), rtt = { actif: true, jours: 1, du: D("2026-01-01"), au: D("2026-01-31") }, zero = C(0);
     const enfants: Enfant[] = [{ ...e, id: "" as Id }, { ...e, id: "x".repeat(101) as Id }, { ...e, prenom: `${long}é` }, { ...e, prenom: "\ud83d" }, { ...e, ancienId: "" }, { ...e, premierJour: D("2026-02-29") }, { ...e, dernierJour: D("") }, { ...e, modifieLe: "" }, { ...e, supprimeLe: "x".repeat(65) },
-      { ...e, horaires: [{ du: D("2026-13-01"), semaine: [null, null, null, null, null] }] }, { ...e, horaires: [{ du: null, semaine: [null, null, { arrivee: M(1440), depart: null }, null, null] }] }, { ...e, salaireMajore: [{ du: D("2026-01-32"), au: null }] }, { ...e, repasFournis: [{ du: D("2026-01-01"), au: D("hier") }] }];
+      { ...e, horaires: [{ du: D("2026-13-01"), semaine: [null, null, null, null, null, null, null] }] }, { ...e, horaires: [{ du: null, semaine: [null, null, { arrivee: M(1440), depart: null }, null, null, null, null] }] }, { ...e, salaireMajore: [{ du: D("2026-01-32"), au: null }] }, { ...e, repasFournis: [{ du: D("2026-01-01"), au: D("hier") }] }];
     const mois: Mois[] = [{ ...m, annee: 1999, jours: [] }, { ...m, annee: 2101, jours: [] }, { ...m, mois: 0, jours: [] }, { ...m, mois: 13, jours: [] }, { ...m, netImposable: C(-1) }, { ...m, indemnites: C(max + 1) }, { ...m, netImposable: C(10.5) }, { ...m, semainesRelues: [D("2026-02-30")] }, { ...m, modifieLe: "" },
       ...[[jour("2026-03-02")], [jour("2025-02-02")], [jour("2026-02-30")], [jour("2026-02-02"), jour("2026-02-03"), jour("2026-02-02")], [jour("2026-02-02", { reunions: [{ arrivee: M(-1), depart: null }] })], [jour("2026-02-02", { reunions: [{ arrivee: null, depart: M(1.5) }] })],
         [jour("2026-02-02", { presences: [{ qui: { type: "enfant", enfant: "personne" as Id }, absent: true, motif: "autre" }] })], [jour("2026-02-02", { presences: [relais(`${long}é`, null)] })], [jour("2026-02-02", { presences: [relais("", "")] })]].map((jours) => ({ ...m, jours }))];

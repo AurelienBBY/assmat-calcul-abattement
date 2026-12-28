@@ -1,5 +1,6 @@
 <script lang="ts">
   /** Cadre commun de la saisie : choix du mois, trois étapes, train, vue des présences. Le contenu est dans `saisie/`. */
+  import { indemnitesManquent } from "../../core/contexte.ts";
   import { nombreDeJours, pointsACompleter } from "../../core/mois.ts";
   import { Bouton, BoutonRond, Carte, Etapes, Icone, TitrePage, Train, Transition, peutQuitter, type CleEtape, type Etape } from "../composants/index.ts";
   import type { Etat } from "../etat.svelte.ts";
@@ -24,7 +25,7 @@
   const reste = $derived(nombreDeJours(pointsACompleter(mois, etat.dossier.enfants, etat.contexte.aujourdhui)));
   /** Sans relecture par semaine, le mois se valide en une fois : rien n'est dit des semaines déjà relues. */
   const relues = $derived(etat.modules.parSemaine ? o.semaines.filter((s) => s.relue).length : 0), presences = $derived(mois.presencesValidees && !reste);
-  const montants = $derived((mois.netImposable === null ? 1 : 0) + (mois.indemnites === null ? 1 : 0));
+  const montants = $derived((mois.netImposable === null ? 1 : 0) + (indemnitesManquent(mois, etat.dossier) ? 1 : 0));
   const etapes = $derived<Etape[]>([
     { cle: "presences", detail: presences ? "validées" : reste ? `${pluriel(reste, "jour")} à compléter` : relues ? `${relues} sur ${pluriel(o.semaines.length, "semaine")}` : "à relire", etat: presences ? "faite" : reste ? "alerte" : "a-faire" },
     { cle: "salaire", detail: montants ? `${pluriel(montants, "montant")} à saisir` : "saisi", etat: montants ? "a-faire" : "faite" },

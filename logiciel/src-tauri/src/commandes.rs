@@ -103,6 +103,21 @@ pub fn ecrire_reglages(etat: State<'_, Etat>, reglages: Reglages) -> Resultat<()
 }
 
 #[tauri::command(async)]
+pub fn ecrire_employeur(etat: State<'_, Etat>, employeur: Employeur) -> Resultat<()> {
+    etat.avec("ecrire_employeur", |b| b.ecrire_employeur(&employeur))
+}
+
+#[tauri::command(async)]
+pub fn ecrire_modules(etat: State<'_, Etat>, modules: Vec<ModuleRegle>) -> Resultat<()> {
+    etat.avec("ecrire_modules", |b| b.ecrire_modules(&modules))
+}
+
+#[tauri::command(async)]
+pub fn ecrire_donnee_module(etat: State<'_, Etat>, donnee: DonneeModule) -> Resultat<()> {
+    etat.avec("ecrire_donnee_module", |b| b.ecrire_donnee_module(&donnee))
+}
+
+#[tauri::command(async)]
 pub fn ecrire_smic_ajoutes(etat: State<'_, Etat>, liste: Vec<SmicAjoute>) -> Resultat<()> {
     etat.avec("ecrire_smic_ajoutes", |b| b.ecrire_smic_ajoutes(&liste))
 }
@@ -166,7 +181,7 @@ pub fn lister_photos(etat: State<'_, Etat>) -> Resultat<Vec<InfoPhoto>> {
 }
 
 #[tauri::command(async)]
-pub fn lire_base_reprise(etat: State<'_, Etat>) -> Resultat<Option<Dossier>> {
+pub fn lire_base_reprise(etat: State<'_, Etat>) -> Resultat<Option<serde_json::Value>> {
     etat.avec("lire_base_reprise", |b| b.lire_base_reprise())
 }
 

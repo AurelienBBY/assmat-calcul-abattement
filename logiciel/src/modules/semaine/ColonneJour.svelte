@@ -1,13 +1,13 @@
 <script lang="ts">
-  import type { Creneau } from "../../../core/modele.ts";
-  import type { Minutes } from "../../../core/types.ts";
-  import { jourSemaine } from "../../../core/calendrier.ts";
-  import { jourDu } from "../../../core/contexte.ts";
-  import { horaireHabituel } from "../../../core/horaires.ts";
-  import type { Note } from "../../../modules/ecrans.ts";
-  import type { MoisOuvert } from "../ouvert.svelte.ts";
-  import { creneauxDe, decrire, limites, lignes, nomBord, pourcent, poserHeure, type Echelle } from "../jour/outils.ts";
-  import { tirage } from "../jour/tirage.svelte.ts";
+  import type { Creneau } from "../../core/modele.ts";
+  import type { Minutes } from "../../core/types.ts";
+  import { jourSemaine } from "../../core/calendrier.ts";
+  import { jourDu } from "../../core/contexte.ts";
+  import { horaireHabituel } from "../../core/horaires.ts";
+  import type { Note } from "../ecrans.ts";
+  import type { MoisOuvert } from "../../ui/saisie/ouvert.svelte.ts";
+  import { creneauxDe, decrire, limites, lignes, nomBord, pourcent, poserHeure, type Echelle } from "../../ui/saisie/jour/outils.ts";
+  import { tirage } from "../../ui/saisie/jour/tirage.svelte.ts";
   import BarreHoraire from "./Barre.svelte";
   import Bulle from "./Bulle.svelte";
   import type { Barre, JourTrace } from "./trace.ts";
@@ -106,6 +106,7 @@
   .a-venir .rien{ color: var(--doux); }
   .place{ position: absolute; z-index: 9; top: clamp(3.4rem, var(--haut), calc(100% - 3.4rem)); transform: translateY(-50%); }
   @container jour (max-width: 6.6rem){ .long{ display: none; } .court{ display: inline; } }
+  @container jour (max-width: 6rem){ .tete{ padding-inline: .45rem .2rem; } em{ font-size: .75rem; letter-spacing: -.03em; } }
   @container jour (max-width: 5.2rem){ .rien{ writing-mode: vertical-rl; } }
   @container semaine (max-width: 47rem){
     .tete{ padding-inline: .3rem; } em{ font-size: .75rem; letter-spacing: -.05em; } .corps{ margin-inline: .2rem; }

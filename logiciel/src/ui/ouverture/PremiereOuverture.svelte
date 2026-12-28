@@ -176,14 +176,14 @@
         {#if formulaire}
           <div class="enfant" role="group" aria-label={formulaire.rang === null ? "Enfant à ajouter" : "Enfant à modifier"}>
             <h2>{formulaire.rang !== null ? "Modifier" : b.enfants.length ? "Autre enfant" : "Premier enfant"}</h2>
-            <ChampsEnfant valeur={formulaire.enfant} onchange={poserEnfant} repere={aujourdhui} {faute} />
+            <ChampsEnfant weekend={etat.modules.permet("week-end")} valeur={formulaire.enfant} onchange={poserEnfant} repere={aujourdhui} {faute} />
             <div class="rangee">
               <Bouton onclick={() => { void ajouter(); }}>{formulaire.rang === null ? "Ajouter cet enfant" : "Enregistrer"}</Bouton>
               {#if b.enCours && b.enfants.length}<Bouton genre="discret" onclick={() => { poser({ enCours: null }); faute = null; void viser(zone, "autre"); }}>Annuler</Bouton>{/if}
             </div>
           </div>
         {:else}<div data-autre data-champ="autre"><Bouton icone="plus" onclick={() => { void ouvrirEnfant(null); }}>Ajouter un autre enfant</Bouton></div>{/if}
-        <p class="petit doux">Un enfant accueilli quelques jours en relais ne s'enregistre pas ici : il s'ajoute dans le mois concerné.</p>
+        <p class="petit doux">Un enfant accueilli seulement quelques jours ne s'enregistre pas ici : il s'ajoute dans le mois concerné.</p>
       {:else if etape === "depart"}
         <p>Les mois choisis sont préremplis avec les horaires habituels. Il reste à les vérifier avec les fiches papier.</p>
         <fieldset>

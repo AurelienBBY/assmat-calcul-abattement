@@ -162,3 +162,24 @@ test("copie, restauration, base abîmée, double-clic : dans la vraie fenêtre",
     writeFileSync(join(ici, "navigation.a-effacer"), ""); await avecFenetre(donnees, async (js) => { await jusqua(js, prenom("Bienvenue")); await jusqua(js, "localStorage.length===0"); }); assert.ok(!existsSync(join(ici, "navigation.a-effacer")));
   } finally { rmSync(donnees, { recursive: true, force: true }); }
 });
+
+/** Une personne déjà équipée installe la nouvelle version : elle retrouve ses données, ses façons de saisir, et peut noter un samedi. */
+test("base de la version 2 : montée à l'ouverture, modules d'avant gardés, commandes des modules", async () => {
+  const donnees = mkdtempSync(join(tmpdir(), "abassmat-montee ")), ici = join(donnees, "fr.abassmat.logiciel"), jeu = (n: string) => fileURLToPath(new URL(`../src-tauri/tests/jeux/${n}`, import.meta.url));
+  const invoquer = "window.__TAURI_INTERNALS__.invoke", demander = async (js: Js, commande: string, corps: unknown = {}): Promise<unknown> => { await js(`window.fait=null; ${invoquer}(${JSON.stringify(commande)},${JSON.stringify(corps)}).then((r)=>{window.fait={r}},(e)=>{window.fait={e}})`); await jusqua(js, "window.fait"); return js("return window.fait"); };
+  mkdirSync(ici); copyFileSync(jeu("version-2.sqlite"), join(ici, "donnees.sqlite"));
+  try {
+    await avecFenetre(donnees, async (js, photo) => {
+      await jusqua(js, "document.querySelector('nav button')"); const attendu: unknown = JSON.parse(readFileSync(jeu("version-2-montee.json"), "utf8")); assert.deepEqual(((await demander(js, "lire_dossier")) as { r: unknown }).r, attendu); assert.ok(existsSync(join(ici, "donnees-avant-montee-v2.sqlite")));
+      await cliquer(js, "Saisie"); await jusqua(js, `${TEXTE}.includes('Jour par jour')`); if (process.env["PHOTOS"]) await photo(join(process.env["PHOTOS"], "fenetre-montee.png"));
+      assert.deepEqual(await demander(js, "ecrire_modules", { modules: [{ id: "inconnu", actif: true, reglages: { a: [1.5, null, "é"] } }] }), { r: null });
+      assert.deepEqual(await demander(js, "ecrire_donnee_module", { donnee: { module: "inconnu", cle: "2026-01", valeur: { net: 0.1 }, modifieLe: "x" } }), { r: null });
+      assert.deepEqual(await demander(js, "ecrire_employeur", { employeur: { fiche: null, type: "parents", indemnites: "comprises" } }), { r: null });
+      assert.equal(((await demander(js, "ecrire_employeur", { employeur: { fiche: null, type: "mairie", indemnites: "comprises" } })) as { r?: unknown }).r, undefined);
+    });
+    await avecFenetre(donnees, async (js) => {
+      await jusqua(js, "document.querySelector('nav button')"); const d = ((await demander(js, "lire_dossier")) as { r: { modules: unknown; donneesModules: unknown; ficheEmployeur: unknown } }).r;
+      assert.deepEqual([d.modules, d.donneesModules, d.ficheEmployeur], [[{ id: "inconnu", actif: true, reglages: { a: [1.5, null, "é"] } }], [{ module: "inconnu", cle: "2026-01", valeur: { net: 0.1 }, modifieLe: "x" }], { fiche: null, type: "parents", indemnites: "comprises" }]);
+    });
+  } finally { rmSync(donnees, { recursive: true, force: true }); }
+});

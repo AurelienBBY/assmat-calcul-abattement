@@ -41,4 +41,4 @@ Un nouvel employeur non plus : un fichier dans `src/employeurs`, sans calcul, et
 
 La bibliothèque (`src/ui/bibliotheque`) se remplit seule à partir des présentations ; un « ? » mène à la page du module depuis chacun de ses encarts.
 
-Les écrans de `semaine`, `jour` et `ancien-outil` sont encore dans `src/ui` ; leur dossier de module les importe. Un essai vérifie que la base ne s'en sert pas.
+Une situation garde ses écrans dans la base, car ils servent au calcul : son `ecrans.ts` dit seulement lesquels elle ouvre (`permet`).

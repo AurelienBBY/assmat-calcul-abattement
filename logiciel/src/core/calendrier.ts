@@ -56,11 +56,11 @@ export const estWeekend = (d: DateIso): boolean => jourSemaine(d) > 4;
 export const estOuvre = (d: DateIso): boolean => !estWeekend(d) && ferieLe(d) === null;
 export const joursOuvres = (du: DateIso, au: DateIso): DateIso[] => datesEntre(du, au).filter(estOuvre);
 
-/** Semaines du mois, coupées à ses bornes. Le week-end n'y figure que s'il porte une donnée. */
-export function semainesDuMois(mois: { readonly annee: number; readonly mois: number; readonly jours: readonly { readonly date: DateIso }[] }): { readonly lundi: DateIso; readonly dates: readonly DateIso[] }[] {
+/** Semaines du mois, coupées à ses bornes. Le week-end n'y figure que s'il porte une donnée, ou si un enfant y est `attendu`. */
+export function semainesDuMois(mois: { readonly annee: number; readonly mois: number; readonly jours: readonly { readonly date: DateIso }[] }, attendu: (d: DateIso) => boolean): { readonly lundi: DateIso; readonly dates: readonly DateIso[] }[] {
   const saisis = new Set(mois.jours.map((j) => j.date)), out: { lundi: DateIso; dates: DateIso[] }[] = [];
   for (const d of datesDuMois(mois.annee, mois.mois)) {
-    if (estWeekend(d) && !saisis.has(d)) continue;
+    if (estWeekend(d) && !saisis.has(d) && !attendu(d)) continue;
     const lundi = lundiDe(d), derniere = out[out.length - 1];
     if (derniere?.lundi === lundi) derniere.dates.push(d); else out.push({ lundi, dates: [d] });
   }

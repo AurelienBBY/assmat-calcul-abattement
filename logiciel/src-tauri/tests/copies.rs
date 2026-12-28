@@ -12,13 +12,14 @@ use abassmat_lib::base::{
     controler, livrer, nom_propose, Base, Code, CopieFaite, EtatGarde, Resultat, FICHIER, MONTEES,
 };
 use rusqlite::Connection;
+use serde::Deserialize;
 use sha2::{Digest, Sha256};
 
 fn dossier_a() -> Dossier {
     serde_json::from_str(include_str!("jeux/gros-dossier.json")).unwrap()
 }
 fn dossier_b() -> Dossier {
-    serde_json::from_str(include_str!("jeux/version-1.json")).unwrap()
+    serde_json::from_str(include_str!("jeux/version-1-montee.json")).unwrap()
 }
 fn cle(annee: i64, mois: i64, face: Face) -> ReferencePhoto {
     let modifie_le = "2026-12-26T08:00:00.000Z".to_owned().try_into().unwrap();
@@ -59,7 +60,11 @@ fn code<T>(r: Resultat<T>) -> Code {
 struct Poste {
     lieu: tempfile::TempDir,
 }
-type Etat = (Dossier, Option<Dossier>, Vec<(InfoPhoto, Vec<u8>)>);
+type Etat = (
+    Dossier,
+    Option<serde_json::Value>,
+    Vec<(InfoPhoto, Vec<u8>)>,
+);
 fn nomme(d: &Dossier, prenom: &str) -> Dossier {
     Dossier {
         prenom: prenom.to_owned().try_into().unwrap(),
@@ -224,7 +229,7 @@ fn aller_retour_identique_et_fichier_durable() {
         (2, &[2025, 2026, 2027][..])
     );
     assert_eq!(
-        p.resume.mois_clotures,
+        p.resume.mois_clotures as usize,
         vivants.iter().filter(|m| m.cloture).count()
     );
 
@@ -312,9 +317,12 @@ fn un_octet_change_ou_un_fichier_coupe_est_refuse() {
 }
 
 fn modifier(de: &Path, sql: &str) -> Vec<u8> {
-    let t = tempfile::NamedTempFile::new().unwrap();
     let octets = fs::read(de).unwrap();
-    fs::write(t.path(), &octets[..octets.len() - 80]).unwrap();
+    changer(&octets[..octets.len() - 80], sql)
+}
+fn changer(base: &[u8], sql: &str) -> Vec<u8> {
+    let t = tempfile::NamedTempFile::new().unwrap();
+    fs::write(t.path(), base).unwrap();
     let cx = Connection::open(t.path()).unwrap();
     cx.execute_batch(sql).unwrap();
     drop(cx);
@@ -335,7 +343,7 @@ fn versions_et_contenus_faux_mais_bien_scelles() {
         essayer(&sceller(
             &modifier(
                 &de,
-                "PRAGMA user_version = 3; ALTER TABLE mois ADD COLUMN futur TEXT;"
+                "PRAGMA user_version = 4; ALTER TABLE mois ADD COLUMN futur TEXT;"
             ),
             b'1'
         )),
@@ -374,10 +382,48 @@ fn versions_et_contenus_faux_mais_bien_scelles() {
     let (d, reprise, photos) = a.etat();
     assert!(d == dossier_b() && reprise.is_none() && photos.len() == 1);
     assert!(fs::read(a.cle("v1.abbmat")).unwrap() == vieille);
+
+    // Copie d'une version 2 : mêmes données, et la base de la dernière reprise, telle quelle.
+    let vieille = sceller(include_bytes!("jeux/version-2.sqlite"), b'1');
+    fs::write(a.cle("v2.abbmat"), &vieille).unwrap();
+    a.restaurer("v2.abbmat").unwrap();
+    let (d, reprise, photos) = a.etat();
+    let attendu: Dossier =
+        serde_json::from_str(include_str!("jeux/version-2-montee.json")).unwrap();
+    let origine: serde_json::Value =
+        serde_json::from_str(include_str!("jeux/version-2.json")).unwrap();
+    assert!(
+        d == attendu && reprise.as_ref() == Some(&origine["base_reprise"]) && photos.len() == 1
+    );
+    // Refaite par ce logiciel, puis remise ailleurs : la base de reprise ancienne voyage sans changer.
+    a.copier("refaite.abbmat").unwrap();
+    let b = Poste::neuf();
+    fs::copy(a.cle("refaite.abbmat"), b.cle("refaite.abbmat")).unwrap();
+    b.restaurer("refaite.abbmat").unwrap();
+    assert!(b.etat() == a.etat());
+    // La même, mais sa base de reprise est abîmée.
+    let sql = "UPDATE reprise SET base = json_set(base, '$.mois[0].mois', 13);";
+    fs::write(
+        a.cle("abimee.abbmat"),
+        sceller(&changer(include_bytes!("jeux/version-2.sqlite"), sql), b'1'),
+    )
+    .unwrap();
+    assert_eq!(code(a.restaurer("abimee.abbmat")), Code::FichierAbime);
+
+    // Copie de la version 3.
+    fs::write(
+        a.cle("v3.abbmat"),
+        sceller(include_bytes!("jeux/version-3.sqlite"), b'1'),
+    )
+    .unwrap();
+    a.restaurer("v3.abbmat").unwrap();
+    let attendu: serde_json::Value =
+        serde_json::from_str(include_str!("jeux/version-3.json")).unwrap();
+    assert!(a.etat().0 == Dossier::deserialize(&attendu["dossier"]).unwrap());
     assert_eq!(
         MONTEES.len(),
-        2,
-        "nouvelle version : ajouter ici une copie de la version 2"
+        3,
+        "nouvelle version : ajouter ici une copie de la version 3"
     );
 }
 
@@ -467,7 +513,7 @@ fn base_tenue_ou_plus_recente_jamais_remplacee() {
     assert_eq!(code(a.restaurer("a.abbmat")), Code::DejaOuvert);
     drop(ouverte);
     let cx = Connection::open(a.donnees().join(FICHIER)).unwrap();
-    cx.execute_batch("PRAGMA user_version = 3").unwrap();
+    cx.execute_batch("PRAGMA user_version = 4").unwrap();
     drop(cx);
     let avant = fs::read(a.donnees().join(FICHIER)).unwrap();
     assert_eq!(code(a.restaurer("a.abbmat")), Code::VersionRecente);
@@ -834,10 +880,20 @@ fn est_vide(a: &Poste) {
             && reprise.is_none()
             && photos.is_empty()
     );
-    assert_eq!(
+    // Seules la taille du texte et les animations restent ; le reste est celui d'une base neuve.
+    let neuf = Poste::neuf().etat().0;
+    let mut attendus = neuf.reglages.clone();
+    attendus.taille_texte = dossier_a().reglages.taille_texte;
+    attendus.animations = dossier_a().reglages.animations;
+    assert_eq!(d.reglages, attendus);
+    assert_ne!(
         d.reglages,
         dossier_a().reglages,
-        "les réglages d'affichage restent"
+        "l'essai doit pouvoir échouer"
+    );
+    assert_eq!(
+        (d.fiche_employeur, d.modules, d.donnees_modules),
+        (neuf.fiche_employeur, neuf.modules, neuf.donnees_modules)
     );
     let noms: Vec<_> = a
         .noms("")

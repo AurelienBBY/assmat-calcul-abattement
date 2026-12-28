@@ -1,4 +1,4 @@
-import { cleMois, dossierVide, VERSION_DONNEES, type AbsencePrevue, type Annee, type Creneau, type DonneeModule, type Dossier, type Employeur, type Enfant, type Json, type ModuleRegle, type Mois, type Reglages, type SmicAjoute, type Suivi } from "../core/modele.ts";
+import { cleMois, dossierVide, reglagesAffichage, VERSION_DONNEES, type AbsencePrevue, type Annee, type Creneau, type DonneeModule, type Dossier, type Employeur, type Enfant, type Json, type ModuleRegle, type Mois, type Reglages, type SmicAjoute, type Suivi } from "../core/modele.ts";
 import { lireDate } from "../core/types.ts";
 import { BORNES, ErreurStockage, PHOTO_MAX, type Face, type Identite, type InfoPhoto, type PhotoReprise, type Stockage } from "./contrat.ts";
 
@@ -15,23 +15,34 @@ const libelle = (t: string) => texte(t, 0, BORNES.texte), identifiant = (t: stri
 const montant = (n: number) => entier(n, BORNES.montant), montantSmic = (n: number) => entier(n, [1, BORNES.montant[1]]);
 const siDonne = <T>(x: T | null, controle: (x: T) => void) => { if (x !== null) controle(x); };
 const parmi = (x: string, l: readonly string[]) => exiger(l.includes(x));
+const booleen = (x: boolean) => exiger(typeof x === "boolean");
 const sansDoublon = (l: readonly (string | number)[]) => exiger(new Set(l).size === l.length);
 const horodatage = (t: string) => texte(t, 1, 64), suivi = (s: Suivi) => { horodatage(s.modifieLe); siDonne(s.supprimeLe, horodatage); };
 const creneau = (c: Creneau) => { for (const h of [c.arrivee, c.depart]) siDonne(h, (n) => entier(n, [0, 1439])); };
 const mois1a12 = (annee: number, mois: number) => { entier(annee, BORNES.annee); entier(mois, [1, 12]); };
 
 const verifierIdentite = (i: Identite) => { libelle(i.prenom); libelle(i.nom); libelle(i.employeur); };
-const verifierReglages = (r: Reglages) => { parmi(r.tailleTexte, ["normale", "grande", "tres-grande"]); identifiant(r.vueSaisie); exiger(r.declarant === 1 || r.declarant === 2); siDonne(r.enfantsMax, (n) => entier(n, BORNES.enfantsMax)); };
+const verifierReglages = (r: Reglages) => { parmi(r.tailleTexte, ["normale", "grande", "tres-grande"]); identifiant(r.vueSaisie); booleen(r.animations); booleen(r.chercherMisesAJour); exiger(r.declarant === 1 || r.declarant === 2); siDonne(r.enfantsMax, (n) => entier(n, BORNES.enfantsMax)); };
 const verifierEmployeur = (e: Employeur) => { siDonne(e.fiche, identifiant); siDonne(e.type, (t) => parmi(t, ["collectivite", "parents"])); parmi(e.indemnites, ["a-part", "comprises"]); };
-const json = (x: Json) => { const t = JSON.stringify(x); exiger(typeof t === "string" && !/\\ud[89a-f]/i.test(t)); texte(t, 1, BORNES.json); };
-const verifierModules = (l: readonly ModuleRegle[]) => { for (const m of l) { identifiant(m.id); json(m.reglages); } sansDoublon(l.map((m) => m.id)); };
+/** Vrai JSON, que l'écriture ne changera pas : ni nombre infini, ni `undefined`, ni objet d'une classe, ni demi-caractère. */
+function valeurJson(x: unknown, niveau = 0): void {
+  exiger(niveau <= BORNES.jsonNiveaux);
+  if (typeof x === "string") { texte(x, 0, BORNES.json); return; }
+  if (typeof x === "number") { exiger(Number.isFinite(x)); return; }
+  if (x === null || typeof x === "boolean") return;
+  if (Array.isArray(x)) { for (const y of x as readonly unknown[]) valeurJson(y, niveau + 1); return; }
+  if (typeof x !== "object" || Object.getPrototypeOf(x) !== Object.prototype) { exiger(false); return; }
+  for (const [k, y] of Object.entries(x)) { texte(k, 0, BORNES.json); valeurJson(y, niveau + 1); }
+}
+const json = (x: Json) => { valeurJson(x); texte(JSON.stringify(x), 1, BORNES.json); };
+const verifierModules = (l: readonly ModuleRegle[]) => { for (const m of l) { identifiant(m.id); booleen(m.actif); json(m.reglages); } sansDoublon(l.map((m) => m.id)); };
 const verifierDonnee = (d: DonneeModule) => { identifiant(d.module); identifiant(d.cle); horodatage(d.modifieLe); json(d.valeur); };
 const cleDonnee = (d: DonneeModule): string => JSON.stringify([d.module, d.cle]);
 const verifierSmic = (l: readonly SmicAjoute[]) => { for (const s of l) { date(s.du); montantSmic(s.montant); } };
 function verifierEnfant(e: Enfant): void {
   identifiant(e.id); libelle(e.prenom); siDonne(e.ancienId, identifiant); suivi(e);
   for (const d of [e.premierJour, e.dernierJour]) siDonne(d, date);
-  for (const h of e.horaires) { siDonne(h.du, date); exiger(h.semaine.length === 5); for (const c of h.semaine) siDonne(c, creneau); }
+  for (const h of e.horaires) { siDonne(h.du, date); exiger(h.semaine.length === 7); for (const c of h.semaine) siDonne(c, creneau); }
   for (const p of [...e.salaireMajore, ...e.repasFournis]) { date(p.du); siDonne(p.au, date); }
 }
 const verifierAbsence = (a: AbsencePrevue) => { identifiant(a.id); date(a.du); date(a.au); parmi(a.motif, ["conges", "arret", "formation", "rtt", "autre"]); suivi(a); };
@@ -99,7 +110,7 @@ export function stockageMemoire(depart: Dossier = dossierVide()): Stockage {
     },
     // Remplacer tout sans reprise : la base d'avant ne décrit plus ces données.
     remplacerDossier: async (n) => { verifierDossier(n); [d, base, reprises] = [copie(n), null, []]; },
-    toutEffacer: async () => { [d, base, reprises] = [{ ...dossierVide(), reglages: d.reglages }, null, []]; photos.clear(); },
+    toutEffacer: async () => { [d, base, reprises] = [{ ...dossierVide(), reglages: reglagesAffichage(d.reglages) }, null, []]; photos.clear(); },
     ecrirePhoto: async (annee, mois, face, contenu, modifieLe) => {
       mois1a12(annee, mois); horodatage(modifieLe);
       const type = typePhoto(contenu);

@@ -16,9 +16,10 @@
   const enPause = $derived(actuel !== null && estCoupure(actuel));
   const avant = $derived(enfant.horaires.filter((h) => !estCoupure(h) && h !== actuel && (h.du ?? "") < (actuel?.du ?? ""))), prevus = $derived(enfant.horaires.filter((h) => h.du !== null && h.du > aujourdhui));
   const periodes = $derived([
-    { genre: "repasFournis" as const, titre: "Repas", l: enfant.repasFournis, oui: "fournis par les parents", non: "fournis par l'assistante maternelle" },
-    { genre: "salaireMajore" as const, titre: "Abattement", l: enfant.salaireMajore, oui: "majoré (4 SMIC)", non: "normal (3 SMIC)" }
-  ]);
+    { genre: "repasFournis" as const, montre: etat.modules.permet("repas-fournis"), titre: "Repas", l: enfant.repasFournis, oui: "fournis par les parents", non: "fournis par l'assistante maternelle" },
+    { genre: "salaireMajore" as const, montre: etat.modules.permet("salaire-majore"), titre: "Abattement", l: enfant.salaireMajore, oui: "majoré (4 SMIC)", non: "normal (3 SMIC)" }
+  ].filter((p) => p.montre));
+  const nombre = $derived(etat.modules.permet("week-end") ? 7 : 5);
 </script>
 
 <section class="enfant" aria-label={nom} data-enfant={enfant.id}>
@@ -27,7 +28,7 @@
   {#if enPause}<p class="petit doux">Pas d'accueil en ce moment.</p>
   {:else if actuel}
     <p class="petit">{actuel.du ? `Horaires habituels depuis le ${dateComplete(actuel.du)} :` : "Horaires habituels :"}</p>
-    <dl class="semaine nombre">{#each JOURS as j, i (j)}<div><dt><span aria-hidden="true">{majuscule(j.slice(0, 3))}</span><span class="lecteur">{j}</span></dt><dd>{#if actuel.semaine[i]}{texteHoraire(actuel.semaine[i])}{:else}<span aria-hidden="true">—</span><span class="lecteur">pas d'accueil</span>{/if}</dd></div>{/each}</dl>
+    <dl class="semaine nombre">{#each JOURS.slice(0, nombre) as j, i (j)}<div><dt><span aria-hidden="true">{majuscule(j.slice(0, 3))}</span><span class="lecteur">{j}</span></dt><dd>{#if actuel.semaine[i]}{texteHoraire(actuel.semaine[i])}{:else}<span aria-hidden="true">—</span><span class="lecteur">pas d'accueil</span>{/if}</dd></div>{/each}</dl>
   {:else}<p class="petit doux">Pas d'horaires habituels : ses présences s'ajoutent jour par jour.</p>{/if}
   {#each prevus as h (h.du)}<p class="petit suite"><span>À partir du {h.du ? dateComplete(h.du) : ""} : {texteSemaine(h.semaine)}.</span> <Bouton genre="discret" aria-label={estRetour(h.du) && h.du ? `Annuler le retour ${de(nom)}, ${dateComplete(h.du)}` : `Retirer les horaires prévus pour ${nom}`} onclick={() => { if (h.du) onaction({ quoi: "retrait", enfant, du: h.du }); }}>{estRetour(h.du) ? "Annuler le retour" : "Retirer"}</Bouton></p>{/each}
   {#if avant.length || (date && !enPause)}

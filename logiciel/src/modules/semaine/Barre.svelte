@@ -1,10 +1,10 @@
 <script lang="ts">
   /** Une barre et ses deux poignées. Pendant le geste, elle seule est redessinée. */
-  import type { Creneau } from "../../../core/modele.ts";
-  import type { DateIso } from "../../../core/types.ts";
-  import { heure } from "../../formats.ts";
-  import { cleBord, pourcent, type Echelle } from "../jour/outils.ts";
-  import { tirage } from "../jour/tirage.svelte.ts";
+  import type { Creneau } from "../../core/modele.ts";
+  import type { DateIso } from "../../core/types.ts";
+  import { heure } from "../../ui/formats.ts";
+  import { cleBord, pourcent, type Echelle } from "../../ui/saisie/jour/outils.ts";
+  import { tirage } from "../../ui/saisie/jour/tirage.svelte.ts";
   import type { Barre } from "./trace.ts";
 
   interface Props { date: DateIso; barre: Barre; nom: string; e: Echelle; gras?: boolean; reunion?: boolean; lecture: boolean; ontirer: (ev: PointerEvent & { currentTarget: HTMLElement }, b: Barre, champ: keyof Creneau) => void }
@@ -54,8 +54,9 @@
   .reunion .fond.sans-depart, .reunion .fond.sans-arrivee{ background: var(--papier); }
   .reunion .mots.sans-depart, .reunion .mots.sans-arrivee{ color: var(--encre); --couleur: var(--papier); }
   /* Beaucoup d'enfants le même jour : le texte se lit de haut en bas plutôt que d'être coupé. */
-  @container barre (max-width: 2.55rem){ .h, b{ font-size: .75rem; letter-spacing: -.05em; } }
-  @container barre (max-width: 2.05rem){ .textes{ writing-mode: vertical-rl; flex-direction: row; width: 100%; } .h, b{ font-size: .825rem; letter-spacing: 0; } b{ max-width: none; max-height: 100%; } }
+  @container barre (max-width: 2.95rem){ .h, b{ font-size: .75rem; letter-spacing: -.05em; } }
+  @container barre (max-width: 2.3rem){ .h{ letter-spacing: -.075em; } .gras .h{ font-weight: 700; } }
+  @container barre (max-width: 2.05rem){ .textes{ writing-mode: vertical-rl; flex-direction: row; width: 100%; line-height: 1; } .h, b{ font-size: .825rem; letter-spacing: 0; } b{ max-width: none; max-height: 100%; } .sans-arrivee .h:first-child, .sans-depart .h:last-child{ font-size: .82rem; line-height: 1; } }
   @container barre (max-height: 4rem) and (min-width: 2.05rem){ b{ display: none; } .reunion b{ display: block; } .reunion .h{ display: none; } .reunion .textes{ justify-content: center; } }
   @container barre (max-height: 7.5rem) and (max-width: 2.05rem){ b{ display: none; } }
   @container barre (max-height: 2.4rem) and (max-width: 2.05rem){ .textes{ display: none; } }

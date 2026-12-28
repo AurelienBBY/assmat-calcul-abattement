@@ -135,7 +135,7 @@ fn reglages_de_surete_en_place() {
     assert_eq!(
         cx.pragma_query_value(None, "user_version", |l| l.get::<_, i64>(0))
             .unwrap(),
-        2
+        3
     );
     // La base se défend aussi seule, si un autre programme l'ouvre un jour.
     for sql in [
@@ -143,7 +143,12 @@ fn reglages_de_surete_en_place() {
         "INSERT INTO mois VALUES (2026, 13, 0, NULL, NULL, 0, 0, 'x', NULL)",
         "INSERT INTO mois VALUES (2026, 1, 0, -1, NULL, 0, 0, 'x', NULL)",
         "INSERT INTO mois VALUES (2026, 1, 0, 'mille', NULL, 0, 0, 'x', NULL)",
-        "INSERT INTO assistante VALUES (2, '', '', '')",
+        "INSERT INTO assistante (id, prenom, nom, employeur) VALUES (2, '', '', '')",
+        "UPDATE assistante SET employeur_type = 'mairie'",
+        "UPDATE reglages SET declarant = 3",
+        "UPDATE reglages SET enfants_max = 0",
+        "INSERT INTO module VALUES ('m', 0, 1, 'pas du json')",
+        "INSERT INTO module_donnee VALUES ('m', 'c', 0, 'null', 'x')",
     ] {
         assert!(cx.execute(sql, []).is_err(), "{sql}");
     }
@@ -158,7 +163,12 @@ fn constantes_egales_a_celles_des_ecrans() {
         fs::read_to_string(Path::new(env!("CARGO_MANIFEST_DIR")).join("..").join(f)).unwrap()
     };
     assert!(lire("src/core/modele.ts").contains(&format!("VERSION_DONNEES = {VERSION_DONNEES};")));
-    assert!(lire("src/stockage/contrat.ts").contains("PHOTO_MAX = 12 * 1024 * 1024;"));
+    let contrat = lire("src/stockage/contrat.ts");
+    assert!(
+        contrat.contains("json: 100_000, jsonNiveaux: 50")
+            && contrat.contains("enfantsMax: [1, 12]")
+    );
+    assert!(contrat.contains("PHOTO_MAX = 12 * 1024 * 1024;"));
     assert_eq!(PHOTO_MAX, 12 * 1024 * 1024);
 }
 
@@ -207,7 +217,16 @@ fn donnee_invalide_refusee_a_la_reception() {
         );
     }
     // Champ inconnu ou champ absent : refusés aussi, à tous les étages.
-    for chemin in ["", "/reglages", "/enfants/0", "/annees/0", "/mois/0"] {
+    for chemin in [
+        "",
+        "/reglages",
+        "/ficheEmployeur",
+        "/modules/0",
+        "/donneesModules/0",
+        "/enfants/0",
+        "/annees/0",
+        "/mois/0",
+    ] {
         let mut d = origine.clone();
         d.pointer_mut(chemin).unwrap()["nouveau"] = json!(1);
         assert!(
@@ -610,7 +629,7 @@ fn fichier_tenu_un_instant_nouvel_essai() {
 fn deux_dernieres_copies_de_montee_gardees() {
     let t = tempfile::tempdir().unwrap();
     drop(Base::ouvrir(t.path()).unwrap());
-    let tables: Vec<_> = (3..=12)
+    let tables: Vec<_> = (4..=13)
         .map(|n| format!("CREATE TABLE t{n} (x TEXT) STRICT;"))
         .collect();
     let montees: Vec<_> = MONTEES
@@ -618,7 +637,7 @@ fn deux_dernieres_copies_de_montee_gardees() {
         .copied()
         .chain(tables.iter().map(String::as_str))
         .collect();
-    for n in 3..=montees.len() {
+    for n in MONTEES.len()..=montees.len() {
         drop(Base::ouvrir_avec(t.path(), &montees[..n]).unwrap());
     }
     let copies: Vec<_> = fichiers(t.path())
@@ -629,8 +648,8 @@ fn deux_dernieres_copies_de_montee_gardees() {
     assert_eq!(
         copies,
         [
-            "donnees-avant-montee-v10.sqlite",
-            "donnees-avant-montee-v11.sqlite"
+            "donnees-avant-montee-v11.sqlite",
+            "donnees-avant-montee-v12.sqlite"
         ]
     );
 }
@@ -651,7 +670,7 @@ fn version_future_laissee_intacte() {
     // Un arrêt brutal de la version récente peut avoir laissé un journal : on n'y touche pas non plus.
     let cx = Connection::open(t.path().join(FICHIER)).unwrap();
     cx.pragma_update(None, "wal_autocheckpoint", 0).unwrap();
-    cx.execute_batch("PRAGMA user_version = 3; ALTER TABLE annee ADD COLUMN futur TEXT;")
+    cx.execute_batch("PRAGMA user_version = 4; ALTER TABLE annee ADD COLUMN futur TEXT;")
         .unwrap();
     let copie = tempfile::tempdir().unwrap();
     for nom in [FICHIER, "donnees.sqlite-wal"] {
@@ -726,7 +745,7 @@ fn montee_de_version_avec_copie() {
         .unwrap()
         .remplacer_dossier(&d)
         .unwrap();
-    let copie = t.path().join("donnees-avant-montee-v2.sqlite");
+    let copie = t.path().join("donnees-avant-montee-v3.sqlite");
     assert!(!copie.exists(), "pas de montée, pas de copie");
 
     // Ratée : la base reste à sa version, entière ; la copie est là.
@@ -752,11 +771,11 @@ fn montee_de_version_avec_copie() {
             .unwrap(),
         d
     );
-    assert_eq!(version(&t.path().join(FICHIER)), 4);
+    assert_eq!(version(&t.path().join(FICHIER)), 5);
     assert_eq!(code(Base::ouvrir(t.path())), Code::VersionRecente);
 
     // La copie est une base complète, utilisable telle quelle.
-    assert_eq!(version(&copie), 2);
+    assert_eq!(version(&copie), 3);
     let secours = tempfile::tempdir().unwrap();
     fs::copy(&copie, secours.path().join(FICHIER)).unwrap();
     assert_eq!(
@@ -775,7 +794,8 @@ fn vraie_base_de_la_version_1() {
     let vieille = include_bytes!("jeux/version-1.sqlite");
     fs::write(t.path().join(FICHIER), vieille).unwrap();
     assert_eq!(version(&t.path().join(FICHIER)), 1);
-    let attendu: Dossier = serde_json::from_str(include_str!("jeux/version-1.json")).unwrap();
+    let attendu: Dossier =
+        serde_json::from_str(include_str!("jeux/version-1-montee.json")).unwrap();
     for _ in 0..2 {
         let b = Base::ouvrir(t.path()).unwrap();
         assert_eq!(b.lire_dossier().unwrap(), attendu);
@@ -786,7 +806,7 @@ fn vraie_base_de_la_version_1() {
         );
         assert_eq!(b.lire_base_reprise().unwrap(), None);
     }
-    assert_eq!(version(&t.path().join(FICHIER)), 2);
+    assert_eq!(version(&t.path().join(FICHIER)), 3);
     assert!(
         fs::read(t.path().join("donnees-avant-montee-v1.sqlite"))
             .unwrap()
@@ -798,7 +818,7 @@ fn vraie_base_de_la_version_1() {
         .unwrap();
     assert_eq!(
         (b.lire_dossier().unwrap(), b.lire_base_reprise().unwrap()),
-        (gros_dossier(), Some(attendu))
+        (gros_dossier(), Some(serde_json::to_value(attendu).unwrap()))
     );
 }
 
@@ -835,7 +855,7 @@ fn reprise_tout_ou_rien() {
     );
     assert_eq!(
         (b.lire_dossier().unwrap(), b.lire_base_reprise().unwrap()),
-        (d.clone(), Some(d))
+        (d.clone(), Some(serde_json::to_value(d).unwrap()))
     );
 }
 

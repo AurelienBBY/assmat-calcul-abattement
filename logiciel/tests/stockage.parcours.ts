@@ -5,7 +5,7 @@
  */
 import { ErreurStockage, PHOTO_MAX, type Face, type Identite, type PhotoReprise, type Stockage } from "../src/stockage/contrat.ts";
 import { stockageMemoire } from "../src/stockage/memoire.ts";
-import type { Dossier, Reglages, SmicAjoute } from "../src/core/modele.ts";
+import type { DonneeModule, Dossier, Employeur, ModuleRegle, Reglages, SmicAjoute } from "../src/core/modele.ts";
 import { stockageTauri } from "../src/stockage/tauri.ts";
 import { copiesMemoire, type GestesCopies, type Mauvais } from "../src/stockage/copies-memoire.ts";
 import { copiesTauri } from "../src/stockage/copies-tauri.ts";
@@ -34,6 +34,9 @@ export function fauxOrdinateur(s: Stockage, c = copiesMemoire(s, HEURE)): Invoke
         case "repartir_de_zero": return s.repartirDeZero();
         case "ecrire_identite": return s.ecrireIdentite(d["identite"] as Identite);
         case "ecrire_reglages": return s.ecrireReglages(d["reglages"] as Reglages);
+        case "ecrire_employeur": return s.ecrireEmployeur(d["employeur"] as Employeur);
+        case "ecrire_modules": return s.ecrireModules(d["modules"] as ModuleRegle[]);
+        case "ecrire_donnee_module": return s.ecrireDonneeModule(d["donnee"] as DonneeModule);
         case "ecrire_smic_ajoutes": return s.ecrireSmicAjoutes(d["liste"] as SmicAjoute[]);
         case "ecrire_ensemble": return s.ecrireEnsemble(d["ensemble"] as Parameters<Stockage["ecrireEnsemble"]>[0]);
         case "remplacer_dossier": return s.remplacerDossier(d["dossier"] as Dossier);

@@ -20,7 +20,12 @@
     { champ: "netImposable", rang: 1, titre: `1. ${mots.netImposable.nom} du mois`, aide: `${mots.netImposable.aide} Pas le net payé, ni le cumul. 0 s'il n'y en a pas.` },
     { champ: "indemnites", rang: 2, titre: `2. ${mots.indemnites.nom} du mois`, aide: `${mots.indemnites.aide} 0 s'il n'y en a pas.` }
   ] as const);
-  const b = $derived(bilanDe(ouvert)), saisi = $derived(salaireSaisi(ouvert.mois));
+  const comprises = $derived(ouvert.etat.dossier.ficheEmployeur.indemnites === "comprises");
+  /** Indemnités déjà dans le net imposable : rien à demander. Un montant saisi reste montré, même si on vient de le vider. */
+  const demandees = $derived.by(() => { void ouvert.cle; const c = comprises; return untrack(() => !c || ouvert.mois.indemnites !== null); });
+  const champs = $derived(CHAMPS.filter((c) => c.champ !== "indemnites" || demandees)), seul = $derived(champs.length === 1);
+  const titreDe = (titre: string): string => (seul ? titre.slice(3) : titre);
+  const b = $derived(bilanDe(ouvert)), saisi = $derived(salaireSaisi(ouvert.mois, ouvert.ctx));
   let actif = $state<1 | 2 | null>(null), calcul = $state(false);
   const saisir = (champ: Champ, v: Centimes | null): void => { void garder(ouvert, champ, () => ouvert.changer((m, ctx) => saisirSalaire(m, ctx, { [champ]: v }))); };
 
@@ -34,24 +39,24 @@
 <svelte:window onpointerdowncapture={() => { appui = true; }} onpointerupcapture={relacher} onpointercancelcapture={relacher} />
 
 <div class="etape">
-  <Carte titre={ouvert.verrou ? "Montants de la fiche de paie" : "Deux montants à recopier de la fiche de paie"}>
+  <Carte titre={ouvert.verrou ? "Montants de la fiche de paie" : seul ? "Un montant à recopier de la fiche de paie" : "Deux montants à recopier de la fiche de paie"}>
     {#if ouvert.verrou}
       <p>{ouvert.verrou === "annee-declaree" ? `Année ${ouvert.annee} déclarée : ces montants ne changent plus.` : "Mois clôturé. Pour corriger, rouvrir le mois à l'étape Bilan."}</p>
       <dl>
-        {#each CHAMPS as c (c.champ)}{const v = $derived(ouvert.mois[c.champ])}<div><dt>{c.titre.slice(3)}</dt><dd class="nombre">{v === null ? "pas saisi" : montant(v)}</dd></div>{/each}
+        {#each champs as c (c.champ)}{const v = $derived(ouvert.mois[c.champ])}<div><dt>{c.titre.slice(3)}</dt><dd class="nombre">{v === null ? "pas saisi" : montant(v)}</dd></div>{/each}
       </dl>
     {:else}
-      <p>Ils disent ce qui a été reçu. L'abattement, calculé avec les présences, en sera retiré à l'étape 3.</p>
+      <p>{seul ? "Il dit ce qui a été reçu, indemnités comprises." : "Ils disent ce qui a été reçu."} L'abattement, calculé avec les présences, en sera retiré à l'étape 3.</p>
       <div class="colonnes">
         <div class="champs">
-          {#each CHAMPS as c (c.champ)}
+          {#each champs as c (c.champ)}
             <div onfocusin={() => { actif = c.rang; }} onfocusout={() => { actif = null; }}>
-              <ChampSalaire etiquette={c.titre} aide={c.aide} valeur={ouvert.mois[c.champ]} onchange={(v) => saisir(c.champ, v)} />
+              <ChampSalaire etiquette={titreDe(c.titre)} aide={c.aide} valeur={ouvert.mois[c.champ]} onchange={(v) => saisir(c.champ, v)} />
               <p class="signale" role="status">{#if signale[c.champ] !== null}Les autres mois : environ {montant(signale[c.champ] as Centimes)}. La virgule est-elle bien placée ? Le montant est enregistré tel quel.{/if}</p>
             </div>
           {/each}
         </div>
-        <ExempleFiche {actif} net={mots.netImposable.nom} indemnites={mots.indemnites.surLaFiche} />
+        <ExempleFiche {actif} net={mots.netImposable.nom} indemnites={seul ? [] : mots.indemnites.surLaFiche} />
       </div>
     {/if}
   </Carte>

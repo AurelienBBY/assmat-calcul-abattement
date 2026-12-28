@@ -18,6 +18,7 @@
   import ChampDate from "../saisie/absences/ChampDate.svelte";
   import type { Ensemble } from "../saisie/ouvert.svelte.ts";
   import { secondClic } from "../saisie/tableau/clic.ts";
+  import { motsPonctuel } from "../../employeurs/mots.ts";
   import ChampsEnfant from "./ChampsEnfant.svelte";
   import ChampsHoraires from "./ChampsHoraires.svelte";
   import { effetsEnfant, phrases, plages, type Effets, type MoisFaux } from "./effets.ts";
@@ -145,13 +146,13 @@
       <ul>{#each phrases(attente.effets, quoi) as t (t)}<li>{t}</li>{/each}</ul>
       <p class="petit doux">Les mois encore vides seront préremplis avec ces informations.</p>
     {:else if action?.quoi === "ajout"}
-      <ChampsEnfant valeur={neuf} onchange={(e) => { neuf = e; faute = null; }} repere={aujourdhui} {faute} />
-      <p class="petit doux">Un enfant accueilli quelques jours en relais ne s'enregistre pas ici : il s'ajoute dans le mois concerné, avec « Ajouter ».</p>
+      <ChampsEnfant weekend={etat.modules.permet("week-end")} valeur={neuf} onchange={(e) => { neuf = e; faute = null; }} repere={aujourdhui} {faute} />
+      {#if etat.modules.permet("relais")}<p class="petit doux">Un enfant accueilli quelques jours {motsPonctuel(etat.dossier.ficheEmployeur).en} ne s'enregistre pas ici : il s'ajoute dans le mois concerné, avec « Ajouter ».</p>{/if}
     {:else if action?.quoi === "horaires"}
       {#if !premiers}
         <div data-champ="du"><ChampDate etiquette="À partir du" valeur={du} onchange={(d) => { du = d; faute = null; }} repere={aujourdhui} erreur={erreur("du")} premier /></div>
       {/if}
-      <ChampsHoraires valeur={semaine} onchange={(s) => { semaine = s; faute = null; }} {faute} />
+      <ChampsHoraires weekend={etat.modules.permet("week-end")} valeur={semaine} onchange={(s) => { semaine = s; faute = null; }} {faute} />
       {#if suivant}<p class="petit">D'autres horaires sont déjà prévus à partir du {dateComplete(suivant)} : ils restent valables.</p>{/if}
       {#if !premiers}<p class="petit doux">Avant cette date, rien ne change. Après, les jours notés à la main sont conservés.</p>{/if}
     {:else if action?.quoi === "dates"}
@@ -168,7 +169,7 @@
     {:else if action?.quoi === "retour"}
       <p>Dernier jour d'accueil {de(prenom)} : {enfant?.dernierJour ? dateComplete(enfant.dernierJour) : ""}. Rien n'est noté entre ce jour et la reprise.</p>
       <div data-champ="du"><ChampDate etiquette="À partir du" valeur={du} onchange={(d) => { du = d; faute = null; }} repere={aujourdhui} erreur={erreur("du")} premier /></div>
-      <ChampsHoraires valeur={semaine} onchange={(s) => { semaine = s; faute = null; }} {faute} />
+      <ChampsHoraires weekend={etat.modules.permet("week-end")} valeur={semaine} onchange={(s) => { semaine = s; faute = null; }} {faute} />
       {#if enfant && (enfant.salaireMajore.length || enfant.repasFournis.length)}<p class="petit doux">Le salaire majoré et les repas fournis gardent leurs périodes : les vérifier après la reprise.</p>{/if}
     {:else if action?.quoi === "retrait" && enfant}
       {#if retirerHoraires(enfant, action.du, "").dernierJour !== enfant.dernierJour}<p>Le retour du {dateComplete(action.du)} est annulé : {enfant.prenom} revient dans les enfants partis.</p>

@@ -5,7 +5,7 @@ use rusqlite::types::{FromSql, FromSqlError, FromSqlResult, ToSql, ToSqlOutput, 
 use serde::{Deserialize, Serialize};
 
 /// À tenir égal à `VERSION_DONNEES` de modele.ts (un essai le vérifie).
-pub const VERSION_DONNEES: u32 = 1;
+pub const VERSION_DONNEES: u32 = 2;
 
 /// Pour qu'un champ absent soit refusé au lieu d'être pris pour « vide ».
 fn requis<'de, D: serde::Deserializer<'de>, T: Deserialize<'de>>(
@@ -55,6 +55,8 @@ pub type MontantSmic = Entier<1, UN_MILLION_D_EUROS>;
 pub type ForfaitRepas = Entier<1, UN_MILLION_D_EUROS>;
 pub type NumeroAnnee = Entier<2000, 2100>;
 pub type NumeroMois = Entier<1, 12>;
+pub type EnfantsMax = Entier<1, 12>;
+pub type Declarant = Entier<1, 2>;
 
 /// Texte libre dont la longueur, en caractères, est bornée.
 #[derive(Debug, Clone, PartialEq, Eq, Hash, Serialize, Deserialize)]
@@ -161,6 +163,51 @@ impl FromSql for NombreJours {
     }
 }
 
+/// `BORNES.json` et `BORNES.jsonNiveaux` de contrat.ts.
+const JSON_MAX: usize = 100_000;
+const JSON_NIVEAUX: usize = 50;
+/// Réglages ou données d'un module, gardés sans les comprendre.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(try_from = "serde_json::Value")]
+pub struct Json(serde_json::Value);
+impl TryFrom<serde_json::Value> for Json {
+    type Error = String;
+    fn try_from(v: serde_json::Value) -> Result<Self, String> {
+        let n = v.to_string().chars().count();
+        if n > JSON_MAX || !tient(&v, JSON_NIVEAUX) {
+            return Err(format!("contenu de module trop grand : {n} caractères"));
+        }
+        Ok(Self(v))
+    }
+}
+/// Au plus `reste` listes ou objets l'un dans l'autre.
+fn tient(v: &serde_json::Value, reste: usize) -> bool {
+    use serde_json::Value::{Array, Object};
+    let dedans = |x| reste > 0 && tient(x, reste - 1);
+    match v {
+        Array(l) => l.iter().all(dedans),
+        Object(o) => o.values().all(dedans),
+        _ => true,
+    }
+}
+impl Json {
+    pub fn est_vide(&self) -> bool {
+        self.0.is_null()
+    }
+}
+impl ToSql for Json {
+    fn to_sql(&self) -> rusqlite::Result<ToSqlOutput<'_>> {
+        Ok(self.0.to_string().into())
+    }
+}
+impl FromSql for Json {
+    fn column_result(v: ValueRef<'_>) -> FromSqlResult<Self> {
+        let v: serde_json::Value =
+            serde_json::from_str(v.as_str()?).map_err(|e| illisible(e.to_string()))?;
+        v.try_into().map_err(illisible)
+    }
+}
+
 /// Liste fermée de mots, écrits à l'identique dans la base.
 macro_rules! choix {
     ($nom:ident { $($cas:ident = $texte:literal),+ $(,)? }) => {
@@ -183,7 +230,8 @@ choix!(MotifSansAccueil { Conges = "conges", Arret = "arret", Formation = "forma
 choix!(MotifAbsence { Conges = "conges", Arret = "arret", Formation = "formation", Rtt = "rtt", Autre = "autre" });
 choix!(RegleSmic { Janvier = "janvier", Jour = "jour" });
 choix!(TailleTexte { Normale = "normale", Grande = "grande", TresGrande = "tres-grande" });
-choix!(VueSaisie { Semaine = "semaine", Tableau = "tableau", Jour = "jour" });
+choix!(TypeEmployeur { Collectivite = "collectivite", Parents = "parents" });
+choix!(IndemnitesEmployeur { APart = "a-part", Comprises = "comprises" });
 choix!(Face { Recto = "recto", Verso = "verso" });
 choix!(EtatPhoto { Attendue = "attendue", Reprise = "reprise", Ecartee = "ecartee" });
 choix!(TypePhoto { Jpeg = "image/jpeg", Png = "image/png" });
@@ -196,8 +244,8 @@ pub struct Creneau {
     #[serde(deserialize_with = "requis")]
     pub depart: Option<Minutes>,
 }
-/// Du lundi au vendredi.
-pub type Semaine = [Option<Creneau>; 5];
+/// Du lundi au dimanche.
+pub type Semaine = [Option<Creneau>; 7];
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
@@ -392,7 +440,11 @@ pub struct SmicAjoute {
 pub struct Reglages {
     pub taille_texte: TailleTexte,
     pub animations: bool,
-    pub vue_saisie: VueSaisie,
+    /// « tableau » ou identifiant d'un module, peut-être inconnu ici.
+    pub vue_saisie: Id,
+    pub declarant: Declarant,
+    #[serde(deserialize_with = "requis")]
+    pub enfants_max: Option<EnfantsMax>,
     #[serde(rename = "chercherMisesAJour")]
     pub chercher_mises_a_jour: bool,
 }
@@ -405,6 +457,36 @@ pub struct Identite {
     pub employeur: Libelle,
 }
 
+/// Ce que l'employeur change dans la lecture de la fiche de paie et dans les cases à remplir.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
+pub struct Employeur {
+    #[serde(deserialize_with = "requis")]
+    pub fiche: Option<Id>,
+    #[serde(rename = "type", deserialize_with = "requis")]
+    pub type_: Option<TypeEmployeur>,
+    pub indemnites: IndemnitesEmployeur,
+}
+
+/// Un module inconnu de ce logiciel est gardé tel quel.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
+pub struct ModuleRegle {
+    pub id: Id,
+    pub actif: bool,
+    pub reglages: Json,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
+pub struct DonneeModule {
+    pub module: Id,
+    pub cle: Id,
+    /// Vide : la donnée est à retirer.
+    pub valeur: Json,
+    pub modifie_le: Horodatage,
+}
+
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
 pub struct Dossier {
@@ -412,12 +494,70 @@ pub struct Dossier {
     pub prenom: Libelle,
     pub nom: Libelle,
     pub employeur: Libelle,
+    pub fiche_employeur: Employeur,
     pub enfants: Vec<Enfant>,
     pub absences: Vec<AbsencePrevue>,
     pub smic_ajoutes: Vec<SmicAjoute>,
     pub reglages: Reglages,
     pub annees: Vec<Annee>,
     pub mois: Vec<Mois>,
+    pub modules: Vec<ModuleRegle>,
+    pub donnees_modules: Vec<DonneeModule>,
+}
+
+/// Dossier de la version 1, encore présent dans une base de reprise. Rendu tel quel : les écrans le mettent au format d'aujourd'hui
+/// (src/core/versions.ts). Ici, seulement de quoi refuser un contenu abîmé.
+#[derive(Deserialize)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
+#[allow(dead_code)]
+pub struct DossierVersion1 {
+    version: Entier<1, 1>,
+    prenom: Libelle,
+    nom: Libelle,
+    employeur: Libelle,
+    enfants: Vec<EnfantVersion1>,
+    absences: Vec<AbsencePrevue>,
+    smic_ajoutes: Vec<SmicAjoute>,
+    reglages: ReglagesVersion1,
+    annees: Vec<Annee>,
+    mois: Vec<Mois>,
+}
+#[derive(Deserialize)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
+#[allow(dead_code)]
+struct ReglagesVersion1 {
+    taille_texte: TailleTexte,
+    animations: bool,
+    vue_saisie: Id,
+    #[serde(rename = "chercherMisesAJour")]
+    chercher_mises_a_jour: bool,
+}
+#[derive(Deserialize)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
+#[allow(dead_code)]
+struct EnfantVersion1 {
+    id: Id,
+    prenom: Libelle,
+    #[serde(deserialize_with = "requis")]
+    premier_jour: Option<DateIso>,
+    #[serde(deserialize_with = "requis")]
+    dernier_jour: Option<DateIso>,
+    horaires: Vec<HoraireVersion1>,
+    salaire_majore: Vec<Periode>,
+    repas_fournis: Vec<Periode>,
+    #[serde(deserialize_with = "requis")]
+    ancien_id: Option<Id>,
+    modifie_le: Horodatage,
+    #[serde(deserialize_with = "requis")]
+    supprime_le: Option<Horodatage>,
+}
+#[derive(Deserialize)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
+#[allow(dead_code)]
+struct HoraireVersion1 {
+    #[serde(deserialize_with = "requis")]
+    du: Option<DateIso>,
+    semaine: [Option<Creneau>; 5],
 }
 
 /// Plusieurs écritures à faire en une seule fois ; une liste non donnée ne change rien.

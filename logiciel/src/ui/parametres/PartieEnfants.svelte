@@ -4,6 +4,7 @@
   import { Bouton } from "../composants/index.ts";
   import { pluriel } from "../formats.ts";
   import type { Etat } from "../etat.svelte.ts";
+  import { motsPonctuel } from "../../employeurs/mots.ts";
   import CarteEnfant from "./CarteEnfant.svelte";
   import type { Demande } from "./demande.svelte.ts";
   import ForfaitRepas from "./ForfaitRepas.svelte";
@@ -20,14 +21,14 @@
 {#if ici.length}
   <div class="grille">{#each ici as e (e.id)}<CarteEnfant {etat} enfant={e} onaction={(a) => { action = a; }} onperiodes={(genre) => { periodes = { id: e.id, genre }; }} />{/each}</div>
 {:else}<p>Aucun enfant accueilli en ce moment.</p>{/if}
-<p class="petit doux">Un accueil relais de quelques jours ne s'enregistre pas ici : il s'ajoute dans la saisie du mois, avec « Ajouter ».</p>
+{#if etat.modules.permet("relais")}<p class="petit doux">Un {motsPonctuel(etat.dossier.ficheEmployeur).titre.toLowerCase()} de quelques jours ne s'enregistre pas ici : il s'ajoute dans la saisie du mois, avec « Ajouter ».</p>{/if}
 {#if partis.length}
   <details class="partis">
     <summary>{pluriel(partis.length, "enfant parti", "enfants partis")}</summary>
     <div class="grille">{#each partis as e (e.id)}<CarteEnfant {etat} enfant={e} onaction={(a) => { action = a; }} onperiodes={(genre) => { periodes = { id: e.id, genre }; }} />{/each}</div>
   </details>
 {/if}
-<ForfaitRepas {etat} {demande} />
+{#if etat.modules.permet("repas-fournis")}<ForfaitRepas {etat} {demande} />{/if}
 <FenetreEnfant {etat} {action} onaction={(a) => { action = a; }} />
 <FenetrePeriodes {etat} {demande} enfant={enfants.find((e) => e.id === periodes?.id) ?? null} genre={periodes?.genre ?? "repasFournis"} onfermer={() => { periodes = null; }} />
 

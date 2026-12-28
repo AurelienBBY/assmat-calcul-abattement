@@ -1,11 +1,11 @@
 /** Ce que le tableau de la semaine dessine pour un jour. */
-import { ferieLe } from "../../../core/calendrier.ts";
-import { jourDu, vivants } from "../../../core/contexte.ts";
-import { horaireHabituel, horaireType, memesCreneaux } from "../../../core/horaires.ts";
-import type { Creneau, Jour } from "../../../core/modele.ts";
-import type { DateIso } from "../../../core/types.ts";
-import type { MoisOuvert } from "../ouvert.svelte.ts";
-import { ABSENT, etatAffiche, lignes, placer, utiles, type EtatAffiche } from "../jour/outils.ts";
+import { ferieLe } from "../../core/calendrier.ts";
+import { jourDu, vivants } from "../../core/contexte.ts";
+import { horaireHabituel, horaireType, memesCreneaux } from "../../core/horaires.ts";
+import type { Creneau, Jour } from "../../core/modele.ts";
+import type { DateIso } from "../../core/types.ts";
+import type { MoisOuvert } from "../../ui/saisie/ouvert.svelte.ts";
+import { ABSENT, etatAffiche, lignes, placer, utiles, type EtatAffiche } from "../../ui/saisie/jour/outils.ts";
 
 export interface Barre { readonly ligne: string; readonly rang: number; readonly c: Creneau; readonly ou: readonly [number, number]; /** Part de la largeur, de 0 à 1, quand deux horaires d'un module (deux réunions) se chevauchent. */ readonly large?: readonly [number, number] }
 export interface Colonne {

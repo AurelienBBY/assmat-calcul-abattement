@@ -61,7 +61,7 @@ test("vers la déclaration : même réponse que la page Années", async () => {
 
 test("repas fournis avant et après une interruption : comptés les seuls jours de présence", () => {
   const J = (t: string) => t as DateIso, d = dossierExemple(J("2027-01-05")), ines = d.enfants.find((e) => e.prenom === "Inès"); assert.ok(ines); const c = { arrivee: 540 as Minutes, depart: 960 as Minutes };
-  const enfants = [{ ...reprendreAccueil(ines, J("2026-12-07"), [c, null, c, null, null], "x"), repasFournis: [{ du: J("2026-01-01"), au: null }] }], ctx = { enfants, absences: [], annees: [], aujourdhui: J("2027-01-05"), maintenant: "x" }, repas = (n: number) => bilanMois(preremplir(moisVide(2026, n, "x"), ctx), reglagesAnnee([], 2026, "x"), enfants, bareme([])).repas;
+  const enfants = [{ ...reprendreAccueil(ines, J("2026-12-07"), [c, null, c, null, null, null, null], "x"), repasFournis: [{ du: J("2026-01-01"), au: null }] }], ctx = { enfants, absences: [], annees: [], aujourdhui: J("2027-01-05"), maintenant: "x" }, repas = (n: number) => bilanMois(preremplir(moisVide(2026, n, "x"), ctx), reglagesAnnee([], 2026, "x"), enfants, bareme([])).repas;
   assert.deepEqual([7, 8, 9, 10, 11, 12].map((n) => repas(n).nombre), [8, 0, 0, 0, 0, 8]); assert.equal(repas(12).montant, 8 * 550);
 });
 

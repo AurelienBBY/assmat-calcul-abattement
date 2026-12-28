@@ -1,4 +1,4 @@
-import FenetreReprise from "../../ui/copies/FenetreReprise.svelte";
+import FenetreReprise from "./FenetreReprise.svelte";
 import type { EcransModule } from "../ecrans.ts";
 import Parametres from "./Parametres.svelte";
 

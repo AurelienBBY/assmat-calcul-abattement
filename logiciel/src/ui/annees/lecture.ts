@@ -10,6 +10,7 @@ import { BORNES } from "../../stockage/contrat.ts";
 import type { CleEtape, EtatEtiquette, MoisBarre } from "../composants/index.ts";
 import type { Etat } from "../etat.svelte.ts";
 import { nomMois } from "../formats.ts";
+import { motsPonctuel } from "../../employeurs/mots.ts";
 
 export const DOUZE = Array.from({ length: 12 }, (_, i) => i + 1);
 export const anneeEnCours = (etat: Etat): number => Number(etat.contexte.aujourdhui.slice(0, 4));
@@ -58,7 +59,7 @@ export function lignes(etat: Etat, annee: number): LigneMois[] {
   const ctx = etat.contexte, ici = ctx.aujourdhui.slice(0, 7), r = reglages(etat, annee), b = bareme(etat), oublies = new Set(moisOublies(etat.dossier.mois, ctx).map((m) => cleMois(m.annee, m.mois)));
   return DOUZE.map((n) => {
     const m = moisDe(etat, annee, n), cle = cleMois(annee, n);
-    return { n, etape: etapeMois(m, ctx), vide: !commence(m) && !m.cloture, oublie: oublies.has(cle), temps: cle < ici ? "passe" : cle === ici ? "present" : "futur", bilan: bilanMois(m, r, etat.dossier.enfants, b) };
+    return { n, etape: etapeMois(m, ctx), vide: !commence(m) && !m.cloture, oublie: oublies.has(cle), temps: cle < ici ? "passe" : cle === ici ? "present" : "futur", bilan: bilanMois(m, r, etat.dossier.enfants, b, etat.dossier.ficheEmployeur) };
   });
 }
 export function etiquette(l: LigneMois): { readonly etat: EtatEtiquette; readonly texte?: string } {
@@ -87,7 +88,7 @@ export function moisSansActivite(etat: Etat, annee: number): Mois[] {
 }
 
 export function nomDe(etat: Etat, q: Beneficiaire): string {
-  if (q.type === "relais") return q.prenom ? `${q.prenom} (relais)` : "Relais sans prénom";
+  if (q.type === "relais") { const m = motsPonctuel(etat.dossier.ficheEmployeur); return q.prenom ? `${q.prenom} (${m.court})` : `${m.titre} sans prénom`; }
   return enfantParId(etat.dossier.enfants, q.enfant)?.prenom || "Enfant sans prénom";
 }
 /** « janvier », « janvier et mars », « janvier à août », « janvier, mars à mai et août » */

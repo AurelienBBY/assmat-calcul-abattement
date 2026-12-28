@@ -12,12 +12,12 @@ use serde::Serialize;
 use sha2::{Digest, Sha256};
 
 use super::copies::{copier_lignes, empreinte_contenu, preparer, resumer, Partiel, Preparee};
-use super::modele::Reglages;
+use super::modele::TailleTexte;
 use super::ouverture::{
     a_cote, effacer, graver, insister, longueur, mettre_les_restes_de_cote, prendre_verrou,
     COPIE_EN_COURS, FICHIER, MONTEES, TEMOIN, VERROU,
 };
-use super::{lecture, noter, photos, Base, Code, Erreur, Resultat, ResumeCopie};
+use super::{noter, photos, Base, Code, Erreur, Resultat, ResumeCopie};
 
 /// Suivi d'un numéro, et non d'une date : l'horloge de l'ordinateur peut reculer.
 const AVANT: &str = "donnees-avant-restauration-";
@@ -258,9 +258,8 @@ impl Base {
             let fichier = dossier.join(&nom);
             let lu = (|| {
                 let cx = ouvrir_a_part(&fichier)?;
-                let photos = cx.query_row("SELECT count(*) FROM photo", [], |l| l.get(0))?;
                 let le = local(&cx, "garde_le")?.unwrap_or_default();
-                let resume = resumer(&lecture::dossier(&cx)?, photos, le.clone());
+                let resume = resumer(&cx, le.clone())?;
                 Resultat::Ok((le, resume))
             })()
             .ok();
@@ -301,7 +300,7 @@ impl Base {
         Ok(())
     }
 
-    /// Efface tout, réglages d'affichage exceptés. Une base neuve remplace l'ancienne : ni page libre, ni journal ne
+    /// Efface tout, sauf la taille du texte et les animations. Une base neuve remplace l'ancienne : ni page libre, ni journal ne
     /// gardent quoi que ce soit, ce qu'un effacement ligne à ligne ne garantit pas aussi simplement.
     ///
     /// Limite : les fichiers supprimés ne sont pas réécrits. Un logiciel de récupération peut encore en trouver des
@@ -312,10 +311,20 @@ impl Base {
         dossier: &Path,
         provisoire: &Path,
     ) -> Resultat<()> {
-        let reglages: Reglages = Self::ouverte(base, dossier)?.lire_dossier()?.reglages;
+        let garde: (TailleTexte, bool) = Self::ouverte(base, dossier)?.cx.query_row(
+            "SELECT taille_texte, animations FROM reglages",
+            [],
+            |l| Ok((l.get(0)?, l.get(1)?)),
+        )?;
         let neuve = neuve(provisoire, |lieu| {
             let mut b = Self::ouvrir(lieu)?;
-            b.ecrire_reglages(&reglages)?;
+            b.ecrire(|tx| {
+                tx.execute(
+                    "UPDATE reglages SET taille_texte = ?, animations = ?",
+                    params![garde.0, garde.1],
+                )?;
+                Ok(())
+            })?;
             b.retenir("effacement", Some("à finir"))?;
             Ok(b)
         })

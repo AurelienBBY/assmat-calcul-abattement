@@ -42,6 +42,31 @@ impl Base {
         self.ecrire(|tx| reglages(tx, r))
     }
 
+    pub fn ecrire_employeur(&mut self, e: &Employeur) -> Resultat<()> {
+        self.ecrire(|tx| employeur(tx, e))
+    }
+
+    /// Remplace toute la liste. Les données des modules retirés de la liste restent.
+    pub fn ecrire_modules(&mut self, l: &[ModuleRegle]) -> Resultat<()> {
+        sans_doublon(l.iter().map(|m| &m.id))?;
+        self.ecrire(|tx| modules(tx, l))
+    }
+
+    /// Une valeur vide retire la donnée.
+    pub fn ecrire_donnee_module(&mut self, d: &DonneeModule) -> Resultat<()> {
+        self.ecrire(|tx| {
+            if d.valeur.est_vide() {
+                faire(
+                    tx,
+                    "DELETE FROM module_donnee WHERE module = ? AND cle = ?",
+                    params![d.module, d.cle],
+                )?;
+                return Ok(());
+            }
+            donnee_module(tx, d)
+        })
+    }
+
     pub fn ecrire_smic_ajoutes(&mut self, l: &[SmicAjoute]) -> Resultat<()> {
         self.ecrire(|tx| smic_ajoutes(tx, l))
     }
@@ -144,16 +169,26 @@ fn verifier_dossier(d: &Dossier) -> Resultat<()> {
     sans_doublon(d.absences.iter().map(|a| &a.id))?;
     sans_doublon(d.annees.iter().map(|a| a.annee))?;
     sans_doublon(d.mois.iter().map(|m| (m.annee, m.mois)))?;
+    sans_doublon(d.modules.iter().map(|m| &m.id))?;
+    sans_doublon(d.donnees_modules.iter().map(|x| (&x.module, &x.cle)))?;
+    if d.donnees_modules.iter().any(|x| x.valeur.est_vide()) {
+        return Err(Erreur::refusee("donnée de module vide"));
+    }
     Ok(())
 }
 
 fn poser(tx: &Transaction, d: &Dossier) -> Resultat<()> {
     // Les présences citent les enfants : les mois partent en premier.
-    for table in ["mois", "enfant", "absence", "annee"] {
+    for table in ["mois", "enfant", "absence", "annee", "module_donnee"] {
         faire(tx, &format!("DELETE FROM {table}"), [])?;
     }
     identite(tx, &d.prenom, &d.nom, &d.employeur)?;
+    employeur(tx, &d.fiche_employeur)?;
     reglages(tx, &d.reglages)?;
+    modules(tx, &d.modules)?;
+    for x in &d.donnees_modules {
+        donnee_module(tx, x)?;
+    }
     smic_ajoutes(tx, &d.smic_ajoutes)?;
     for e in &d.enfants {
         enfant(tx, e)?;
@@ -178,8 +213,41 @@ fn identite(
 ) -> Resultat<()> {
     faire(
         tx,
-        "INSERT OR REPLACE INTO assistante (id, prenom, nom, employeur) VALUES (1, ?, ?, ?)",
+        "UPDATE assistante SET prenom = ?, nom = ?, employeur = ?",
         params![prenom, nom, employeur],
+    )?;
+    Ok(())
+}
+
+fn employeur(tx: &Transaction, e: &Employeur) -> Resultat<()> {
+    faire(
+        tx,
+        "UPDATE assistante SET employeur_fiche = ?, employeur_type = ?, employeur_indemnites = ?",
+        params![e.fiche, e.type_, e.indemnites],
+    )?;
+    Ok(())
+}
+
+fn modules(tx: &Transaction, l: &[ModuleRegle]) -> Resultat<()> {
+    faire(tx, "DELETE FROM module", [])?;
+    for (rang, m) in (0i64..).zip(l) {
+        faire(
+            tx,
+            "INSERT INTO module (id, rang, actif, reglages) VALUES (?, ?, ?, ?)",
+            params![m.id, rang, m.actif, m.reglages],
+        )?;
+    }
+    Ok(())
+}
+
+/// Une donnée connue garde sa place.
+fn donnee_module(tx: &Transaction, d: &DonneeModule) -> Resultat<()> {
+    faire(
+        tx,
+        "INSERT INTO module_donnee (module, cle, rang, valeur, modifie_le)
+         VALUES (?1, ?2, (SELECT ifnull(max(rang) + 1, 0) FROM module_donnee), ?3, ?4)
+         ON CONFLICT (module, cle) DO UPDATE SET valeur = ?3, modifie_le = ?4",
+        params![d.module, d.cle, d.valeur, d.modifie_le],
     )?;
     Ok(())
 }
@@ -187,8 +255,8 @@ fn identite(
 fn reglages(tx: &Transaction, r: &Reglages) -> Resultat<()> {
     faire(
         tx,
-        "INSERT OR REPLACE INTO reglages (id, taille_texte, animations, vue_saisie, chercher_mises_a_jour) VALUES (1, ?, ?, ?, ?)",
-        params![r.taille_texte, r.animations, r.vue_saisie, r.chercher_mises_a_jour],
+        "INSERT OR REPLACE INTO reglages (id, taille_texte, animations, vue_saisie, declarant, enfants_max, chercher_mises_a_jour) VALUES (1, ?, ?, ?, ?, ?, ?)",
+        params![r.taille_texte, r.animations, r.vue_saisie, r.declarant, r.enfants_max, r.chercher_mises_a_jour],
     )?;
     Ok(())
 }

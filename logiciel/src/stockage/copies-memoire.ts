@@ -29,8 +29,8 @@ export function copiesMemoire(s: Stockage, horloge: () => Date = () => new Date(
   const cle = new Map<string, Contenu | Mauvais>(), ouvertes = new Map<string, Contenu>(), ecoutes = new Set<() => void>();
   let choix: string | null = "Copie.abbmat", derniere: CopieFaite | null = null, avant: string | null = null, numero = 0;
   const attendues: string[] = [], gardes = new Map<string, Contenu>();
-  /** Mêmes saisies et mêmes photos, réglages d'affichage à part. */
-  const empreinte = (c: Contenu): string => JSON.stringify([{ ...c.dossier, reglages: null }, c.photos.map((p) => [p.info, [...p.contenu.slice(0, 64)]])]);
+  /** Mêmes saisies et mêmes photos, affichage à part ; le déclarant et l'agrément sont des saisies. */
+  const empreinte = (c: Contenu): string => JSON.stringify([{ ...c.dossier, reglages: [c.dossier.reglages.declarant, c.dossier.reglages.enfantsMax] }, c.photos.map((p) => [p.info, [...p.contenu.slice(0, 64)]])]);
   const lire = async (): Promise<Contenu> => {
     const [dossier, base, reprises, infos] = [await s.lireDossier(), await s.lireBaseReprise(), await s.lirePhotosReprises(), await s.listerPhotos()], photos: Contenu["photos"][number][] = [];
     for (const info of infos) photos.push({ info, contenu: await s.lirePhoto(info.annee, info.mois, info.face) });
