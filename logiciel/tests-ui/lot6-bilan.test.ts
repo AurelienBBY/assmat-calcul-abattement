@@ -104,7 +104,7 @@ test("chaque manque mène au bon endroit", async () => {
   await mener("Compléter : mercredi 9 décembre", ["presences", "2026-12-09"]);
   await mener("Compléter : vendredi 18 décembre", ["presences", "2026-12-18"]);
   await p.getByText("Tom, départ manquant").waitFor();
-  await mener("Saisir : Net imposable", ["salaire", null]); await mener("Saisir : Indemnités", ["salaire", null]);
+  await mener("Saisir : Net imposable", ["salaire", null]); await mener("Saisir : IRF", ["salaire", null]);
   await bouton(p, "Ajouter : Fiche de présence").click(); await p.getByRole("dialog", { name: "Fiche de présence, décembre 2026" }).waitFor(); await p.keyboard.press("Escape"); assert.equal(await auFoyer(p), "Ajouter : Fiche de présence");
   // Plus de quatre jours : un seul bouton, vers le premier.
   await essai(p, "o.changer((m) => ({ ...m, jours: m.jours.slice(6) }))"); await mener("Ouvrir : Présences", ["presences", "2026-12-01"]);

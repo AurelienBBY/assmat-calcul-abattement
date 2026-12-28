@@ -23,7 +23,7 @@ const mois1a12 = (annee: number, mois: number) => { entier(annee, BORNES.annee);
 
 const verifierIdentite = (i: Identite) => { libelle(i.prenom); libelle(i.nom); libelle(i.employeur); };
 const verifierReglages = (r: Reglages) => { parmi(r.tailleTexte, ["normale", "grande", "tres-grande"]); identifiant(r.vueSaisie); booleen(r.animations); booleen(r.chercherMisesAJour); exiger(r.declarant === 1 || r.declarant === 2); siDonne(r.enfantsMax, (n) => entier(n, BORNES.enfantsMax)); };
-const verifierEmployeur = (e: Employeur) => { siDonne(e.fiche, identifiant); siDonne(e.type, (t) => parmi(t, ["collectivite", "parents"])); parmi(e.indemnites, ["a-part", "comprises"]); };
+const verifierEmployeur = (e: Employeur) => { siDonne(e.fiche, identifiant); siDonne(e.type, (t) => parmi(t, ["collectivite", "parents"])); parmi(e.indemnites, ["a-part", "comprises", "inconnu"]); };
 /** Vrai JSON, que l'écriture ne changera pas : ni nombre infini, ni `undefined`, ni objet d'une classe, ni demi-caractère. */
 function valeurJson(x: unknown, niveau = 0): void {
   exiger(niveau <= BORNES.jsonNiveaux);
@@ -78,6 +78,8 @@ export function stockageMemoire(depart: Dossier = dossierVide()): Stockage {
   const poser = <T>(l: readonly T[], x: T, id: (t: T) => string | number): T[] => { const i = l.findIndex((y) => id(y) === id(x)), n = [...l]; if (i < 0) n.push(copie(x)); else n[i] = copie(x); return n; };
   const ensemble: Stockage["ecrireEnsemble"] = async (l) => {
     let n = d;
+    if (l.employeur) { verifierEmployeur(l.employeur); n = { ...n, ficheEmployeur: copie(l.employeur) }; }
+    if (l.modules) { verifierModules(l.modules); n = { ...n, modules: copie(l.modules) }; }
     l.enfants?.forEach(verifierEnfant); l.absences?.forEach(verifierAbsence); l.annees?.forEach(verifierAnnee);
     const connus = new Set([...d.enfants, ...(l.enfants ?? [])].map((e) => e.id)); l.mois?.forEach((m) => verifierMois(m, connus));
     for (const e of l.enfants ?? []) n = { ...n, enfants: poser(n.enfants, e, (x) => x.id) };

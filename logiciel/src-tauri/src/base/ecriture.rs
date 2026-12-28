@@ -72,7 +72,16 @@ impl Base {
     }
 
     pub fn ecrire_ensemble(&mut self, l: &Ensemble) -> Resultat<()> {
+        if let Some(liste) = &l.modules {
+            sans_doublon(liste.iter().map(|m| &m.id))?;
+        }
         self.ecrire(|tx| {
+            if let Some(e) = &l.employeur {
+                employeur(tx, e)?;
+            }
+            if let Some(liste) = &l.modules {
+                modules(tx, liste)?;
+            }
             for e in &l.enfants {
                 enfant(tx, e)?;
             }

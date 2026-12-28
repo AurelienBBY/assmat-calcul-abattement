@@ -23,5 +23,5 @@ export default decrire({
   },
   mots: ["(3 SMIC)", "(4 SMIC)", "alaire majoré"],
   reglages: SANS_REGLAGE,
-  utilise: (d) => { const l = enfantsQuiComptent(d).filter((e) => e.salaireMajore.length); return l.length ? `${prenoms(l)} : période de salaire majoré` : null; }
+  utilise: (d) => { const l = enfantsQuiComptent(d).filter((e) => e.salaireMajore.length); return l.length ? `période de salaire majoré pour ${prenoms(l)}` : null; }
 });

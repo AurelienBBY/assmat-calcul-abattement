@@ -2,7 +2,7 @@
   const { nom, actif, decrit, onchange }: { nom: string; actif: boolean; /** Identifiant du texte qui dit pourquoi il est retenu. */ decrit?: string | undefined; onchange: (actif: boolean) => void } = $props();
 </script>
 
-<button type="button" role="switch" aria-checked={actif} aria-label={nom} aria-describedby={decrit} onclick={() => onchange(!actif)}><i aria-hidden="true"></i><span aria-hidden="true">{actif ? "Activé" : "Désactivé"}</span></button>
+<button type="button" role="switch" aria-checked={actif} aria-label={nom} aria-describedby={decrit} onclick={(e) => { if (e.detail < 2) onchange(!actif); }}><i aria-hidden="true"></i><span aria-hidden="true">{actif ? "Activé" : "Désactivé"}</span></button>
 
 <style>
   button{ display: inline-flex; align-items: center; gap: .55rem; min-height: var(--cible); padding: 0 .3rem; border: 0; border-radius: var(--r-rond); background: none; font-weight: 700; font-size: var(--t-petit); }

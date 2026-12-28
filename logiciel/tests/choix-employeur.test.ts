@@ -10,14 +10,14 @@ import { brouillonVide, lireTexte } from "../src/ui/ouverture/brouillon.ts";
 import { monterDossier, type DossierVersion1 } from "../src/core/versions.ts";
 import { D } from "./maquette.ts";
 
-test("réponses : la fiche décide de ce qu'elle sait ; « Je ne sais pas » vaut à part", () => {
+test("réponses : la fiche décide de ce qu'elle sait ; « Je ne sais pas » est gardé", () => {
   assert.deepEqual(employeurDe(SANS_REPONSE), { fiche: null, type: null, indemnites: "a-part" });
-  for (const f of FICHES) { const r = { choix: f.id, type: null, indemnites: "inconnu" } as const; assert.deepEqual(employeurDe(r), { fiche: f.id, type: f.type, indemnites: f.indemnites ?? "a-part" }); assert.equal(demandeIndemnites(r), f.indemnites === null); }
+  for (const f of FICHES) { const r = { choix: f.id, type: null, indemnites: "inconnu" } as const; assert.deepEqual(employeurDe(r), { fiche: f.id, type: f.type, indemnites: f.indemnites ?? "inconnu" }); assert.equal(demandeIndemnites(r), f.indemnites === null); }
   assert.deepEqual(employeurDe({ choix: AUTRE, type: "parents", indemnites: "comprises" }), { fiche: null, type: "parents", indemnites: "comprises" });
-  assert.equal(demandeIndemnites(SANS_REPONSE), false);
+  assert.equal(employeurDe({ choix: "parents", type: null, indemnites: null }).indemnites, "inconnu"); assert.equal(demandeIndemnites(SANS_REPONSE), false);
 });
 test("rouvrir la fenêtre sans rien toucher ne change rien", () => {
-  const l: Employeur[] = [{ fiche: null, type: null, indemnites: "a-part" }, { fiche: null, type: "parents", indemnites: "comprises" }, { fiche: "ccas-grenoble", type: "collectivite", indemnites: "comprises" }, { fiche: "parents", type: "parents", indemnites: "a-part" }];
+  const l: Employeur[] = [{ fiche: null, type: null, indemnites: "a-part" }, { fiche: null, type: "parents", indemnites: "comprises" }, { fiche: "ccas-grenoble", type: "collectivite", indemnites: "comprises" }, { fiche: "parents", type: "parents", indemnites: "a-part" }, { fiche: "parents", type: "parents", indemnites: "inconnu" }];
   for (const e of l) assert.deepEqual(employeurDe(reponseDe(e)), e);
 });
 test("mots de la fiche de paie : ceux de l'employeur, sinon les mots courants", () => {

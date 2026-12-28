@@ -23,5 +23,5 @@ export default decrire({
   },
   mots: ["Forfait des repas", "fournis par l'assistante maternelle", "ournis par les parents"],
   reglages: SANS_REGLAGE,
-  utilise: (d) => { const l = enfantsQuiComptent(d).filter((e) => e.repasFournis.length); return l.length ? `${prenoms(l)} : repas fournis par les parents` : null; }
+  utilise: (d) => { const l = enfantsQuiComptent(d).filter((e) => e.repasFournis.length); return l.length ? `repas fournis par les parents pour ${prenoms(l)}` : null; }
 });

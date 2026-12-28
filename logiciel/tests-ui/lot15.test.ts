@@ -71,10 +71,10 @@ test("changer d'employeur : effet annoncé, montants et modules intacts, « Annu
   const choisir = async (nom: RegExp): Promise<void> => { await p.getByRole("button", { name: "Changer d'employeur" }).click(); await p.getByRole("radio", { name: nom }).check(); };
   await choisir(/^Un ou plusieurs parents/); await p.getByText("Sans réponse, le logiciel fait comme si").waitFor(); await p.getByText("Déjà dans le net imposable", { exact: true }).click(); await p.getByRole("button", { name: "Continuer" }).click();
   for (const t of [/case 1AA, au lieu de 1AJ/, /ne sont plus demandées/, /L'année 2025 est déclarée/, "Aucun montant déjà saisi ne change."]) await boite(p).getByText(t).waitFor();
-  assert.deepEqual(await dossier(p), avant, "rien avant « Enregistrer »"); await boite(p).getByRole("button", { name: "Enregistrer" }).click(); await message(p).getByText("Employeur enregistré.").waitFor();
+  assert.deepEqual(await dossier(p), avant, "rien avant « Enregistrer »"); await boite(p).getByRole("checkbox", { name: "Les revoir juste après" }).uncheck(); await boite(p).getByRole("button", { name: "Enregistrer" }).click(); await message(p).getByText("Employeur enregistré.").waitFor();
   const apres = await dossier(p); assert.deepEqual(apres, { ...avant, ficheEmployeur: { fiche: "parents", type: "parents", indemnites: "comprises" } }); assert.equal(apres.employeur, "CCAS", "le nom écrit à la main reste");
   await message(p).getByRole("button", { name: "Annuler" }).click(); await message(p).getByText("Annulé.").waitFor(); assert.deepEqual(await dossier(p), avant);
-  await choisir(/^Autre/); await p.getByText("Des parents", { exact: true }).click(); await p.getByRole("button", { name: "Continuer" }).click(); await ici(p, (w) => { w.essai.pannes.push("ecrireModules"); }); await boite(p).getByRole("button", { name: "Enregistrer" }).click(); await p.getByRole("alert").getByText("Non enregistré").waitFor(); await p.close();
+  await choisir(/^Autre/); await p.getByText("Des parents", { exact: true }).click(); await p.getByRole("button", { name: "Continuer" }).click(); await ici(p, (w) => { w.essai.pannes.push("ecrireEnsemble"); }); await boite(p).getByRole("button", { name: "Enregistrer" }).click(); await p.getByRole("alert").getByText("Non enregistré").waitFor(); assert.deepEqual(await dossier(p), avant, "ni l'employeur ni les modules"); await p.close();
 });
 test("année déclarée : sa case ne suit ni le nouvel employeur ni le nouveau déclarant, celle des autres années si", async () => {
   const p = await ouvrir(), codes = async (annee: number): Promise<string> => { await p.evaluate((x) => { (window as unknown as F).etat.versAnnee(x, "declaration"); }, annee); await repos(p); return p.locator("#app main, #app .contenu").first().innerText(); };
@@ -107,7 +107,7 @@ test("première ouverture : employeur et modules repris après une fermeture, ac
   await clic("Retour"); await p.getByRole("radio", { name: /^CCAS de Grenoble/ }).check(); await clic("Continuer"); await p.getByText("Déjà cochés pour CCAS de Grenoble").waitFor(); assert.equal(await p.getByRole("checkbox", { name: /^Heures supplémentaires/ }).isChecked(), true); await p.getByRole("checkbox", { name: /^Fiches de présence/ }).uncheck();
   await p.reload(); await titre("Votre situation"); assert.deepEqual([await p.getByRole("checkbox", { name: /^Heures/ }).isChecked(), await p.getByRole("checkbox", { name: /^Fiches/ }).isChecked()], [true, false]); assert.deepEqual((await dossier(p)).modules, []);
   await clic("Continuer"); await clic("Passer cette étape"); await clic("Passer cette étape"); await p.getByRole("checkbox", { name: /^Jour par jour/ }).check(); assert.equal(await p.getByRole("checkbox", { name: /^Tableau/ }).isDisabled(), true); await clic("Continuer"); await titre("Vérification"); await clic("Terminer"); await message(p).getByText(/^Enregistré/).waitFor();
-  const d = await dossier(p); assert.deepEqual(d.ficheEmployeur, { fiche: "ccas-grenoble", type: "collectivite", indemnites: "a-part" }); assert.deepEqual([d.employeur, d.reglages.vueSaisie], ["CCAS de Grenoble", "jour"]); assert.deepEqual(await ici(p, (w) => w.etat.modules.actifs.map((m) => m.id).filter((x) => ["jour", "semaine", "heures-sup", "fiches"].includes(x)).sort()), ["heures-sup", "jour"]); await p.close();
+  const d = await dossier(p); assert.deepEqual(d.ficheEmployeur, { fiche: "ccas-grenoble", type: "collectivite", indemnites: "inconnu" }); assert.deepEqual([d.employeur, d.reglages.vueSaisie], ["CCAS de Grenoble", "jour"]); assert.deepEqual(await ici(p, (w) => w.etat.modules.actifs.map((m) => m.id).filter((x) => ["jour", "semaine", "heures-sup", "fiches"].includes(x)).sort()), ["heures-sup", "jour"]); await p.close();
 });
 
 for (const o of [{}, { sombre: true }, { force: true }, { largeur: 720, taille: "tres-grande" }, { largeur: 720, taille: "grande", sombre: true }] as Options[]) test(`contrastes, débordements et cibles : ${JSON.stringify(o)}`, async () => {
@@ -117,4 +117,50 @@ for (const o of [{}, { sombre: true }, { force: true }, { largeur: 720, taille: 
   await carte(p, "heures-sup").getByRole("button").first().click(); await voir("page de module"); await p.keyboard.press("Escape"); await p.locator("dialog[open]").waitFor({ state: "detached" });
   await ici(p, (w) => { w.etat.versParametres("personne"); }); await p.getByRole("button", { name: "Changer d'employeur" }).click(); await p.getByRole("radio", { name: /^Autre/ }).check(); await voir("employeur"); await p.getByRole("button", { name: "Continuer" }).click(); await voir("effet"); await p.keyboard.press("Escape"); await p.locator("dialog[open]").waitFor({ state: "detached" });
   await ici(p, (w) => { w.etat.versMois(2026, 12, "salaire"); }); await voir("salaire"); await p.close();
+});
+
+// --- Corrections du contrôle des écrans
+const poser = (p: Page, x: Partial<Dossier>): Promise<void> => p.evaluate((c) => { const { etat } = window as unknown as F; etat.dossier = { ...etat.dossier, ...c }; }, x);
+const annee = async (p: Page, n: number, partie: string): Promise<string> => { await p.evaluate(([a, b]) => { (window as unknown as F).etat.versAnnee(a, b); }, [n, partie] as const); await repos(p); return (await p.locator("#app main").innerText()).replace(/\s+/g, " "); };
+const rouverte = async (p: Page): Promise<Dossier["annees"]> => (await dossier(p)).annees.map((x) => (x.declaree ? { ...x, declaree: false, montantsDeclares: null, employeurDeclare: null, declarantDeclare: null } : x));
+
+test("indemnités comprises : la déclaration ne chiffre pas « sans abattement » et ne conseille rien", async () => {
+  const p = await ouvrir(), d = await dossier(p); await poser(p, { annees: await rouverte(p), ficheEmployeur: { fiche: "parents", type: "parents", indemnites: "comprises" }, mois: d.mois.map((m) => (m.annee === 2025 ? { ...m, indemnites: null } : m)) });
+  const t = await annee(p, 2025, "declaration"); assert.match(t, /Sans l'abattement Montant pas connu/); assert.match(t, /la part des indemnités.*fiches de paie/); assert.doesNotMatch(t, /le plus bas|Salaires seuls/); assert.match(t, /Avec l'abattement [\d  ]+ €/); await p.close();
+});
+test("employeur pas indiqué : la case n'est pas donnée pour certaine, un bouton y mène ; l'accueil parle de la case", async () => {
+  const p = await ouvrir(); await poser(p, { annees: await rouverte(p), ficheEmployeur: { fiche: null, type: null, indemnites: "a-part" }, employeur: "" });
+  assert.match(await annee(p, 2025, "declaration"), /Employeur pas indiqué/); await p.getByRole("button", { name: "Indiquer l'employeur" }).click(); await p.getByRole("button", { name: "Choisir l'employeur" }).waitFor();
+  await ici(p, (w) => { w.etat.aller("accueil"); }); await repos(p); const t = await p.locator("#app main").innerText(); assert.match(t, /Employeur/); assert.doesNotMatch(t, /documents imprimés/); await p.close();
+});
+test("« Je ne sais pas » : gardé, à vérifier dans les Paramètres et à l'étape Salaire", async () => {
+  const p = await ouvrir(); await ici(p, (w) => { w.etat.versParametres("personne"); }); await p.getByRole("button", { name: "Changer d'employeur" }).click(); await p.getByText("Je ne sais pas", { exact: true }).click(); await p.getByRole("button", { name: "Continuer" }).click(); await boite(p).getByRole("button", { name: "Enregistrer" }).click(); await message(p).getByText("Employeur enregistré.").waitFor();
+  assert.equal((await dossier(p)).ficheEmployeur.indemnites, "inconnu"); await p.getByText("Indemnités à vérifier").waitFor(); await ici(p, (w) => { w.etat.versMois(2026, 12, "salaire"); }); await p.getByText("À vérifier une fois.").waitFor(); assert.equal(await p.locator(".champs input").count(), 2);
+  await p.getByRole("button", { name: "Indiquer la réponse" }).click(); await p.getByRole("button", { name: "Changer d'employeur" }).waitFor(); await p.close();
+});
+test("changer d'employeur avec la règle de l'ancien : annoncé, et la règle se choisit juste après", async () => {
+  const p = await ouvrir(); await ici(p, (w) => { w.etat.versParametres("personne"); }); await p.getByRole("button", { name: "Changer d'employeur" }).click(); await p.getByRole("radio", { name: /^Un ou plusieurs/ }).check(); await p.getByRole("button", { name: "Continuer" }).click();
+  await boite(p).getByText("« Heures supplémentaires » garde les réglages de CCAS de Grenoble.").waitFor(); assert.equal(await boite(p).getByRole("checkbox", { name: "Les revoir juste après" }).isChecked(), true); await boite(p).getByRole("button", { name: "Enregistrer" }).click();
+  await p.locator("[data-un-module=heures-sup]").getByText("Ma règle", { exact: true }).waitFor(); await p.close();
+});
+test("double clic : la page d'un module reste ouverte, un interrupteur ne revient pas", async () => {
+  const p = await bibliotheque(); await p.setViewportSize({ width: 1280, height: 860 });
+  for (const quoi of [carte(p, "jour").getByRole("button").first(), carte(p, "fiches").getByRole("button").first()]) { await quoi.dblclick({ position: { x: 5, y: 40 } }); await p.waitForTimeout(700); assert.equal(await p.locator("dialog[open]").count(), 1); await p.keyboard.press("Escape"); await p.locator("dialog[open]").waitFor({ state: "detached" }); }
+  await carte(p, "heures-sup").getByRole("switch").dblclick(); await p.waitForTimeout(600); assert.equal(await ici(p, (w) => w.etat.modules.actif("heures-sup")), false);
+  await ici(p, (w) => { w.etat.versMois(2026, 12, "bilan"); }); await p.getByRole("button", { name: "Aide : Fiches de présence" }).dblclick(); await p.waitForTimeout(700); assert.equal(await p.locator("dialog[open]").count(), 1); await p.close();
+});
+test("vue éteinte depuis son « ? » : le clavier n'est pas perdu à la fermeture", async () => {
+  const p = await ouvrir(); await ici(p, (w) => { w.etat.versMois(2026, 12, "presences"); }); await p.getByRole("button", { name: "Aide : Semaine par semaine" }).click(); await boite(p).getByRole("switch").click(); await p.keyboard.press("Escape"); await p.locator("dialog[open]").waitFor({ state: "detached" }); await p.waitForTimeout(100);
+  assert.notEqual(await p.evaluate(() => document.activeElement?.tagName), "BODY"); await p.close();
+});
+test("première ouverture : accueil ponctuel dit seulement s'il est coché ; la première vue choisie s'ouvre, et c'est dit", async () => {
+  const p = await premiere(a), clic = async (n: string | RegExp): Promise<void> => { await souffler(p); await p.getByRole("button", { name: n, exact: typeof n === "string" }).click(); };
+  await clic(/^Commencer/); await p.getByLabel("Prénom").fill("Zoé"); await clic("Continuer"); await clic("Continuer"); await clic("Continuer"); assert.equal(await p.getByText(/s'ajoute dans le mois concerné/).count(), 0); await clic("Retour"); await p.getByRole("checkbox", { name: /^Accueil ponctuel/ }).check(); await clic("Continuer"); await p.getByText(/s'ajoute dans le mois concerné/).waitFor();
+  await clic("Continuer"); await clic("Continuer"); await p.getByRole("checkbox", { name: /^Semaine/ }).check(); await p.getByRole("checkbox", { name: /^Jour par jour/ }).check(); await p.getByText("La saisie s'ouvrira avec « Semaine par semaine ».").waitFor(); await clic("Continuer"); await clic("Terminer"); await message(p).waitFor(); assert.equal((await dossier(p)).reglages.vueSaisie, "semaine"); await p.close();
+});
+test("bilan : les mots de l'employeur ; heures éteintes : la déclaration n'en parle plus ; exemple du week-end avec un samedi", async () => {
+  const p = await ouvrir(); await ici(p, (w) => { w.etat.versMois(2026, 12, "bilan"); }); await repos(p); const t = await p.locator("#app main").innerText(); assert.match(t, /Net imposable et IRF/); assert.doesNotMatch(t, /Indemnités/);
+  await ici(p, (w) => w.etat.modules.desactiver("heures-sup")); assert.doesNotMatch(await annee(p, 2025, "declaration"), /compte des heures/);
+  await ici(p, (w) => { w.etat.versParametres("modules"); }); await carte(p, "week-end").getByRole("button").first().click(); await boite(p).getByRole("button", { name: "Voir avec l'exemple" }).click(); await p.locator(".scene").getByText("Tom").first().waitFor();
+  assert.ok(await p.locator(".scene input").evaluateAll((l) => (l as HTMLInputElement[]).some((e) => /samedi/.test(e.getAttribute("aria-label") ?? "") && e.value !== ""))); await p.close();
 });

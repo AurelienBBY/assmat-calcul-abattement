@@ -1,5 +1,5 @@
 /** Activer et désactiver, avec les mêmes phrases partout. */
-import type { Famille, Module } from "../../modules/contrat.ts";
+import type { Module } from "../../modules/contrat.ts";
 import { ecransDe } from "../../modules/registre.ts";
 import type { Etat } from "../etat.svelte.ts";
 
@@ -8,7 +8,7 @@ export async function basculer(etat: Etat, m: Module, actif: boolean): Promise<v
   if (!(await etat.modules.desactiver(m.id))) return; // la raison est déjà affichée
   etat.message = { texte: `${m.nom} : désactivé. Rien n'est effacé.`, action: { texte: "Annuler", faire: () => { void etat.modules.activer(m.id); } } };
 }
-export const phraseEffet = (f: Famille): string => (f === "situation" ? "Change la déclaration" : "Aucun effet sur la déclaration");
+export const phraseEffet = (m: Module): string => m.presentation.effet?.court ?? (m.famille === "situation" ? "Change la déclaration" : "Aucun effet sur la déclaration");
 /** « 3 samedis saisis en 2026 » devient une phrase. */
 export const phraseUtilise = (raison: string): string => `Déjà utilisé : ${raison.replace(/\.$/, "")}.`;
 

@@ -231,7 +231,7 @@ choix!(MotifAbsence { Conges = "conges", Arret = "arret", Formation = "formation
 choix!(RegleSmic { Janvier = "janvier", Jour = "jour" });
 choix!(TailleTexte { Normale = "normale", Grande = "grande", TresGrande = "tres-grande" });
 choix!(TypeEmployeur { Collectivite = "collectivite", Parents = "parents" });
-choix!(IndemnitesEmployeur { APart = "a-part", Comprises = "comprises" });
+choix!(IndemnitesEmployeur { APart = "a-part", Comprises = "comprises", Inconnu = "inconnu" });
 choix!(Face { Recto = "recto", Verso = "verso" });
 choix!(EtatPhoto { Attendue = "attendue", Reprise = "reprise", Ecartee = "ecartee" });
 choix!(TypePhoto { Jpeg = "image/jpeg", Png = "image/png" });
@@ -592,6 +592,9 @@ pub struct Ensemble {
     pub absences: Vec<AbsencePrevue>,
     pub annees: Vec<Annee>,
     pub mois: Vec<Mois>,
+    pub employeur: Option<Employeur>,
+    /// Donnée, elle remplace toute la liste.
+    pub modules: Option<Vec<ModuleRegle>>,
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]

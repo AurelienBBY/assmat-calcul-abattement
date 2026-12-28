@@ -56,7 +56,7 @@
   <Carte titre={`Déclaration ${annee + 1}, revenus de ${annee}`}>
     {#snippet actions()}{#if b.declaree}<Etiquette etat="declare" />{:else if !pret}<Etiquette etat="info" texte={finie ? "Pas encore prête" : "Année en cours"} />{/if}{/snippet}
     {#if b.declaree}<p>La déclaration est faite. Les montants gardés ce jour-là ne changent plus.</p>
-    {:else if pret}<p>Les 12 mois sont clôturés. {avec ? "Avec l'abattement, le montant imposable est le plus bas." : "Cette année, déclarer sans l'abattement donne le montant imposable le plus bas."} Les montants viennent des saisies : ils se vérifient avant d'être reportés.</p>
+    {:else if pret}<p>Les 12 mois sont clôturés. {b.sansInconnu ? "Les montants sont calculés avec l'abattement." : avec ? "Avec l'abattement, le montant imposable est le plus bas." : "Cette année, déclarer sans l'abattement donne le montant imposable le plus bas."} Les montants viennent des saisies : ils se vérifient avant d'être reportés.</p>
     {:else}
       <BarreAnnee {annee} mois={barre(lignes(etat, annee))} />
       <p>{pluriel(n, "mois clôturé", "mois clôturés")} sur 12. {finie ? "Les montants à reporter s'afficheront quand rien ne manquera plus." : `Rien à déclarer pour l'instant : la déclaration se fait une seule fois, au printemps ${annee + 1}.`}</p>
@@ -84,6 +84,10 @@
     {#if smics}
       <div class="smics"><div><h3>SMIC utilisés en {annee}</h3><SmicsUtilises {etat} {annee} /><p class="petit doux">À comparer d'un coup d'œil : le SMIC a-t-il changé à une autre date ?</p></div><Bouton onclick={() => etat.versParametres("smic")}>Ajouter un SMIC</Bouton></div>
     {/if}
+    {#if d && pret && report.employeur === null}
+      <div class="avis"><p><b>Employeur pas indiqué.</b> La case {d.cases.revenu.case} vaut pour une crèche, une mairie ou une association. Pour des parents, ce serait la case {report.declarant === 2 ? "1BA" : "1AA"}.</p>
+        <div><Bouton onclick={() => etat.versParametres("personne")}>Indiquer l'employeur</Bouton></div></div>
+    {/if}
     {#if d && pret}<Cases {etat} {b} {d} />{/if}
   </Carte>
 
@@ -92,18 +96,19 @@
   {#if d && (pret || n > 0)}
     <Carte titre={pret ? "Avec ou sans l'abattement" : "Avec ou sans l'abattement, provisoire"}>
       <div class="deux">
-        {#each [{ nom: "Avec l'abattement", v: d.avec.resteImposable, bas: avec, texte: "Salaires et indemnités, moins l'abattement." }, { nom: "Sans l'abattement", v: d.sans.resteImposable, bas: !avec, texte: "Salaires seuls : les indemnités ne se déclarent pas." }] as c (c.nom)}
-          <div class={["regime", { bas: c.bas }]}><h3>{c.nom}</h3><b class="nombre">{euros(c.v)}</b><small>{c.texte}</small>{#if c.bas && d.avec.resteImposable !== d.sans.resteImposable}<small class="choix">Montant imposable le plus bas</small>{/if}</div>
+        {#each [{ nom: "Avec l'abattement", v: d.avec.resteImposable, bas: avec, texte: "Salaires et indemnités, moins l'abattement." }, { nom: "Sans l'abattement", v: d.sans?.resteImposable ?? null, bas: !avec, texte: d.sans ? "Salaires seuls : les indemnités ne se déclarent pas." : "Les indemnités seraient à retirer du net imposable." }] as c (c.nom)}
+          <div class={["regime", { bas: c.bas && d.sans }]}><h3>{c.nom}</h3>{#if c.v === null}<b class="inconnu">Montant pas connu</b>{:else}<b class="nombre">{euros(c.v)}</b>{/if}<small>{c.texte}</small>{#if d.sans && c.bas && d.avec.resteImposable !== d.sans.resteImposable}<small class="choix">Montant imposable le plus bas</small>{/if}</div>
         {/each}
       </div>
-      <p class="petit doux">Le choix se fait chaque année. {pret ? "Les montants à reporter correspondent au plus bas des deux." : "Il se décide une fois l'année complète."}</p>
+      {#if d.sans}<p class="petit doux">Le choix se fait chaque année. {pret ? "Les montants à reporter correspondent au plus bas des deux." : "Il se décide une fois l'année complète."}</p>
+      {:else}<p>Pour comparer, il faut la part des indemnités comprise dans le net imposable. Elle est écrite sur les fiches de paie. Sans elle, le logiciel ne peut pas dire quel choix est le meilleur : les montants à reporter sont ceux avec l'abattement.</p>{/if}
     </Carte>
   {/if}
 
   {#if pret}
     <Carte titre="Heures supplémentaires exonérées">
       <p>Si la fiche de paie de décembre montre un cumul d'heures supplémentaires exonérées, son montant se déclare à part, case <b>{report.declarant === 2 ? "1HH" : "1GH"}</b>. Vérifier qu'il est prérempli, et qu'il n'est pas compté aussi dans la case {d?.cases.revenu.case ?? "1AJ"}.</p>
-      <p class="petit doux">Ce logiciel compte des heures, pour information. Il ne connaît pas le montant payé : il se lit sur la fiche de paie.</p>
+      <p class="petit doux">Ce logiciel ne connaît pas ce montant : il se lit sur la fiche de paie.</p>
     </Carte>
     <Carte titre={b.declaree ? "Corriger une année déclarée" : "Une fois la déclaration envoyée"}>
       {#if b.declaree}
@@ -146,6 +151,7 @@
   .part { display: grid; align-content: start; gap: .15rem; height: 100%; padding: .95rem 1.05rem; border: 0 solid; border-radius: var(--r-moyen); background: var(--surface-2); }
   .part > span { font-weight: 700; }
   .part > b, .regime > b { font-size: 1.7rem; line-height: 1.2; }
+  .regime > .inconnu { font-size: 1.2rem; }
   .abattement { background: var(--encre); color: var(--sur-encre); }
   .reste { background: var(--ok-fond); }
   small { font-size: var(--t-petit); }

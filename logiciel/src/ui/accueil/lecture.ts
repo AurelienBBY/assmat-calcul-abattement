@@ -1,4 +1,5 @@
 /** L'accueil : une seule tâche, une phrase, des points. Tout vient de `src/core` ; ici, seulement le choix des mots. */
+import { indemnitesDans } from "../../employeurs/choix.ts";
 import type { Accueil, MoisAFinir } from "../../core/accueil.ts";
 import { estDeclaree, vivants } from "../../core/contexte.ts";
 import { cleMois } from "../../core/modele.ts";
@@ -16,11 +17,11 @@ export function anneesATrous(etat: Etat): { readonly annee: number; readonly moi
 
 export interface EtapeTache { readonly cle: CleEtape; readonly nom: string; readonly detail: string; readonly faite: boolean }
 /** `parSemaine` : les présences peuvent se relire semaine par semaine. */
-export function etapesDe(m: MoisAFinir, parSemaine: boolean): EtapeTache[] {
+export function etapesDe(m: MoisAFinir, parSemaine: boolean, indemnites = "indemnités"): EtapeTache[] {
   const vide = m.vide && !m.presencesValidees, montants = Number(!m.netImposableSaisi) + Number(!m.indemnitesSaisies);
   return [
     { cle: "presences", nom: "Présences", faite: m.presencesValidees, detail: m.presencesValidees ? "validées" : vide ? "rien n'est noté" : m.joursACompleter ? `${pluriel(m.joursACompleter, "jour")} à compléter` : parSemaine && m.semainesRelues ? `${pluriel(m.semainesRelues, "semaine relue", "semaines relues")} sur ${m.semaines}` : "à relire" },
-    { cle: "salaire", nom: "Salaire", faite: !montants, detail: !montants ? "saisi" : montants === 2 ? "deux montants à saisir" : m.netImposableSaisi ? "indemnités à saisir" : "net imposable à saisir" },
+    { cle: "salaire", nom: "Salaire", faite: !montants, detail: !montants ? "saisi" : montants === 2 ? "deux montants à saisir" : m.netImposableSaisi ? `${indemnites} à saisir` : "net imposable à saisir" },
     { cle: "bilan", nom: "Bilan", faite: false, detail: "mois à clôturer" }
   ];
 }
@@ -33,7 +34,7 @@ export type Tache =
   | { readonly type: "rien"; readonly prochain: number };
 export function tacheDe(etat: Etat, a: Accueil): Tache {
   const premier = a.moisAFinir[0];
-  if (premier) return { type: "mois", mois: premier, etapes: etapesDe(premier, etat.modules.parSemaine) };
+  if (premier) return { type: "mois", mois: premier, etapes: etapesDe(premier, etat.modules.parSemaine, indemnitesDans(etat.dossier.ficheEmployeur)) };
   if (a.anneeADeclarer !== null) return { type: "declarer", annee: a.anneeADeclarer };
   if (a.anneeAVerifier !== null) return { type: "verifier", annee: a.anneeAVerifier };
   // L'année dernière seulement : une année plus ancienne reste un simple point à traiter.
@@ -71,7 +72,7 @@ export function pointsDe(etat: Etat, a: Accueil, tache: Tache): { readonly aFair
   for (const x of new Set([...manquant, ...(a.resume.smicAVerifier ? [a.resume.annee] : []), ...(smicAVerifier(reglages(etat, an), b) && !estDeclaree(etat.dossier.annees, an) ? [an] : [])]))
     aFaire.push({ cle: `smic-${x}`, titre: `SMIC ${x} ${manquant.includes(x) ? "à ajouter" : "à vérifier"}`, detail: manquant.includes(x) ? "Il manque : l'abattement n'est pas calculé" : "Le dernier montant connu sert en attendant", bouton: "Vérifier", aller: () => etat.versParametres("smic") });
   if (a.resume.repasAVerifier) { const x = a.resume.annee; aFaire.push({ cle: `repas-${x}`, titre: `Forfait repas ${x} à vérifier`, detail: "Le dernier forfait connu sert en attendant", bouton: "Vérifier", aller: () => etat.versParametres("repas") }); }
-  const manque = [etat.dossier.prenom ? "" : "Prénom", etat.dossier.nom ? "" : "Nom", etat.dossier.employeur ? "" : "Employeur"].filter(Boolean);
-  if (manque.length) facultatifs.push({ cle: "identite", titre: majuscule(manque.join(" et ").toLowerCase()), detail: "Pour les documents imprimés", bouton: "Indiquer", aller: () => etat.versParametres("personne") });
+  const sansType = etat.dossier.ficheEmployeur.type === null, manque = [etat.dossier.prenom ? "" : "Prénom", etat.dossier.nom ? "" : "Nom", etat.dossier.employeur && !sansType ? "" : "Employeur"].filter(Boolean);
+  if (manque.length) facultatifs.push({ cle: "identite", titre: majuscule(manque.join(" et ").toLowerCase()), detail: sansType ? "L'employeur donne la case de la déclaration" : "Pour compléter les informations", bouton: "Indiquer", aller: () => etat.versParametres("personne") });
   return { aFaire, facultatifs: [...facultatifs, ...etat.modules.points] };
 }

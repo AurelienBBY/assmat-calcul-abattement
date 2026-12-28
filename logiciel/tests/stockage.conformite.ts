@@ -51,7 +51,7 @@ export function dossierInvente(graine: number, taille: { annees: number; joursPa
     absences: liste(4, (i): AbsencePrevue => ({ id: `absence-${(i * 7 + 3) % 10}` as Id, du: date(), au: date(), motif: parmi(["conges", "arret", "formation", "rtt", "autre"]), ...suivi() })),
     smicAjoutes: liste(3, () => ({ du: date(), montant: entier(1, 1500) as Centimes })),
     reglages: { tailleTexte: parmi(["normale", "grande", "tres-grande"]), animations: r() < .5, vueSaisie: parmi(["semaine", "tableau", "jour", "une-autre-vue"]), declarant: parmi([1, 2]), enfantsMax: parfois(() => entier(1, 12)), chercherMisesAJour: r() < .5 },
-    ficheEmployeur: { fiche: parfois(() => parmi(["ccas-grenoble", "employeur-inconnu"])), type: parfois(() => parmi(["collectivite", "parents"])), indemnites: parmi(["a-part", "comprises"]) },
+    ficheEmployeur: { fiche: parfois(() => parmi(["ccas-grenoble", "employeur-inconnu"])), type: parfois(() => parmi(["collectivite", "parents"])), indemnites: parmi(["a-part", "comprises", "inconnu"]) },
     modules: ["zoo", "week-end", "module-inconnu", "é 1"].filter(() => r() < .6).map((id) => ({ id, actif: r() < .5, reglages: parfois(json, .3) })),
     donneesModules: ["zoo", "module-inconnu"].flatMap((module) => ["z", "2026-01", "a b"].filter(() => r() < .5).map((cle) => ({ module, cle, valeur: json() ?? false, modifieLe: LE })))
   };
@@ -159,6 +159,12 @@ export const EXIGENCES: readonly { readonly nom: string; readonly verifier: (s: 
     const attendu = { ...dossierVide(), enfants: d.enfants, absences: d.absences, annees: d.annees, mois: d.mois };
     assert.deepEqual(await s.lireDossier(), attendu); await s.ecrireEnsemble({}); await s.ecrireEnsemble({ mois: [] }); assert.deepEqual(await s.lireDossier(), attendu);
     const e = premier(d.enfants); await s.ecrireEnsemble({ enfants: [{ ...e, prenom: "1" }, { ...e, prenom: "2" }] }); assert.equal((await s.lireDossier()).enfants[0]?.prenom, "2", "la dernière écriture l'emporte");
+  } },
+  { nom: "employeur et modules en une seule écriture : les deux, ou aucun", verifier: async (s) => {
+    const d = dossierInvente(55), employeur = { fiche: "parents", type: "parents", indemnites: "inconnu" } as const, modules = [{ id: "a", actif: true, reglages: { regle: "x" } }, { id: "b", actif: false, reglages: null }];
+    await s.remplacerDossier(d); await s.ecrireEnsemble({ employeur, modules }); const apres = { ...d, ficheEmployeur: employeur, modules }; assert.deepEqual(await s.lireDossier(), apres);
+    await refuse(s.ecrireEnsemble({ employeur: { fiche: null, type: null, indemnites: "a-part" }, modules: [modules[0]!, modules[0]!] }), "autre"); await refuse(s.ecrireEnsemble({ modules: [], employeur: { ...employeur, fiche: "" } }), "autre"); assert.deepEqual(await s.lireDossier(), apres);
+    await s.ecrireEnsemble({ modules: [] }); assert.deepEqual(await s.lireDossier(), { ...apres, modules: [] });
   } },
 
   { nom: "photos : écrire, relire, remplacer, lister, supprimer", verifier: async (s) => {

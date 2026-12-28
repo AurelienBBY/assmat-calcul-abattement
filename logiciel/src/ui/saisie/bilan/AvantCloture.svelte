@@ -1,6 +1,7 @@
 <script lang="ts">
   /** Ce qui manque encore, avec un bouton qui y mène, puis la clôture. */
   import type { PointHoraire } from "../../../core/controles.ts";
+  import { motsPaie } from "../../../employeurs/choix.ts";
   import { accueilsRestants, cloturer, manquePourCloturer, type Point } from "../../../core/mois.ts";
   import type { DateIso } from "../../../core/types.ts";
   import { Bouton, Carte, Icone } from "../../composants/index.ts";
@@ -37,7 +38,7 @@
       }
     }
     if (!l.length) l.push({ cle: "presences", ton: "fait", titre: "Présences", detail: "validées" });
-    for (const [champ, titre] of [["netImposable", "Net imposable"], ["indemnites", "Indemnités"]] as const) {
+    for (const [champ, titre] of [["netImposable", "Net imposable"], ["indemnites", motsPaie(ouvert.etat.dossier.ficheEmployeur).indemnites.nom]] as const) {
       const v = ouvert.mois[champ], habituel = inhabituel(ouvert, champ), demande = a(champ === "netImposable" ? "net-imposable" : "indemnites");
       if (v === null && !demande) l.push({ cle: champ, ton: "fait", titre, detail: "comprises dans le net imposable" });
       else if (v === null) l.push({ cle: champ, ton: "manque", titre, detail: champ === "indemnites" ? "à saisir, 0 s'il n'y en a pas" : "à saisir", bouton: "Saisir", aller: salaire });

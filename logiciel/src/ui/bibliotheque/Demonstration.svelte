@@ -13,8 +13,8 @@
   import { dossierMontre } from "./demonstration.ts";
   const { m, ecran, jour }: { m: Module; ecran: Capture; jour: Date } = $props();
   const { exemple, pret } = untrack(() => {
-    const vrai = new Etat(stockageMemoire(), () => jour), e = new Etat(stockageMemoire(dossierMontre(m.id, ecran.vue ?? "tableau", vrai.contexte.aujourdhui)), () => jour), etape = ecran.etape ?? "presences";
-    return { exemple: e, pret: e.ouvrir().then(() => { e.aller(ecran.page); if (ecran.page === "saisie") e.versMois(e.saisie.annee, e.saisie.numero, etape); }) };
+    const vrai = new Etat(stockageMemoire(), () => jour), e = new Etat(stockageMemoire(dossierMontre(m.id, ecran, vrai.contexte.aujourdhui)), () => jour), etape = ecran.etape ?? "presences";
+    return { exemple: e, pret: e.ouvrir().then(() => { e.aller(ecran.page); if (ecran.page === "saisie") e.versMois(e.saisie.annee, ecran.mois ?? e.saisie.numero, etape); }) };
   });
 </script>
 

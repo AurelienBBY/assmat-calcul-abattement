@@ -11,8 +11,8 @@ export interface ReponseEmployeur {
   readonly choix: string | null;
   /** Demandé seulement pour `AUTRE`. */
   readonly type: Employeur["type"];
-  /** « inconnu » : « Je ne sais pas ». Compté à part, et l'écran le dit. */
-  readonly indemnites: Employeur["indemnites"] | "inconnu" | null;
+  /** « inconnu » : « Je ne sais pas ». Compté comme à part, et l'écran le dit. */
+  readonly indemnites: Employeur["indemnites"] | null;
 }
 export const SANS_REPONSE: ReponseEmployeur = { choix: null, type: null, indemnites: null };
 export const reponseDe = (e: Employeur): ReponseEmployeur => ({ choix: e.fiche ?? (e.type === null ? null : AUTRE), type: e.type, indemnites: e.fiche === null && e.type === null ? null : e.indemnites });
@@ -21,11 +21,13 @@ export const reponseDe = (e: Employeur): ReponseEmployeur => ({ choix: e.fiche ?
 export const demandeIndemnites = (r: ReponseEmployeur): boolean => r.choix !== null && (ficheDe(r.choix)?.indemnites ?? null) === null;
 export function employeurDe(r: ReponseEmployeur): Employeur {
   const f = ficheDe(r.choix), dit = f?.indemnites ?? r.indemnites;
-  return { fiche: f?.id ?? null, type: f ? f.type : r.choix === AUTRE ? r.type : null, indemnites: dit === "comprises" ? "comprises" : "a-part" };
+  return { fiche: f?.id ?? null, type: f ? f.type : r.choix === AUTRE ? r.type : null, indemnites: r.choix === null ? "a-part" : dit ?? "inconnu" };
 }
 /** Mots de la fiche de paie de cet employeur. */
 export const motsPaie = (e: Employeur): FicheEmployeur["lignes"] => ficheDe(e.fiche)?.lignes ?? lignes;
 
+/** Le même mot, au milieu d'une phrase : « indemnités », « IRF ». */
+export const indemnitesDans = (e: Employeur): string => { const n = motsPaie(e).indemnites.nom; return n === n.toUpperCase() ? n : n.charAt(0).toLowerCase() + n.slice(1); };
 /** Modules que la fiche propose, parmi ceux de cette version, et qui ne sont pas encore actifs. */
 export const modulesProposes = (fiche: string | null, connus: readonly string[], actifs: readonly string[]): string[] => (ficheDe(fiche)?.modules ?? []).map((m) => m.id).filter((id) => connus.includes(id) && !actifs.includes(id));
 /** Les active, avec les réglages de la fiche ; des réglages déjà faits par la personne passent avant. */

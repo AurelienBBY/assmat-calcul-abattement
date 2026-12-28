@@ -4,7 +4,7 @@
 -- Fiche de src/employeurs d'où viennent les réponses, puis les réponses elles-mêmes. NULL : pas encore répondu.
 ALTER TABLE assistante ADD COLUMN employeur_fiche TEXT CHECK (length(employeur_fiche) BETWEEN 1 AND 100);
 ALTER TABLE assistante ADD COLUMN employeur_type TEXT CHECK (employeur_type IN ('collectivite', 'parents'));
-ALTER TABLE assistante ADD COLUMN employeur_indemnites TEXT NOT NULL DEFAULT 'a-part' CHECK (employeur_indemnites IN ('a-part', 'comprises'));
+ALTER TABLE assistante ADD COLUMN employeur_indemnites TEXT NOT NULL DEFAULT 'a-part' CHECK (employeur_indemnites IN ('a-part', 'comprises', 'inconnu'));
 
 -- Employeur et déclarant au moment de la déclaration : la case reportée ne change plus. Avant, seuls un organisme et la première place étaient notés.
 ALTER TABLE annee ADD COLUMN declare_employeur TEXT CHECK (declare_employeur IN ('collectivite', 'parents'));
