@@ -44,6 +44,9 @@ export interface Capture {
   readonly mois?: number;
 }
 
+/** Question de l'aide. Affichée seulement quand le module est actif. */
+export interface Question { readonly question: string; readonly reponse: readonly string[]; /** Autres mots pour la retrouver : « vacances maladie ». */ readonly mots?: string }
+
 /** Ce que dit la page du module, dans la bibliothèque. Tout est obligatoire : sans explication, un module est refusé par les essais. */
 export interface Presentation {
   /** Fond de sa carte et de son pictogramme : « #ffc93c ». Clair, le texte noir s'y lit. */
@@ -74,6 +77,7 @@ export interface Module<R extends Json = Json> {
   readonly presentation: Presentation;
   /** Textes que lui seul affiche, tels qu'ils sont écrits à l'écran. Un essai vérifie qu'aucun ne reste quand il est éteint. */
   readonly mots: readonly string[];
+  readonly aide?: readonly Question[];
   /** `lire` accepte n'importe quoi (ancienne version, fichier modifié) et rend toujours des réglages valables. */
   readonly reglages: { readonly depart: R; readonly lire: (x: Json) => R };
   /** Situation : phrase qui dit où elle sert déjà (« 3 samedis saisis en 2026 »), ou null. Tant qu'elle sert, elle reste active. */

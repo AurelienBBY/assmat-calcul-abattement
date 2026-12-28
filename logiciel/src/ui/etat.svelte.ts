@@ -5,6 +5,8 @@ import { estExemple } from "../exemple/exemple.ts";
 import type { Contexte } from "../core/contexte.ts";
 import { ErreurStockage, type Face, type InfoPhoto, type Stockage } from "../stockage/contrat.ts";
 import type { Copies } from "../stockage/copies.ts";
+import type { Documents } from "../stockage/documents.ts";
+import type { MisesAJour } from "../stockage/mises-a-jour.ts";
 import type { Page } from "./affichage.ts";
 import { Modules } from "./modules/modules.svelte.ts";
 import { MoisOuvert } from "./saisie/ouvert.svelte.ts";
@@ -40,10 +42,13 @@ export class Etat {
   readonly modules = new Modules(this);
 
   /** `horloge` : fixée par les essais seulement. */
-  constructor(stockage: Stockage, horloge: () => Date = () => new Date(), copies: Copies | null = null) { this.copies = copies; this.#stockage = stockage; this.#horloge = horloge; this.instant = horloge(); }
+  constructor(stockage: Stockage, horloge: () => Date = () => new Date(), copies: Copies | null = null, outils: { readonly documents?: Documents | null; readonly misesAJour?: MisesAJour | null } = {}) { this.copies = copies; this.documents = outils.documents ?? null; this.misesAJour = outils.misesAJour ?? null; this.#stockage = stockage; this.#horloge = horloge; this.instant = horloge(); }
 
   /** Copies de sauvegarde ; null hors du logiciel, tant qu'aucune réalisation n'est fournie. */
   readonly copies: Copies | null;
+  /** Enregistrer ou imprimer un document ; null : pas possible ici. */
+  readonly documents: Documents | null;
+  readonly misesAJour: MisesAJour | null;
   /** Page Années : ce qui est ouvert. `annee` 0 : la plus utile. */
   annees = $state.raw<{ readonly annee: number; readonly partie: PartieAnnee }>({ annee: 0, partie: "mois" });
   /** Partie des Paramètres à déplier et à montrer en arrivant. */
@@ -51,7 +56,12 @@ export class Etat {
   /** Saisie ouverte depuis une autre page : le bouton de retour y ramène. */
   retour = $state<"annees" | "accueil" | null>(null);
   /** Fenêtres ouvertes depuis plusieurs pages ; « module:… » : celle d'un module. */
-  fenetre = $state<"sauvegarde" | "affichage" | "aide" | `module:${string}` | null>(null);
+  fenetre = $state<"sauvegarde" | "affichage" | "aide" | "documents" | `module:${string}` | null>(null);
+
+  /** Document à montrer dans l'aperçu. `mois` null : pas de choix « mois ». */
+  document = $state.raw<{ readonly genre: "mois" | "annee" | "dossier"; readonly annee: number; readonly mois: number | null } | null>(null);
+  /** Ouvre l'aperçu d'un document, d'où il s'imprime ou s'enregistre. */
+  voirDocument(genre: "mois" | "annee" | "dossier", annee: number, mois: number | null = null): void { this.document = { genre, annee, mois }; this.fenetre = "documents"; }
 
   // --- Navigation. Une fois `peutQuitter()` demandé, seuls moyens de changer de page depuis un écran.
   // Tant que rien n'est saisi, seule la première ouverture s'affiche : aucun détour n'ouvre une page.

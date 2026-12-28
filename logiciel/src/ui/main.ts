@@ -20,7 +20,12 @@ if (!("__TAURI_INTERNALS__" in window) && !import.meta.env.DEV) throw new Error(
 // Essais dans un navigateur : /?date=2027-01-05 ouvre l'exemple de la maquette, ce jour-là.
 const date = import.meta.env.DEV ? new URLSearchParams(location.search).get("date") : null, jour = date ? lireDate(date) : null;
 const horloge = jour ? () => new Date(`${jour}T10:12:00`) : () => new Date(), essai = jour || !("__TAURI_INTERNALS__" in window) ? stockageMemoire(...(jour ? [dossierExemple(jour)] : [])) : null;
-const etat = essai ? new Etat(essai, horloge, copiesMemoire(essai, horloge)) : new Etat(stockageTauri(), horloge, copiesTauri());
+const outils = {
+  documents: null,
+  // Ligne laissée entre les deux : un lot remplit chacune.
+  misesAJour: null
+};
+const etat = essai ? new Etat(essai, horloge, copiesMemoire(essai, horloge), outils) : new Etat(stockageTauri(), horloge, copiesTauri(), outils);
 suivreDemandes(etat);
 // Essais dans un navigateur : &cadre=mac ou &cadre=boutons.
 const cadre = import.meta.env.DEV ? new URLSearchParams(location.search).get("cadre") : null;

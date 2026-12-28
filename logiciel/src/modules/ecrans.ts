@@ -2,6 +2,7 @@
 import type { Component } from "svelte";
 import type { Contexte } from "../core/contexte.ts";
 import type { Creneau, Jour, Mois } from "../core/modele.ts";
+import type { Bloc } from "../core/documents.ts";
 import type { DateIso, Minutes } from "../core/types.ts";
 import type { PointAffiche } from "../ui/accueil/lecture.ts";
 import type { NomIcone } from "../ui/composants/index.ts";
@@ -71,11 +72,20 @@ export interface NotesModule {
  */
 export type Permission = "week-end" | "salaire-majore" | "repas-fournis" | "relais";
 
+/** Ce que le module ajoute aux documents (PDF et tableur). Liste vide : rien. Jamais dans la page des montants à déclarer. */
+export interface DocumentsModule {
+  readonly mois?: (etat: Etat, annee: number, mois: number) => readonly Bloc[];
+  readonly annee?: (etat: Etat, annee: number) => readonly Bloc[];
+  /** Dossier à montrer en cas de contrôle : seulement ce qui justifie l'abattement. */
+  readonly dossier?: (etat: Etat, annee: number) => readonly Bloc[];
+}
+
 export type EcransModule = { readonly [K in keyof Endroits]?: Component<Endroits[K]> } & {
   readonly permet?: readonly Permission[];
   readonly vue?: VueModule;
   readonly horaires?: HorairesModule;
   readonly notes?: NotesModule;
+  readonly documents?: DocumentsModule;
   /** Points de l'accueil, toujours facultatifs : un module ne bloque jamais une déclaration. */
   readonly points?: (etat: Etat) => readonly PointAffiche[];
   /** Fenêtre ouverte de partout par `etat.fenetre = "module:<identifiant>"`. Toujours montée : elle peut suivre l'ouverture du logiciel. */

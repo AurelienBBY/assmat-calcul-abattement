@@ -1,8 +1,9 @@
 /** Les modules, vus par les écrans : lesquels sont actifs, leurs réglages, leurs données. Tout s'enregistre par `etat.enregistrer`. */
-import { estActif, reglagesDe, type Module } from "../../modules/contrat.ts";
-import type { EcransModule, HorairesModule, Note, NotesModule, Permission, VueModule } from "../../modules/ecrans.ts";
+import { estActif, reglagesDe, type Module, type Question } from "../../modules/contrat.ts";
+import type { DocumentsModule, EcransModule, HorairesModule, Note, NotesModule, Permission, VueModule } from "../../modules/ecrans.ts";
 import { ecransDe, MODULES } from "../../modules/registre.ts";
 import type { DonneeModule, Dossier, Jour, Json, ModuleRegle } from "../../core/modele.ts";
+import type { Bloc } from "../../core/documents.ts";
 import type { DateIso } from "../../core/types.ts";
 import type { PointAffiche } from "../accueil/lecture.ts";
 import type { Etat } from "../etat.svelte.ts";
@@ -52,6 +53,12 @@ export class Modules {
     return this.#part("notes").map(({ id, part }) => ({ id, titre: part.titre, sans: part.sans, notes: this.#essayer(id, () => part.du(ouvert), new Map<DateIso, Note>()) }));
   }
   get points(): PointAffiche[] { return this.#part("points").flatMap(({ id, part }) => this.#essayer(id, () => [...part(this.#etat)], [])); }
+
+  /** Blocs des modules actifs pour un document. Un module qui plante n'empêche pas le document : sa part manque, et c'est dit. */
+  documents(genre: keyof DocumentsModule, annee: number, mois: number): AvecId<{ readonly blocs: readonly Bloc[] }>[] {
+    return this.#part("documents").map(({ id, part }) => ({ id, blocs: this.#essayer(id, () => part[genre]?.(this.#etat, annee, mois) ?? [], []) })).filter((x) => x.blocs.length > 0);
+  }
+  get aide(): AvecId<{ readonly nom: string; readonly questions: readonly Question[] }>[] { return this.#actifs.flatMap((m) => (m.aide?.length ? [{ id: m.id, nom: m.nom, questions: m.aide }] : [])); }
 
   // --- Activer, désactiver, régler
   /** Phrase qui dit où une situation sert déjà ; null : elle peut être désactivée. */
