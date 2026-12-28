@@ -14,13 +14,13 @@ Une assistante maternelle bénéficie d'un abattement sur ses revenus (article 8
 
 Le logiciel fait ce calcul à partir des horaires réels, explique chaque montant et indique quoi reporter dans la déclaration.
 
-Il est conçu pour une assistante maternelle employée par une **personne morale** : crèche familiale, mairie, CCAS ou association. Les cases de la déclaration ne sont pas les mêmes avec un particulier employeur.
+Il convient aux assistantes maternelles employées par une **crèche, une mairie, un CCAS ou une association**, et à celles employées par des **parents**. Le calcul est le même ; le logiciel adapte les cases de la déclaration. Les deux types d'employeur dans la même année ne sont pas encore gérés.
 
 ## Comment il s'utilise
 
 Une à deux fois par mois suffisent.
 
-1. **Présences.** Le mois est déjà rempli avec les horaires habituels des enfants. Il reste à corriger ce qui a changé : une arrivée plus tard, un enfant malade, des congés. Trois façons de saisir : semaine par semaine, en tableau ou jour par jour.
+1. **Présences.** Le mois est déjà rempli avec les horaires habituels des enfants. Il reste à corriger ce qui a changé : une arrivée plus tard, un enfant malade, des congés. La saisie se fait en tableau ; deux autres vues, semaine par semaine et jour par jour, s'activent dans la bibliothèque.
 2. **Salaire.** Saisir le net imposable et les indemnités, lus sur la fiche de paie.
 3. **Bilan.** Vérifier l'abattement et ce qui reste imposable, puis clôturer le mois. Un mois clôturé peut être rouvert.
 
@@ -30,6 +30,18 @@ Quand les douze mois sont clôturés, la page **Années** donne les montants à 
 
 ![Saisie d'une semaine](docs/saisie.png)
 
+### Une base simple, et des modules
+Au départ, le logiciel ne montre que ce qui sert à la déclaration. Le reste s'active selon les besoins, dans **Paramètres, Bibliothèque**. Chaque module a sa page, avec des captures et un exemple.
+
+| Famille | Modules | Effet sur la déclaration |
+|---|---|---|
+| Situations | Week-end, salaire majoré, repas fournis par les parents, accueil ponctuel | Oui |
+| Façons de saisir | Semaine par semaine, jour par jour | Aucun |
+| Suivis | Heures supplémentaires, avec la règle de l'employeur ou la sienne | Aucun |
+| Justificatifs | Fiches de présence en photo | Aucun |
+
+Désactiver un module n'efface rien. Un employeur, une règle ou un module peut être ajouté par chacun : voir [Contribuer](docs/contribuer.md).
+
 ### Les pages
 
 | Page | Ce qu'on y fait |
@@ -37,7 +49,7 @@ Quand les douze mois sont clôturés, la page **Années** donne les montants à 
 | Accueil | Voir ce qu'il reste à faire |
 | Saisie | Remplir un mois : présences, salaire, bilan |
 | Années | Suivre l'année, préparer la déclaration, retrouver les fiches de présence |
-| Paramètres | Enfants et horaires habituels, absences prévues, SMIC, données |
+| Paramètres | Employeur, enfants et horaires habituels, absences prévues, SMIC, bibliothèque de modules, données |
 
 À la première ouverture, le logiciel pose quelques questions. Seul le prénom est obligatoire. Un exemple avec des données inventées permet de l'essayer sans rien saisir.
 
@@ -57,7 +69,6 @@ Exemple avec un SMIC horaire de 12,00 € : une journée de 9 heures donne 36,00
 - Chaque journée est arrondie au centime.
 - L'abattement ne peut pas dépasser les sommes reçues.
 - Quand les parents fournissent les repas, leur valeur s'ajoute au revenu.
-- Les heures supplémentaires sont suivies pour information, sans effet sur l'abattement.
 
 **Sources** : [BOFiP, BOI-RSA-CHAMP-10-20-10](https://bofip.impots.gouv.fr/bofip/6377-PGP.html/identifiant=BOI-RSA-CHAMP-10-20-10-20170224) et [dépliant de la DGFiP](https://www.impots.gouv.fr/sites/default/files/media/3_Documentation/depliants/nid_4010_gp_176.pdf). Les règles et les cases peuvent changer : les vérifier chaque année sur impots.gouv.fr.
 
@@ -98,6 +109,7 @@ L'abattement d'une année à déclarer peut être un peu plus élevé qu'avant :
 | Saisie, salaire, bilan, clôture | Fait |
 | Accueil, années, déclaration, paramètres | Fait |
 | Reprise de l'ancien outil, copies de sauvegarde | Fait |
+| Modules, bibliothèque, fiches employeur | Fait |
 | PDF et tableurs | À faire |
 | Aide et visite guidée | À faire |
 | Signature et mises à jour | À faire |
@@ -113,6 +125,8 @@ Le logiciel est fait avec [Tauri 2](https://tauri.app), TypeScript et Svelte 5. 
 | `src/core` | Règles et calculs, sans écran ni fichier. Montants en centimes entiers |
 | `src/ui` | Écrans |
 | `src/stockage` | Contrat d'enregistrement, en mémoire et sur le disque |
+| `src/modules` | Un dossier par module |
+| `src/employeurs` | Une fiche par employeur, sans calcul |
 | `src/bascule` | Reprise de l'ancien outil |
 | `src-tauri` | Partie Rust |
 | `maquette` | Modèle visuel |
@@ -134,7 +148,7 @@ npx tauri build    # fabriquer l'installateur
 
 1. **`main` alimente l'outil en ligne, encore utilisé.** Le logiciel vit sur la branche `logiciel` et n'est jamais fusionné dans `main`.
 2. **Le dépôt est public** : aucune donnée réelle, aucune copie, aucune photo. Les essais utilisent des données inventées.
-3. **La structure de la base ne change plus** : `001.sql` et `002.sql` sont figés. Tout ajout passe par un nouveau fichier.
+3. **La structure de la base ne change plus** : `001.sql`, `002.sql` et `003.sql` sont figés. Tout ajout passe par un nouveau fichier.
 4. Version en ligne de référence : `e71aaa3648ed3fa8f7d2d335734c874ff9df59f4`.
 
 ## Licence
