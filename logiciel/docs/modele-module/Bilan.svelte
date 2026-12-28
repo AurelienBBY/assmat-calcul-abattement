@@ -5,9 +5,12 @@
   import { lireReglages, longuesJournees } from "./calcul.ts";
   const { ouvert }: { ouvert: MoisOuvert } = $props();
   const r = $derived(lireReglages(ouvert.etat.modules.reglages("IDENTIFIANT")));
-  const jours = $derived(longuesJournees(ouvert.mois, r));
+  const c = $derived(longuesJournees(ouvert.mois, r, ouvert.ctx.aujourdhui));
 </script>
 
 <Carte titre="NOM">
-  <p data-module="IDENTIFIANT"><b class="nombre">{pluriel(jours.length, "jour")}</b> à partir de {r.heures} heures.</p>
+  <div data-module="IDENTIFIANT">
+    <p><b class="nombre">{pluriel(c.longues.length, "jour")}</b> à partir de {r.heures} heures.</p>
+    {#if c.incomplets.length}<p>{pluriel(c.incomplets.length, "jour")} à compléter, pas encore {c.incomplets.length > 1 ? "comptés" : "compté"}.</p>{/if}
+  </div>
 </Carte>

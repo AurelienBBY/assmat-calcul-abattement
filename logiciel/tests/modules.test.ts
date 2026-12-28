@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { existsSync, readdirSync, readFileSync, statSync } from "node:fs";
 import { dirname, join, relative, resolve } from "node:path";
 import { test } from "node:test";
-import { fileURLToPath } from "node:url";
+import { fileURLToPath, pathToFileURL } from "node:url";
 import { bilanAnnee, declaration } from "../src/core/bilan.ts";
 import { reglagesAnnee } from "../src/core/contexte.ts";
 import type { Dossier, Json } from "../src/core/modele.ts";
@@ -20,7 +20,7 @@ import { D, dossierHasard } from "./maquette.ts";
 const RACINE = fileURLToPath(new URL("../src/", import.meta.url)), DOSSIER = join(RACINE, "modules");
 const dossiers = readdirSync(DOSSIER).filter((n) => statSync(join(DOSSIER, n)).isDirectory()).sort();
 const fichiers = (d: string): string[] => readdirSync(d, { withFileTypes: true }).flatMap((e) => (e.isDirectory() ? fichiers(join(d, e.name)) : /\.(ts|svelte)$/.test(e.name) ? [join(d, e.name)] : []));
-const MODULES: readonly { readonly dossier: string; readonly m: Module }[] = await Promise.all(dossiers.map(async (dossier) => ({ dossier, m: ((await import(join(DOSSIER, dossier, "module.ts"))) as { default: Module }).default })));
+const MODULES: readonly { readonly dossier: string; readonly m: Module }[] = await Promise.all(dossiers.map(async (dossier) => ({ dossier, m: ((await import(pathToFileURL(join(DOSSIER, dossier, "module.ts")).href)) as { default: Module }).default })));
 /** Imports écrits dans un fichier, en chemins depuis src/ ; un paquet garde son nom. */
 const imports = (f: string): string[] => [...readFileSync(f, "utf8").matchAll(/(?:\bfrom|\bimport)\s*\(?\s*["']([^"']+)["']/g)].map(([, x = ""]) => (x.startsWith(".") ? relative(RACINE, resolve(dirname(f), x)) : x));
 
