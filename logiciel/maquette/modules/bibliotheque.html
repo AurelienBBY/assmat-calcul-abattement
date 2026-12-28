@@ -1,0 +1,125 @@
+<!DOCTYPE html>
+<html lang="fr"><head><meta charset="utf-8"><title>AB’assmat, bibliothèque de modules</title>
+<meta name="claude:search" content="Maquette cliquable du logiciel AB’assmat : bibliothèque de modules à activer, page détaillée d'un module avec captures, et choix de l'employeur à la première ouverture. Fond mauve, cartes blanches, pictogrammes à plat. Données inventées.">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Figtree:wght@400;500;600;700&family=Gabarito:wght@600;700;800&display=swap">
+<style>
+:root{color-scheme:light dark;--teinte:light-dark(#b79bf5,#a88de6);--fond:light-dark(#f3effe,#1b1724);--surface:light-dark(#fff,#231f2e);--creux:light-dark(#f2f1f6,#2f2a3c);--encre:light-dark(#201b2e,#f3f0f8);--doux:light-dark(#575166,#bdb6cc);--trait:light-dark(#dfdce6,#474057);--champ:light-dark(#857f93,#8d85a3);--plein:light-dark(#201b2e,#f3f0f8);--surplein:light-dark(#fff,#1b1726);--ok:light-dark(#0f6b3f,#7fdca6);--okf:light-dark(#d5f2df,#1d4431);--jaune:#ffc93c;--nuit:#201b2e}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}body{margin:0;background:var(--fond);color:var(--encre);font:17px/1.5 Figtree,"Segoe UI",sans-serif;overflow-x:clip}
+h1,h2,h3,summary,.nom{font-family:Gabarito,Figtree,sans-serif;line-height:1.1;margin:0}h1{font-size:clamp(34px,6vw,54px);font-weight:800;letter-spacing:-.02em}h2{font-size:27px;font-weight:800}h3{font-size:20px;font-weight:700}p{margin:0}
+button{font:inherit;color:inherit;cursor:pointer}:focus-visible{outline:3px solid var(--encre);outline-offset:3px}
+.b{min-height:46px;padding:9px 20px;border-radius:99px;border:1px solid var(--champ);background:var(--surface);font-weight:700}.b.p{background:var(--plein);color:var(--surplein);border-color:var(--plein)}
+.larg{max-width:1140px;margin:auto;padding-inline:20px}.doux{color:var(--doux)}.petit{font-size:15px}[hidden]{display:none!important}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style></head><body>
+
+<style>
+.haut{background:var(--teinte);color:var(--nuit);padding-bottom:76px}
+.barre{display:flex;flex-wrap:wrap;gap:8px;align-items:center;padding-block:13px}.barre b{font:800 21px Gabarito,Figtree,sans-serif;margin-right:auto}
+.barre button{border:0;background:none;border-radius:99px;padding:9px 16px;min-height:44px;font:650 16px Gabarito,Figtree,sans-serif}.barre button[aria-current]{background:var(--nuit);color:#fff}
+.titre{display:grid;grid-template-columns:1fr auto;gap:20px;align-items:end;padding-top:26px}.titre p{max-width:56ch;margin-top:12px;font-size:18px}.titre svg{width:min(290px,34vw)}
+.note{background:var(--nuit);color:#fff;font-size:15px;padding:8px 20px;text-align:center}
+@media(max-width:620px){.titre{grid-template-columns:1fr}.titre svg{display:none}}
+</style>
+<p class="note">Maquette : rien n'est enregistré, données inventées.</p>
+<header class="haut"><div class="larg">
+ <nav class="barre" aria-label="Écrans de la maquette"><b>AB’assmat</b><button data-vue="debut">Première ouverture</button><button data-vue="biblio">Bibliothèque</button></nav>
+ <div class="titre"><div><h1 id="t">Bibliothèque</h1><p id="st"></p></div>
+ <svg viewBox="0 0 290 170" aria-hidden="true"><rect x="14" y="86" width="84" height="84" rx="14" fill="#ff7a5c"/><rect x="104" y="86" width="84" height="84" rx="14" fill="#ffc93c"/><rect x="194" y="86" width="84" height="84" rx="14" fill="#5aa9ff"/><circle cx="56" cy="128" r="24" fill="#201b2e"/><path d="M56 114v14l10 7" stroke="#fff" stroke-width="6" fill="none" stroke-linecap="round"/><rect x="124" y="108" width="44" height="40" rx="5" fill="#fff"/><path d="M124 121h44M139 108v40M154 108v40" stroke="#201b2e" stroke-width="4"/><rect x="214" y="110" width="46" height="36" rx="6" fill="#fff"/><circle cx="237" cy="129" r="10" fill="#201b2e"/><g transform="rotate(-11 150 48)"><rect x="112" y="4" width="78" height="78" rx="14" fill="#fff"/><path d="M151 25v36M133 43h36" stroke="#201b2e" stroke-width="9" stroke-linecap="round"/></g></svg></div>
+</div></header>
+
+<style>
+main{margin-top:-52px;padding-bottom:70px}.pan{background:var(--surface);border-radius:26px;padding:24px}.pile{display:grid;gap:34px}
+.apercu{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.25fr);gap:24px;align-items:center}
+.mini{background:#5aa9ff;border-radius:18px;padding:12px;color:var(--nuit);font-size:14px}.mini .int{background:#fff;border-radius:12px;padding:12px;display:grid;gap:10px}
+.puces{display:flex;flex-wrap:wrap;gap:6px}.puces span{background:#f2f1f6;border-radius:99px;padding:4px 12px;font-weight:600}.puces .on{background:var(--nuit);color:#fff}.puces .enc{background:#ffe9ab}
+#fam{grid-template-columns:repeat(4,minmax(0,1fr));gap:34px 16px}#fam>div{grid-column:span var(--n);display:grid;grid-template-rows:auto 1fr}#fam .cartes{grid-template-columns:repeat(var(--n),minmax(0,1fr))}@media(max-width:1000px){#fam{grid-template-columns:repeat(2,minmax(0,1fr))}#fam>div{grid-column:span min(2,var(--n))}#fam .cartes{grid-template-columns:repeat(min(2,var(--n)),minmax(0,1fr))}}@media(max-width:620px){#fam,#fam .cartes{grid-template-columns:minmax(0,1fr)}#fam>div{grid-column:auto}}.fam{align-content:start;display:grid;gap:6px;margin-bottom:14px}.cartes{display:grid;grid-template-columns:repeat(auto-fill,minmax(255px,1fr));gap:16px}
+.carte{background:var(--surface);border-radius:22px;overflow:hidden;display:grid;grid-template-rows:116px 1fr auto;transition:transform .18s}.carte:hover{transform:translateY(-3px)}
+.carte .ouvrir{all:unset;cursor:pointer;display:contents}.carte .img{display:grid;place-items:center;color:var(--nuit)}.img svg{width:82px}
+.carte .txt{padding:16px 18px 6px;display:grid;gap:6px;align-content:start}.carte:focus-within{outline:3px solid var(--encre);outline-offset:3px}
+.pied{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:8px 18px 16px}
+.effet{font-size:14px;font-weight:650;color:var(--doux)}.effet.oui{color:var(--encre)}.effet.oui::before{content:"€";display:inline-grid;place-content:center;width:21px;height:21px;border-radius:50%;background:var(--jaune);color:var(--nuit);margin-right:7px;font-weight:800}
+.int-b{display:inline-flex;align-items:center;gap:9px;min-height:44px;border:0;background:none;padding:0;font-weight:700;font-size:15px}.int-b i{width:52px;height:30px;border-radius:99px;border:2px solid var(--champ);position:relative;transition:.18s}.int-b i::after{content:"";position:absolute;top:4px;left:4px;width:18px;height:18px;border-radius:50%;background:var(--champ);transition:.18s}
+.int-b[aria-checked=true] i{background:var(--plein);border-color:var(--plein)}.int-b[aria-checked=true] i::after{left:26px;background:var(--surplein)}
+@media(max-width:760px){.apercu{grid-template-columns:1fr}}
+</style>
+<main class="larg"><section id="biblio" class="pile">
+ <div class="pan apercu"><div><h2>Ce que vous verrez</h2><p class="doux" style="margin-top:8px">La base reste simple. Chaque module activé ajoute sa partie, chaque module désactivé disparaît sans rien effacer.</p></div>
+  <div class="mini" aria-live="polite"><div class="int"><div><b>Saisie</b><div class="puces" id="mv" style="margin-top:6px"></div></div><div><b>Sous le mois</b><div class="puces" id="me" style="margin-top:6px"></div></div></div></div></div>
+ <div id="fam" class="pile"></div></section>
+
+<style>
+#debut{gap:18px}.choix{display:grid;grid-template-columns:repeat(auto-fit,minmax(230px,1fr));gap:12px;margin-top:16px}
+.op{display:grid;gap:5px;text-align:left;align-content:start;padding:16px;border-radius:18px;border:2px solid var(--trait);background:var(--surface);position:relative}.op[aria-checked=true]{border-color:var(--plein);background:var(--creux)}.op[aria-checked=true]::after{content:"✓";position:absolute;right:12px;top:12px;width:28px;height:28px;border-radius:50%;display:grid;place-content:center;background:var(--plein);color:var(--surplein);font-weight:800}
+.op b{font:700 18px Gabarito,Figtree,sans-serif;padding-right:30px}.op img{width:100%;aspect-ratio:1.5;object-fit:cover;object-position:top left;border-radius:10px;margin-bottom:6px;border:1px solid var(--trait)}
+.fin{display:flex;flex-wrap:wrap;gap:12px;align-items:center;justify-content:space-between}
+</style>
+<section id="debut" class="pile" hidden>
+ <div class="pan"><h2>Qui vous emploie ?</h2><p class="doux">Cela change les cases de la déclaration, pas le calcul.</p><div class="choix" id="emp" role="radiogroup" aria-label="Employeur"></div></div>
+ <div class="pan"><h2>Une de ces situations vous concerne ?</h2><p class="doux">Facultatif. Elles changent le montant à déclarer.</p><div class="choix" id="sit"></div></div>
+ <div class="pan"><h2>Comment préférez-vous saisir ?</h2><p class="doux">Le tableau reste toujours disponible.</p><div class="choix" id="sai"></div></div>
+ <div class="pan" id="prop"><h2>Aussi utile</h2><p class="doux" id="propt"></p><div class="choix" id="out"></div></div>
+ <div class="pan fin"><p><b>Tout pourra être changé dans Paramètres, Bibliothèque.</b></p><button class="b p" id="ok">Terminer</button></div>
+</section></main>
+
+<style>
+dialog{width:min(900px,calc(100vw - 24px));max-height:calc(100dvh - 36px);border:0;border-radius:26px;padding:0;background:var(--surface);color:var(--encre);overflow:auto}dialog::backdrop{background:rgb(16 12 26/.6)}
+dialog[open]{animation:o .24s}@keyframes o{from{opacity:0;transform:translateY(14px) scale(.98)}}
+.entete{display:grid;grid-template-columns:auto 1fr auto;gap:18px;align-items:center;padding:20px 24px;color:var(--nuit);position:sticky;top:0;z-index:2}.entete svg{width:70px}.entete .x{width:46px;height:46px;border-radius:50%;border:0;background:rgb(255 255 255/.55);font-size:22px}
+.corps{padding:24px;display:grid;gap:28px}.gal{display:flex;gap:14px;overflow-x:auto;scroll-snap-type:x mandatory;padding-bottom:6px}.gal figure{margin:0;flex:0 0 min(100%,640px);scroll-snap-align:start}.gal button{border:1px solid var(--trait);border-radius:16px;padding:0;background:#fff;overflow:hidden;display:block;width:100%}.gal img{display:block;width:100%;height:330px;object-fit:contain;object-position:top}@media(max-width:620px){.gal img{height:auto;max-height:300px}.entete{padding:14px 16px;gap:12px}.entete svg{width:46px}.entete h2{font-size:23px}.corps{padding:18px 16px}}figcaption{font-size:15px;color:var(--doux);margin-top:7px}
+.deux{display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:22px}ol{margin:10px 0 0;padding:0;list-style:none;display:grid;gap:10px;counter-reset:e}ol li{counter-increment:e;display:grid;grid-template-columns:32px 1fr;gap:12px}ol li::before{content:counter(e);width:32px;height:32px;border-radius:50%;display:grid;place-content:center;background:var(--creux);font-weight:800}
+.ex{background:var(--jaune);color:var(--nuit);border-radius:20px;padding:20px 22px}.ex p{font-size:18px;margin-top:6px}ul{margin:8px 0 0;padding-left:20px}
+.regle{display:grid;gap:10px;margin-top:12px}.regle label{display:flex;gap:12px;align-items:flex-start;border:2px solid var(--trait);border-radius:16px;padding:12px 14px}.regle input{width:22px;height:22px;accent-color:var(--plein);flex:none;margin:1px 0 0}.regle label:has(:checked){border-color:var(--plein)}
+.bas{position:sticky;bottom:0;background:var(--surface);border-top:1px solid var(--trait);padding:12px 24px;display:flex;flex-wrap:wrap;gap:10px;align-items:center;justify-content:space-between}
+#zoom{background:#fff;width:min(1200px,calc(100vw - 24px))}#zoom img{display:block;width:100%}#zoom button{position:sticky;top:10px;left:100%;margin:10px}
+#msg{position:fixed;left:50%;bottom:22px;transform:translateX(-50%);background:var(--nuit);color:#fff;border-radius:16px;padding:13px 20px;max-width:calc(100vw - 32px);z-index:9;font-weight:600}
+</style>
+<dialog id="fiche" aria-labelledby="fn"></dialog><dialog id="zoom" aria-label="Capture agrandie"></dialog><p id="msg" role="status" hidden></p>
+
+<script>{
+const IMG=/*IMAGES*/{};
+const P={semaine:'<rect x="6" y="14" width="16" height="54" rx="5" fill="#fff"/><rect x="31" y="26" width="16" height="42" rx="5" fill="#201b2e"/><rect x="56" y="14" width="16" height="38" rx="5" fill="#fff"/>',jour:'<rect x="6" y="10" width="66" height="58" rx="10" fill="#fff"/><path d="M6 27h66" stroke="#201b2e" stroke-width="6"/><circle cx="39" cy="49" r="11" fill="#ff7a5c"/>',heures:'<circle cx="37" cy="40" r="28" fill="#fff"/><path d="M37 23v17l12 8" stroke="#201b2e" stroke-width="7" fill="none" stroke-linecap="round"/><circle cx="62" cy="17" r="14" fill="#201b2e"/><path d="M62 10v14M55 17h14" stroke="#fff" stroke-width="4"/>',photo:'<path d="M8 24h14l6-11h22l6 11h14v44H8z" fill="#fff"/><circle cx="39" cy="45" r="13" fill="#201b2e"/><circle cx="39" cy="45" r="5" fill="#fff"/>',weekend:'<circle cx="39" cy="36" r="17" fill="#fff"/><path d="M39 6v8M39 58v8M9 36h8M61 36h8M18 15l6 6M54 51l6 6M60 15l-6 6M24 51l-6 6" stroke="#201b2e" stroke-width="6" stroke-linecap="round"/>',majore:'<path d="M39 68S8 49 8 28a15 15 0 0 1 31-6 15 15 0 0 1 31 6c0 21-31 40-31 40z" fill="#fff"/><path d="M39 30v20M29 40h20" stroke="#201b2e" stroke-width="7" stroke-linecap="round"/>',repas:'<circle cx="39" cy="40" r="25" fill="#fff"/><circle cx="39" cy="40" r="13" fill="#ff7a5c"/><path d="M6 16v48M72 16v48" stroke="#201b2e" stroke-width="6" stroke-linecap="round"/>',ponctuel:'<circle cx="28" cy="26" r="14" fill="#fff"/><path d="M6 68c0-26 44-26 44 0z" fill="#fff"/><path d="M61 22v24M49 34h24" stroke="#201b2e" stroke-width="7" stroke-linecap="round"/>'};
+const F=[['situation','Situations particulières','À activer si elles vous concernent. Elles changent le montant à déclarer.'],['saisie','Façons de saisir','Les mêmes présences, présentées autrement. Le tableau reste toujours là.'],['suivi','Suivis','Répondre à une autre question avec les présences déjà saisies.'],['justif','Justificatifs','Garder les papiers avec le mois.']];
+const M=[
+{id:'weekend',f:'situation',n:'Week-end',c:'#ff9d86',r:'Accueillir des enfants le samedi ou le dimanche.',pour:'Les accueils réguliers ou occasionnels le week-end.',non:'L\'accueil du lundi au vendredi seulement.',e:['Ajouter le samedi ou le dimanche aux horaires habituels d\'un enfant.','Ces jours apparaissent dans la saisie du mois.','Ils comptent dans l\'abattement comme les autres.'],x:'Un samedi de 9 h à 14 h, soit 5 heures, compte pour 5/8 de l\'abattement d\'une journée.',ou:['Horaires des enfants','Saisie du mois'],i:[]},
+{id:'majore',f:'situation',n:'Salaire majoré',c:'#f7a9c6',r:'Appliquer l\'abattement plus élevé d\'un enfant handicapé ou malade.',pour:'Les contrats où l\'employeur verse un salaire majoré.',non:'Les accueils sans majoration.',e:['Ouvrir la fiche de l\'enfant.','Indiquer la période du salaire majoré.','L\'abattement passe de 3 à 4 fois le SMIC horaire.'],x:'Une journée de 8 heures en décembre 2026 donne 50,04 € au lieu de 37,53 €.',ou:['Fiche d\'un enfant','Détail de l\'abattement'],i:[]},
+{id:'repas',f:'situation',n:'Repas fournis par les parents',c:'#ffd76b',r:'Ajouter au revenu la valeur des repas apportés.',pour:'Les accueils où les parents apportent le repas.',non:'Les repas préparés par l\'assistante maternelle.',e:['Ouvrir la fiche de l\'enfant.','Indiquer la période où le repas est fourni.','La valeur s\'ajoute au revenu, un repas par jour de présence.'],x:'18 jours avec repas en 2026 ajoutent 99,00 € (18 × 5,50 €).',ou:['Fiche d\'un enfant','Bilan du mois'],i:[]},
+{id:'ponctuel',f:'situation',n:'Accueil ponctuel',c:'#8bd9b0',on:1,util:'Nino a été accueilli 5 jours en décembre 2026.',r:'Noter un enfant accueilli quelques jours seulement.',pour:'Les remplacements, dépannages et accueils relais.',non:'Les enfants accueillis toute l\'année.',e:['Choisir « Ajouter » dans la saisie.','Écrire le prénom et les dates.','L\'enfant compte dans l\'abattement ces jours-là.'],x:'Un relais de 9 h à 17 h compte pour une journée entière.',ou:['Fiche du jour','Bouton « Ajouter »'],i:['tableau'],l:['Nino, en relais, sous les enfants habituels']},
+{id:'semaine',f:'saisie',n:'Semaine par semaine',c:'#7dbcff',on:1,r:'Voir les journées comme un agenda et tirer les barres.',pour:'Relire tranquillement, une semaine après l\'autre.',non:'Une saisie rapide au clavier : le tableau convient mieux.',e:['Chaque enfant est une barre de couleur.','Tirer le haut ou le bas change l\'heure.','« Conforme, semaine suivante » passe à la suite.'],ou:['Choix de vue de la saisie'],i:['semaine'],l:['La semaine, et la fiche du jour à droite']},
+{id:'jour',f:'saisie',n:'Jour par jour',c:'#a9c7ff',on:1,r:'Une seule journée à l\'écran, en grand.',pour:'Une saisie quotidienne ou un texte agrandi.',non:'Un mois presque sans changement.',e:['Choisir un jour dans le petit calendrier.','Corriger les heures avec les boutons.','« Suivant à compléter » mène au prochain oubli.'],ou:['Choix de vue de la saisie'],i:['jour'],l:['Une journée, avec le calendrier du mois']},
+{id:'heures',f:'suivi',n:'Heures supplémentaires',c:'#ffc93c',on:1,r:'Compter les heures dues et les comparer à la fiche de paie.',pour:'Les journées longues, ou suivies de réunions.',non:'Les horaires toujours réguliers et courts.',e:['Choisir la règle de l\'employeur.','Les présences déjà saisies suffisent.','Ajouter les réunions, si elles comptent.','Comparer le total du mois à la fiche de paie.'],x:'Accueil de 7 h 30 à 18 h 10, soit 10 h 40. Au-delà de 10 h, chaque demi-heure commencée compte : 1 heure due.',ou:['Sous les présences','Bilan du mois','Page Années'],i:['heures','tableau'],l:['Le détail du mois, jour par jour','Dans le tableau, une ligne à part'],reg:1},
+{id:'photo',f:'justif',n:'Fiches de présence',c:'#c9b8f7',on:1,r:'Garder la photo de la fiche papier avec le mois.',pour:'Celles qui remplissent une fiche papier signée.',non:'Celles qui n\'ont pas de fiche papier.',e:['Prendre la fiche en photo.','La glisser dans le mois, recto puis verso.','La retrouver dans les justificatifs de l\'année.'],x:'Décembre 2026 : recto du 1er au 15, verso du 16 au 31.',ou:['Bouton dans la saisie','Justificatifs de l\'année'],i:['fiche'],l:['Une photo par face']}];
+const $=s=>document.querySelector(s),svg=k=>`<svg viewBox="0 0 78 78" aria-hidden="true">${P[k]}</svg>`,inter=m=>`<button class="int-b" role="switch" aria-checked="${!!m.on}" data-int="${m.id}" aria-label="${m.n}"><i></i><span>${m.on?'Activé':'Désactivé'}</span></button>`,effet=m=>`<span class="effet ${m.f==='situation'?'oui':''}">${m.f==='situation'?'Change la déclaration':'Aucun effet sur la déclaration'}</span>`;
+let regle='ccas',emp='ccas',ouverte=null,tm;
+const dire=t=>{const m=$('#msg');m.textContent=t;m.hidden=false;clearTimeout(tm);tm=setTimeout(()=>m.hidden=true,4600)};
+function dessiner(){
+ $('#fam').innerHTML=F.map(([k,n,r])=>`<div style="--n:${M.filter(m=>m.f===k).length}"><div class="fam"><h2>${n}</h2><p class="doux">${r}</p></div><div class="cartes">${M.filter(m=>m.f===k).map(m=>`<article class="carte"><button class="ouvrir" data-ouvrir="${m.id}" aria-label="${m.n}, en savoir plus"><span class="img" style="background:${m.c}">${svg(m.id)}</span><span class="txt"><h3>${m.n}</h3><span class="doux">${m.r}</span>${effet(m)}<u class="petit"><b>En savoir plus</b></u></span></button><div class="pied">${inter(m)}</div></article>`).join('')}</div></div>`).join('');
+ const on=i=>M.find(m=>m.id===i).on,v=['Tableau',on('semaine')&&'Semaine par semaine',on('jour')&&'Jour par jour'].filter(Boolean);
+ $('#mv').innerHTML=(v.length>1?v:['Tableau, sans choix à faire']).map((x,i)=>`<span class="${i?'':'on'}">${x}</span>`).join('')+(on('photo')?'<span class="enc">Fiche de présence</span>':'')+(on('weekend')?'<span class="enc">Samedi et dimanche</span>':'');
+ $('#me').innerHTML='<span class="on">Abattement</span>'+(on('heures')?'<span class="enc">Heures supplémentaires</span>':'')+(on('repas')?'<span class="enc">Repas fournis</span>':'');
+ const op=(a,s,n,d,x='',r='checkbox')=>`<button class="op" role="${r}" aria-checked="${s}" ${a}>${x}<b>${n}</b><span class="doux petit">${d}</span></button>`;
+ $('#emp').innerHTML=[['ccas','CCAS de Grenoble','Règles proposées, à vérifier'],['coll','Crèche, mairie ou association','Cases 1AJ ou 1BJ'],['par','Un ou plusieurs parents','Cases 1AA ou 1BA']].map(([i,n,d])=>op(`data-emp="${i}"`,emp===i,n,d,'','radio')).join('');
+ $('#sit').innerHTML=M.filter(m=>m.f==='situation').map(m=>op(`data-int="${m.id}"`,!!m.on,m.n,m.r)).join('');
+ $('#sai').innerHTML=op('disabled aria-disabled="true"',true,'Tableau','Le mois entier, au clavier. Toujours là.',`<img src="${IMG.tableau}" alt="">`)+M.filter(m=>m.f==='saisie').map(m=>op(`data-int="${m.id}"`,!!m.on,m.n,m.r,`<img src="${IMG[m.id]}" alt="">`)).join('');
+ $('#propt').textContent=emp==='ccas'?'Proposés pour le CCAS de Grenoble.':'Facultatif, sans effet sur la déclaration.';$('#out').innerHTML=M.filter(m=>m.f==='suivi'||m.f==='justif').map(m=>op(`data-int="${m.id}"`,!!m.on,m.n,m.r)).join('');
+}
+function ouvrir(id){const m=M.find(x=>x.id===id),d=$('#fiche');ouverte=id;
+ d.innerHTML=`<div class="entete" style="background:${m.c}">${svg(id)}<div><h2 id="fn">${m.n}</h2><p>${m.r}</p></div><button class="x" data-fermer aria-label="Fermer">✕</button></div><div class="corps">
+ ${m.i.length?`<div class="gal" tabindex="0" aria-label="Captures">${m.i.map((k,i)=>`<figure><button data-zoom="${k}" aria-label="Agrandir : ${m.l[i]}"><img src="${IMG[k]}" alt="${m.l[i]}"></button><figcaption>${m.l[i]}</figcaption></figure>`).join('')}</div>`:'<p class="doux">Les captures de ce module seront ajoutées quand son écran existera.</p>'}
+ <div class="deux"><div><h3>Pour qui</h3><p>${m.pour}</p></div><div><h3>Pas utile pour</h3><p>${m.non}</p></div></div>
+ <div><h3>Comment ça marche</h3><ol>${m.e.map(x=>`<li><span>${x}</span></li>`).join('')}</ol></div>
+ ${m.x?`<div class="ex"><h3>Exemple</h3><p>${m.x}</p></div>`:''}
+ ${m.reg?`<div><h3>Règle de l'employeur</h3><div class="regle">${[['ccas','CCAS de Grenoble','Au-delà de 10 h par jour, par demi-heure commencée, réunions comprises. À vérifier avec le règlement.'],['par','Parents employeurs','Au-delà de 45 h par semaine.'],['moi','Ma règle','Choisir soi-même le seuil, par jour ou par semaine, et l\'arrondi.']].map(([v,n,t])=>`<label><input type="radio" name="r" value="${v}" ${regle===v?'checked':''}><span><b>${n}</b><br><span class="doux petit">${t}</span></span></label>`).join('')}</div></div>`:''}
+ <div class="deux"><div><h3>Où le trouver</h3><ul>${m.ou.map(x=>`<li>${x}</li>`).join('')}</ul></div><div><h3>Ce que ça change</h3><p>${m.f==='situation'?'<b>Change le montant à déclarer.</b> Une fois utilisé, il ne peut plus être désactivé par erreur.':'<b>Aucun effet sur la déclaration.</b> Le désactiver n\'efface rien.'}</p></div></div>
+ </div><div class="bas">${inter(m)}<button class="b" data-ex>Voir avec l'exemple</button></div>`;if(!d.open)d.showModal();d.scrollTop=0}
+function montrer(v){for(const k of['debut','biblio']){$('#'+k).hidden=k!==v;$(`[data-vue=${k}]`).toggleAttribute('aria-current',k===v)}$('#t').textContent=v==='debut'?'Votre situation':'Bibliothèque';$('#st').textContent=v==='debut'?'Quelques choix pour n\'afficher que ce qui vous sert.':'Le logiciel fait l\'essentiel dès le départ. Ajoutez ici ce qui vous est utile.';scrollTo(0,0)}
+addEventListener('click',e=>{const t=e.target.closest('button');if(!t)return;const D=t.dataset;
+ if(D.vue)montrer(D.vue);if(D.ouvrir)ouvrir(D.ouvrir);if('fermer'in D)t.closest('dialog').close();
+ if(D.int){const m=M.find(x=>x.id===D.int),f=t.matches('.op')?'.op':'.int-b',d=t.closest('dialog');if(m.on&&m.util){dire(`Impossible de désactiver : ${m.util} Le retirer fausserait la déclaration.`);return}m.on=!m.on;dessiner();if(d){ouvrir(m.id);d.querySelector('.int-b').focus({preventScroll:true})}else document.querySelector(`section:not([hidden]) ${f}[data-int="${m.id}"]`)?.focus({preventScroll:true});if(!m.on)dire(`${m.n} : désactivé. Rien n'est effacé.`)}
+ if(D.emp){emp=D.emp;for(const i of['heures','photo'])M.find(m=>m.id===i).on=emp==='ccas';regle=emp==='par'?'par':'ccas';dessiner();$(`[data-emp=${emp}]`).focus({preventScroll:true})}
+ if(D.zoom){$('#zoom').innerHTML=`<button class="b p" data-fermer>Fermer</button><img src="${IMG[D.zoom]}" alt="">`;$('#zoom').showModal()}
+ if('ex'in D)dire('Dans le logiciel, le module s\'ouvre ici avec des données inventées.');if(t.id==='ok'){montrer('biblio');dire('C\'est prêt. La bibliothèque reste accessible dans les Paramètres.')}});
+addEventListener('change',e=>{if(e.target.name==='r')regle=e.target.value});
+for(const d of document.querySelectorAll('dialog'))d.addEventListener('click',e=>{if(e.target===d)d.close()});
+dessiner();montrer('biblio')}</script></body></html>
