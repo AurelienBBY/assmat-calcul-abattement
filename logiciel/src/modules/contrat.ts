@@ -42,6 +42,10 @@ export interface Capture {
 
 /** Ce que dit la page du module, dans la bibliothèque. Tout est obligatoire : sans explication, un module est refusé par les essais. */
 export interface Presentation {
+  /** Fond de sa carte et de son pictogramme : « #ffc93c ». Clair, le texte noir s'y lit. */
+  readonly couleur: string;
+  /** Pictogramme : tracés SVG à plat, dans un carré de 78 sur 78. Ni script, ni image, ni texte. */
+  readonly picto: string;
   /** « À quoi ça sert », en une phrase. */
   readonly resume: string;
   readonly pour: string;
@@ -66,7 +70,7 @@ export interface Module<R extends Json = Json> {
   readonly mots: readonly string[];
   /** `lire` accepte n'importe quoi (ancienne version, fichier modifié) et rend toujours des réglages valables. */
   readonly reglages: { readonly depart: R; readonly lire: (x: Json) => R };
-  /** Situation : phrase qui dit où elle sert déjà (« 3 samedis saisis en 2026 »), ou null. Tant qu'elle sert, elle reste active. */
+  /** Situation : phrase qui dit où elle sert déjà (« 3 samedis sont saisis en 2026. »), ou null. Tant qu'elle sert, elle reste active. */
   readonly utilise?: (d: Dossier) => string | null;
 }
 

@@ -2,6 +2,7 @@
   import { version } from "../../../package.json";
   import { Bouton } from "../composants/index.ts";
   import type { Etat } from "../etat.svelte.ts";
+  import Place from "../modules/Place.svelte";
   import ChoixAffichage from "./ChoixAffichage.svelte";
   import FenetreEffacer from "./FenetreEffacer.svelte";
   const { etat }: { etat: Etat } = $props();
@@ -16,9 +17,8 @@
       <p>Une copie sur une clé USB protège des pannes et permet de changer d'ordinateur.</p>
       <div class="rangee">
         <Bouton icone="disquette" onclick={() => { etat.fenetre = "sauvegarde"; }}>Faire ou ouvrir une copie</Bouton>
-        {#if !etat.exemple}<Bouton icone="recevoir" onclick={() => { etat.fenetre = "reprise"; }}>Reprendre l'ancien outil</Bouton>{/if}
       </div>
-      {#if etat.exemple}<p class="petit doux">Quitter d'abord l'exemple pour reprendre les données de l'ancien outil.</p>{/if}
+      <Place {etat} ou="parametres" avec={{ etat }} />
     </section>
     <!-- Emplacement du lot 12 : recherche et installation des mises à jour. -->
     <section aria-labelledby="titre-version"><h3 id="titre-version">Mises à jour</h3><p>Version installée : <b class="nombre">{version}</b></p></section>

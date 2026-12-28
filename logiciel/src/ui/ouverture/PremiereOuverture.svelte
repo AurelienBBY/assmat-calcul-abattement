@@ -10,6 +10,7 @@
   import ChoixAffichage from "../parametres/ChoixAffichage.svelte";
   import { commenceEnfant, enfantNeuf, fauteEnfant, semaineDe, texteDates, texteSemaine, type Faute, type SaisieEnfant } from "../parametres/enfant.ts";
   import { viser } from "../parametres/viser.ts";
+  import { ecransDe, MODULES } from "../../modules/registre.ts";
   import { bouleverser } from "../saisie/jour/clics.ts";
   import { brouillonVide, ETAPES, garderBrouillon, lireBrouillon, moisPossibles, oublierBrouillon, type Brouillon, type EtapeOuverture } from "./brouillon.ts";
   import { signalerBrouillon } from "./signaler.svelte.ts";
@@ -92,7 +93,9 @@
     e.preventDefault(); if (etape === "enfants" && formulaire && commenceEnfant(formulaire.enfant)) void ajouter(); else continuer();
   }
   const identite = $derived([`${b.prenom} ${b.nom}`.trim(), b.employeur.trim()].filter(Boolean).join(", ") || "Non indiqué");
-  const TAILLES = { normale: "normale", grande: "grande", "tres-grande": "très grande" } as const, VUES = { semaine: "semaine par semaine", tableau: "tableau", jour: "jour par jour" } as const;
+  const TAILLES = { normale: "normale", grande: "grande", "tres-grande": "très grande" } as const;
+  /** Entrées des modules qui font venir des données d'ailleurs : elles n'ont de sens que maintenant, donc proposées même éteintes. */
+  const entrees = MODULES.flatMap((m) => { const o = ecransDe(m.id).ouverture; return o ? [{ ...o, id: m.id }] : []; });
 </script>
 
 {#snippet chemin(icone: NomIcone, titre: string, detail: string, action: () => void, premier = false)}
@@ -110,7 +113,7 @@
   <div class="contenu">
     <div class="colonne">
       {@render chemin("ajouter", garde || b.enfants.length || b.prenom ? "Continuer" : "Commencer", "Quelques questions courtes. Seul le prénom est obligatoire.", () => { void aller("identite"); }, true)}
-      {@render chemin("recevoir", "Reprendre les données de l'ancien outil", "Avec le fichier de copie de l'outil en ligne.", () => { etat.fenetre = "reprise"; })}
+      {#each entrees as x (x.id)}{@render chemin(x.icone, x.titre, x.detail, () => { etat.fenetre = `module:${x.id}`; })}{/each}
       {@render chemin("disquette", "Ouvrir une copie", "Depuis un autre ordinateur ou une clé USB.", () => { etat.fenetre = "sauvegarde"; })}
       <div><Bouton genre="discret" onclick={essayer}>Essayer avec un exemple</Bouton></div>
       <p class="petit doux">Version d'essai : garder l'ancien outil et ses copies, elle ne le remplace pas encore.</p>
@@ -172,7 +175,7 @@
         {:else if !b.enfants.length}<p class="note">Sans enfant, il n'y a rien à saisir pour l'instant. Les enfants s'ajoutent ici ou plus tard, dans les Paramètres.</p>{/if}
         {@render ligne(b.enfants.length ? "Mois préremplis" : "Mois de départ", [duree > 1 ? `De ${nomDe(depart)} à ${nomDe(ceMois)} (${pluriel(duree, "mois", "mois")})` : majuscule(nomDe(depart))], "depart")}
         {#if premiers}<p class="note">Aucun enfant n'était encore accueilli en {nomDe(depart)} : les premiers mois resteront vides, jusqu'au {dateComplete(b.enfants.map((e) => e.premierJour).filter((x) => x !== null).sort()[0] ?? aujourdhui)}.</p>{/if}
-        {@render ligne("Affichage", [`Taille du texte ${TAILLES[etat.dossier.reglages.tailleTexte]}, saisie ${VUES[etat.dossier.reglages.vueSaisie]}`], "affichage")}
+        {@render ligne("Affichage", [`Taille du texte ${TAILLES[etat.dossier.reglages.tailleTexte]}${etat.modules.vues.length ? `, saisie ${etat.modules.vue?.texte.toLowerCase() ?? "tableau"}` : ""}`], "affichage")}
       {/if}
       <div class="pied">
         <Bouton onclick={reculer}>Retour</Bouton>

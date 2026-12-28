@@ -1,20 +1,16 @@
 <script lang="ts">
   /**
-   * « Ajouter » : absence, accueil relais ou réunion. Tout se prépare sur un brouillon ; seul « Enregistrer » écrit.
+   * « Ajouter » : absence ou accueil relais. Tout se prépare sur un brouillon ; seul « Enregistrer » écrit.
    * Les règles et les refus viennent de `src/core/absences.ts`.
    */
   import { tick, untrack } from "svelte";
   import { poserAbsence, poserAbsenceEnfant, poserRelais } from "../../../core/absences.ts";
   import { anneeDe, bornesMois, joursOuvres, moisDe } from "../../../core/calendrier.ts";
-  import { jourDu, moisVide, verrou, vivants } from "../../../core/contexte.ts";
-  import { horairesARevoir } from "../../../core/controles.ts";
-  import { presencesHabituelles } from "../../../core/horaires.ts";
-  import { ajouterReunion } from "../../../core/jour.ts";
+  import { jourDu, vivants } from "../../../core/contexte.ts";
   import type { AbsencePrevue, MotifEnfant } from "../../../core/modele.ts";
-  import { preremplir } from "../../../core/mois.ts";
   import type { DateIso, Id, Minutes } from "../../../core/types.ts";
   import { Bouton, ChampHeure, ChampTexte, Fenetre, Icone, Segment } from "../../composants/index.ts";
-  import { dateLongue, pluriel } from "../../formats.ts";
+  import { pluriel } from "../../formats.ts";
   import type { Ensemble, MoisOuvert } from "../ouvert.svelte.ts";
   import { MOTIFS, MOTIFS_ENFANT, texteCreneau, titreJour } from "../tableau/grille.ts";
   import { secondClic } from "../tableau/clic.ts";
@@ -23,9 +19,9 @@
   import { expliquer, type Faute } from "./refus.ts";
 
   const { ouvert, ouverte, onfermer }: { ouvert: MoisOuvert; ouverte: boolean; onfermer: () => void } = $props();
-  type Etape = "choix" | "absence" | "enfant" | "relais" | "reunion" | "confirmer" | "liste";
+  type Etape = "choix" | "absence" | "enfant" | "relais" | "confirmer" | "liste";
   type Motif = AbsencePrevue["motif"];
-  const TITRES: Record<Etape, string> = { choix: "Ajouter", absence: "Absence de l'assistante maternelle", enfant: "Absence d'un enfant", relais: "Accueil relais", reunion: "Réunion", confirmer: "Effacer ces présences ?", liste: "Absences de l'année" };
+  const TITRES: Record<Etape, string> = { choix: "Ajouter", absence: "Absence de l'assistante maternelle", enfant: "Absence d'un enfant", relais: "Accueil relais", confirmer: "Effacer ces présences ?", liste: "Absences de l'année" };
 
   let etape = $state<Etape>("choix"), faute = $state.raw<Faute | null>(null), zone: HTMLElement | undefined = $state();
   // --- Brouillon
@@ -43,8 +39,8 @@
   // Chaque ouverture repart de rien : un brouillon abandonné ne revient pas.
   $effect.pre(() => { if (ouverte) untrack(() => { etape = "choix"; vider(); }); });
   function vider(): void {
-    // En vue « Jour par jour », le jour affiché est sûrement celui que l'on veut noter.
-    const jour = dossier.reglages.vueSaisie === "jour" ? ouvert.jour : null;
+    // Quand la vue ne montre qu'un jour, c'est sûrement celui que l'on veut noter.
+    const jour = ouvert.etat.modules.vue?.montre === "jour" ? ouvert.jour : null;
     du = jour; au = null; motif = "conges"; enfant = enfants[0]?.id ?? null; motifEnfant = "malade"; prenom = ""; faute = null; enAttente = null;
     arrivee = 540 as Minutes; depart = 1020 as Minutes;
   }
@@ -53,7 +49,6 @@
   function ecarter(e: MouseEvent): void { if (secondClic(e) && performance.now() - change < 600) { e.preventDefault(); e.stopPropagation(); } }
   async function aller(e: Etape): Promise<void> {
     if (e !== "confirmer" && etape !== "confirmer") vider();
-    if (e === "reunion") arrivee = depart = null;
     etape = e; faute = null; change = performance.now(); await tick();
     zone?.querySelector<HTMLElement>("input:checked, input[type=text], button")?.focus();
   }
@@ -93,27 +88,14 @@
       if (r.etat === "refuse") { void refuser(r.raison === "horaire-invalide" && (arrivee === null || depart === null) ? { champ: "depart", texte: "Indiquer l'heure d'arrivée et l'heure de départ." } : expliquer(r, { prenom })); return; }
       const reste = [r.exclus ? ` ${pluriel(r.exclus, "jour")} sans accueil ${r.exclus > 1 ? "exclus" : "exclu"}.` : "", r.dejaNotes ? ` ${pluriel(r.dejaNotes, "jour")} déjà ${r.dejaNotes > 1 ? "notés, inchangés" : "noté, inchangé"}.` : ""].join("");
       ecrire({ mois: r.mois }, `${prenom.trim()} ajouté sur ${pluriel(r.jours, "jour")}.${reste}`);
-    } else if (etape === "reunion") noterReunion(du);
-  }
-  /** Le jour peut être dans un autre mois que celui affiché : `ouvert.changer` ne suffit pas. */
-  function noterReunion(date: DateIso): void {
-    const ctx = ouvert.ctx, c = { arrivee, depart };
-    if (arrivee === null || depart === null) { void refuser({ champ: "depart", texte: "Indiquer l'heure de début et l'heure de fin." }); return; }
-    if (horairesARevoir({ date, sansAccueil: null, confirme: false, presences: [], reunions: [c] }).length) { void refuser({ champ: "depart", texte: "L'heure de fin doit être après l'heure de début." }); return; }
-    const connu = vivants(dossier.mois).find((m) => m.annee === anneeDe(date) && m.mois === moisDe(date)) ?? moisVide(anneeDe(date), moisDe(date), ctx.maintenant), v = verrou(connu, ctx.annees);
-    if (v) { void refuser(expliquer({ etat: "refuse", raison: "verrouille", date, verrou: v })); return; }
-    const m = preremplir(connu, ctx), j = jourDu(m, date);
-    if (j?.sansAccueil) { void refuser({ champ: "du", texte: "L'assistante maternelle est notée absente ce jour-là. Retirer d'abord cette absence." }); return; }
-    // Une réunion seule ferait passer pour complète une journée dont les présences ont été oubliées.
-    if (!j && presencesHabituelles(date, ctx.enfants).length) { void refuser({ champ: "du", texte: "Les présences de ce jour ne sont pas encore saisies. Les compléter d'abord." }); return; }
-    ecrire({ mois: [ajouterReunion(m, ctx, date, c)] }, `Réunion ajoutée le ${dateLongue(date)}, ${texteCreneau(c)}.`);
+    }
   }
   const erreurDe = (champ: Faute["champ"]): string | undefined => (faute?.champ === champ ? faute?.texte : undefined);
   /** Ce qui serait effacé ce jour-là. */
   function contenu(d: DateIso): string {
     const m = vivants(dossier.mois).find((x) => x.annee === anneeDe(d) && x.mois === moisDe(d)), j = m && jourDu(m, d); if (!j) return "";
     const presences = j.presences.map((p) => { const q = p.qui, nom = q.type === "relais" ? q.prenom || "Relais" : dossier.enfants.find((e) => e.id === q.enfant)?.prenom ?? "Enfant"; return `${nom} ${p.absent ? MOTIFS_ENFANT[p.motif].nom : p.creneaux.map(texteCreneau).join(" et ")}`; });
-    return [...presences, ...j.reunions.map((c) => `réunion ${texteCreneau(c)}`)].join(", ") || "aucune présence";
+    return [...presences, ...ouvert.etat.modules.horaires.flatMap((h) => h.lire(j).map((c) => `${h.nom.toLowerCase()} ${texteCreneau(c)}`))].join(", ") || "aucune présence";
   }
 </script>
 
@@ -146,7 +128,6 @@
       {@render choix("absence", "Absence de l'assistante maternelle", "Congés, arrêt maladie, formation, RTT : aucun accueil ces jours-là")}
       {#if enfants.length}{@render choix("enfant", "Absence d'un enfant", "Malade ou en congé, un jour ou plusieurs")}{/if}
       {@render choix("relais", "Accueil relais", "Enfant accueilli quelques jours")}
-      {@render choix("reunion", "Réunion", "En semaine ou un samedi")}
       {@render choix("liste", "Absences de l'année", "Voir ou retirer les absences de l'assistante maternelle")}
     {:else if etape === "absence"}
       <Segment legende="Motif" legendeVisible valeur={motif} options={motifs} onchange={(m) => { motif = m; faute = null; }} />
@@ -162,10 +143,6 @@
       {@render dates(true)}
       {@render heures("Arrivée", "Départ")}
       <p class="petit doux">Tous les jours ouvrés de la période sont remplis. L'enfant n'est pas ajouté à la liste des enfants.</p>
-    {:else if etape === "reunion"}
-      {@render dates(false)}
-      {@render heures("Début", "Fin")}
-      <p class="petit doux">Une réunion un samedi compte entièrement en heures supplémentaires.</p>
     {:else if etape === "confirmer" && enAttente}
       <p>Ces jours contiennent des présences notées à la main. L'absence {enAttente.depuis === "enfant" ? `de ${prenomEnfant ?? "l'enfant"} remplacerait ses horaires` : "les effacerait"} :</p>
       <ul>{#each enAttente.effacees as d (d)}<li><b>{titreJour(d)}</b> : {contenu(d)}</li>{/each}</ul>

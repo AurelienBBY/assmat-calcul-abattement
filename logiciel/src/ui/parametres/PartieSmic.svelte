@@ -63,7 +63,7 @@
 <section class="bloc" aria-labelledby="titre-regle">
   <h3 id="titre-regle">Quel SMIC pour chaque année ?</h3>
   <p><b>SMIC du jour :</b> chaque journée est calculée avec le SMIC en vigueur ce jour-là. C'est la règle des impôts, à garder dans le doute.</p>
-  <p><b>SMIC de janvier :</b> un seul montant pour toute l'année, comme dans l'ancien outil. L'abattement est plus bas si le SMIC augmente en cours d'année.</p>
+  <p><b>SMIC de janvier :</b> un seul montant pour toute l'année, celui du 1er janvier. L'abattement est plus bas si le SMIC augmente en cours d'année.</p>
   {#each annees as a (a)}
     {const r = $derived(reglagesAnnee(d.annees, a, ""))}
     <div class="regle">

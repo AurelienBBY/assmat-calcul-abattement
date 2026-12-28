@@ -42,9 +42,9 @@ export class Modules {
   readonly vue: AvecId<VueModule> | null = $derived.by(() => this.vues.find((v) => v.id === this.#etat.dossier.reglages.vueSaisie) ?? null);
   /** Les présences peuvent se relire semaine par semaine. Sinon, aucun texte n'en parle : tout se valide en une fois, depuis le tableau. */
   get parSemaine(): boolean { return this.vues.some((v) => v.montre === "semaine"); }
-  readonly horaires: readonly AvecId<HorairesModule>[] = $derived.by(() => this.#part("horaires").map(({ id, part }) => ({ ...part, id })));
+  readonly horaires: readonly AvecId<HorairesModule>[] = $derived.by(() => this.#part("horaires").map(({ id, part }) => ({ ...part, id, lire: (j: Jour) => this.#essayer(id, () => part.lire(j), []) })));
   /** Le jour porte un horaire d'un module actif. */
-  readonly aUnHoraire: (j: Jour) => boolean = $derived.by(() => { const l = this.horaires; return (j: Jour) => l.some((h) => this.#essayer(h.id, () => h.lire(j).length > 0, false)); });
+  readonly aUnHoraire: (j: Jour) => boolean = $derived.by(() => { const l = this.horaires; return (j: Jour) => l.some((h) => h.lire(j).length > 0); });
   notes(ouvert: MoisOuvert): AvecId<Omit<NotesModule, "du"> & { readonly notes: ReadonlyMap<DateIso, Note> }>[] {
     return this.#part("notes").map(({ id, part }) => ({ id, titre: part.titre, sans: part.sans, notes: this.#essayer(id, () => part.du(ouvert), new Map<DateIso, Note>()) }));
   }
@@ -58,7 +58,7 @@ export class Modules {
   /** Garde les réglages et les données. Refusé, avec la raison, tant qu'une situation sert. */
   async desactiver(id: string): Promise<boolean> {
     const raison = this.retenu(id);
-    if (raison !== null) { this.#etat.message = { texte: `« ${this.#trouver(id).nom} » sert déjà : ${raison}` }; return false; }
+    if (raison !== null) { this.#etat.message = { texte: `« ${this.#trouver(id).nom} » ne peut pas être désactivé. ${raison} Le retirer fausserait la déclaration.` }; return false; }
     return this.#ecrire(id, { actif: false });
   }
   regler(id: string, reglages: Json): Promise<boolean> { return this.#ecrire(id, { reglages }); }

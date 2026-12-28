@@ -1,9 +1,7 @@
 /** Copie ouverte par double-clic. Elle est contrôlée, puis montrée dans la fenêtre « Sauvegarde », qui demande confirmation. */
-import { photosManquantes } from "../../bascule/photos.ts";
 import type { CopieOuverte } from "../../stockage/copies.ts";
 import type { Etat } from "../etat.svelte.ts";
-import { pluriel } from "../formats.ts";
-import { lireStockage, phraseErreur } from "./outils.ts";
+import { phraseErreur } from "./outils.ts";
 
 class Demande {
   controle = $state(false);
@@ -17,7 +15,7 @@ export const demande = new Demande();
 
 /** À appeler une fois au démarrage. Rend de quoi arrêter. */
 export function suivreDemandes(etat: Etat): () => void {
-  const arreterSignal = signalerRepriseInterrompue(etat), copies = etat.copies; if (!copies) return arreterSignal;
+  const copies = etat.copies; if (!copies) return () => undefined;
   let enCours: Promise<void> = Promise.resolve();
   const voir = async (annoncer: boolean): Promise<void> => {
     let ouverte = false;
@@ -37,20 +35,5 @@ export function suivreDemandes(etat: Etat): () => void {
   const demander = (annoncer: boolean): void => { enCours = enCours.then(() => voir(annoncer)); };
   const arreter = copies.surDemande(() => { demander(true); });
   demander(false);
-  return () => { arreter(); arreterSignal(); };
-}
-
-/** Logiciel arrêté au milieu des photos d'une reprise : le dire à l'ouverture suivante, avec le moyen d'y remédier. */
-function signalerRepriseInterrompue(etat: Etat): () => void {
-  let fait = false;
-  return $effect.root(() => {
-    $effect(() => {
-      if (etat.phase !== "pret" || fait) return;
-      fait = true;
-      void lireStockage(etat, (s) => s.lirePhotosReprises()).then((l) => {
-        const n = photosManquantes(l).length;
-        if (n) etat.message = { genre: "erreur", texte: `La reprise de l'ancien outil s'est arrêtée avant la fin : ${pluriel(n, "photo manque", "photos manquent")}.`, action: { texte: "Reprendre", faire: () => { etat.fenetre = "reprise"; } } };
-      }, () => undefined);
-    });
-  });
+  return arreter;
 }

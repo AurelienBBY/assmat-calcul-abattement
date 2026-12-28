@@ -3,7 +3,9 @@
   import { tick, untrack } from "svelte";
   import { Bouton, Case, Fenetre } from "../composants/index.ts";
   import type { Etat } from "../etat.svelte.ts";
+  import { photosManquantes } from "../../bascule/photos.ts";
   import { pluriel } from "../formats.ts";
+  import { lireStockage } from "./outils.ts";
   import Comparaison from "./reprise/Comparaison.svelte";
   import Ecarts from "./reprise/Ecarts.svelte";
   import Fichiers from "./reprise/Fichiers.svelte";
@@ -25,6 +27,16 @@
   $effect(() => { const e = r.etape; if (e === vue) return; vue = e; void tick().then(() => { titre?.focus({ preventScroll: true }); titre?.closest("dialog")?.scrollTo(0, 0); }); });
   // Un message d'erreur est en haut : il ne doit pas rester hors de vue.
   $effect(() => { if (r.erreur) titre?.closest("dialog")?.scrollTo(0, 0); });
+  /** Logiciel arrêté au milieu des photos d'une reprise : le dire à l'ouverture suivante, avec le moyen d'y remédier. */
+  let vu = false;
+  $effect(() => {
+    if (etat.phase !== "pret" || vu) return;
+    vu = true;
+    if (untrack(() => etat.modules.actif("ancien-outil"))) void lireStockage(etat, (s) => s.lirePhotosReprises()).then((l) => {
+      const n = photosManquantes(l).length;
+      if (n) etat.message = { genre: "erreur", texte: `La reprise de l'ancien outil s'est arrêtée avant la fin : ${pluriel(n, "photo manque", "photos manquent")}.`, action: { texte: "Reprendre", faire: () => { etat.fenetre = "module:ancien-outil"; } } };
+    }, () => undefined);
+  });
   const fermer = (): void => { if (!retenue) onfermer(); };
 </script>
 
