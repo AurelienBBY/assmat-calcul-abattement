@@ -129,7 +129,7 @@ export function reprendre(fichiers: readonly { readonly nom: string; readonly te
     const r = objet(o["settings"]), declaree = options.anneesDeclarees.includes(annee), ouAnnee = `Année ${annee}`;
     const smic = montant(r?.["smic"], ouAnnee, "SMIC saisi à la main"), impose = smic === 0 ? null : smic;
     if (impose !== null) dire(ouAnnee, "SMIC saisi à la main dans l'ancien outil : conservé pour toute l'année.");
-    const a: Annee = { annee, declaree, regleSmic: declaree ? "janvier" : "jour", smicImpose: impose, forfaitRepas: null, rtt: null, montantsDeclares: null, employeurDeclare: declaree ? "collectivite" : null, ...suivi(r) };
+    const a: Annee = { annee, declaree, regleSmic: declaree ? "janvier" : "jour", smicImpose: impose, forfaitRepas: null, rtt: null, montantsDeclares: null, employeurDeclare: declaree ? "collectivite" : null, declarantDeclare: declaree ? 1 : null, ...suivi(r) };
     if (smicPour(`${annee}-01-01` as DateIso, a, fourni) === null) dire(ouAnnee, "Aucun SMIC connu pour cette année : abattement non calculé tant qu'il n'est pas ajouté.");
     else if (smicAVerifier(a, fourni)) dire(ouAnnee, "SMIC de cette année à vérifier : le dernier montant connu est utilisé.");
     annees.push(a);

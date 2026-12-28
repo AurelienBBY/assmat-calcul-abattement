@@ -73,6 +73,8 @@ export interface Annee extends Suivi {
   readonly montantsDeclares: { readonly recu: Centimes; readonly abattement: Centimes; readonly resteImposable: Centimes } | null;
   /** Employeur au moment de la déclaration : la case reportée ne change plus si l'employeur change ensuite. null si l'année n'est pas déclarée. */
   readonly employeurDeclare: NonNullable<Employeur["type"]> | null;
+  /** De même, la place sur la déclaration ce jour-là. */
+  readonly declarantDeclare: Reglages["declarant"] | null;
 }
 
 /** Absence de l'assistante maternelle sur plusieurs jours (la crèche fermée = congés). */

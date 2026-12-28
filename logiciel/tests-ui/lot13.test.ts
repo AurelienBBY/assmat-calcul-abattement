@@ -71,7 +71,11 @@ test("accueil ponctuel : le mot de l'employeur, et rien si la situation ne sert 
 });
 
 test("déclaration : case selon l'employeur et le déclarant, gardé dans les réglages", async () => {
-  const p = await ouvrir({}, { page: "annees" }); await p.getByText("Case").first().waitFor(); assert.match(await p.locator("main").innerText(), /1AJ/); await p.getByRole("group", { name: "Place de l'assistante maternelle sur la déclaration" }).getByText("Déclarant 2").click(); await message(p).waitFor();
+  const p = await ouvrir({}, { page: "annees" }); await p.getByText("Case").first().waitFor(); assert.match(await p.locator("main").innerText(), /1AJ/);
+  // 2025 est déclarée : son déclarant ne se change plus, sauf à la rouvrir.
+  await p.getByText("Déclarant 1, comme le jour de la déclaration.").waitFor(); assert.equal(await p.getByText("Déclarant 2", { exact: true }).count(), 0);
+  const rouverte = (await dossier(p)).annees.map((x) => (x.declaree ? { ...x, declaree: false, montantsDeclares: null, employeurDeclare: null, declarantDeclare: null } : x)); await p.evaluate(async (annees) => { const e = (window as unknown as Fenetre).etat; await e.remplacer({ ...e.dossier, annees }); }, rouverte);
+  await p.getByRole("group", { name: "Place de l'assistante maternelle sur la déclaration" }).getByText("Déclarant 2").click(); await message(p).waitFor();
   assert.equal((await dossier(p)).reglages.declarant, 2); const t = await p.locator("main").innerText(); assert.match(t, /1BJ/); assert.match(t, /1HA/); assert.match(t, /versé par des parents irait en 1BA/); assert.match(t, /1HH/);
   const q = await ouvrir({ ficheEmployeur: { fiche: null, type: "parents", indemnites: "a-part" } }, { page: "annees" }); await q.getByText("Case").first().waitFor();
   // 2025 est déclarée : elle garde sa case, sauf si elle a été déclarée pour des parents.

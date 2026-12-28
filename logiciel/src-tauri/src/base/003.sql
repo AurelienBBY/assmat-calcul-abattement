@@ -1,3 +1,4 @@
+-- GELÉ : cette version est donnée. Ne plus rien changer ici ; toute évolution s'ajoute dans 004.sql (contrôlé par tests/versions.rs).
 -- Version 3 des données : fiche employeur, déclarant, agrément, vues de saisie et modules, horaires du samedi et du dimanche.
 
 -- Fiche de src/employeurs d'où viennent les réponses, puis les réponses elles-mêmes. NULL : pas encore répondu.
@@ -5,9 +6,10 @@ ALTER TABLE assistante ADD COLUMN employeur_fiche TEXT CHECK (length(employeur_f
 ALTER TABLE assistante ADD COLUMN employeur_type TEXT CHECK (employeur_type IN ('collectivite', 'parents'));
 ALTER TABLE assistante ADD COLUMN employeur_indemnites TEXT NOT NULL DEFAULT 'a-part' CHECK (employeur_indemnites IN ('a-part', 'comprises'));
 
--- Employeur au moment de la déclaration : la case reportée ne change plus. Avant, seul un organisme était prévu.
+-- Employeur et déclarant au moment de la déclaration : la case reportée ne change plus. Avant, seuls un organisme et la première place étaient notés.
 ALTER TABLE annee ADD COLUMN declare_employeur TEXT CHECK (declare_employeur IN ('collectivite', 'parents'));
-UPDATE annee SET declare_employeur = 'collectivite' WHERE declaree = 1;
+ALTER TABLE annee ADD COLUMN declare_declarant INTEGER CHECK (declare_declarant IN (1, 2));
+UPDATE annee SET declare_employeur = 'collectivite', declare_declarant = 1 WHERE declaree = 1;
 
 -- Refaite : la vue de saisie peut maintenant venir de n'importe quel module.
 CREATE TABLE reglages_v3 (

@@ -413,6 +413,8 @@ pub struct Annee {
     pub montants_declares: Option<MontantsDeclares>,
     #[serde(deserialize_with = "requis")]
     pub employeur_declare: Option<TypeEmployeur>,
+    #[serde(deserialize_with = "requis")]
+    pub declarant_declare: Option<Declarant>,
     pub modifie_le: Horodatage,
     #[serde(deserialize_with = "requis")]
     pub supprime_le: Option<Horodatage>,
@@ -534,7 +536,7 @@ struct ReglagesVersion1 {
     #[serde(rename = "chercherMisesAJour")]
     chercher_mises_a_jour: bool,
 }
-/// Sans l'employeur du jour de la déclaration.
+/// Sans l'employeur ni le déclarant du jour de la déclaration.
 #[derive(Deserialize)]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
 #[allow(dead_code)]

@@ -38,7 +38,7 @@ export function dossierInvente(graine: number, taille: { annees: number; joursPa
   const jour = (d: DateIso): Jour => ({ date: d, sansAccueil: parfois(() => parmi<MotifSansAccueil>(["conges", "arret", "formation", "rtt", "autre", "inconnu"]), .85), confirme: r() < .5, presences: liste(5, presence), reunions: r() < .2 ? liste(2, creneau) : [] });
   const annees: Annee[] = [], mois: Mois[] = [];
   for (let a = 2025; a < 2025 + taille.annees; a++) {
-    annees.push({ annee: a, declaree: r() < .5, regleSmic: parmi(["janvier", "jour"]), smicImpose: parfois(() => entier(1, 1300) as Centimes), forfaitRepas: parfois(() => entier(1, 900) as Centimes), rtt: parfois(() => ({ actif: r() < .6, jours: parfois(() => parmi([0, 10, 2.5, 7.1])), du: date(), au: date() }), .4), montantsDeclares: parfois(() => ({ recu: euros(), abattement: euros(), resteImposable: euros() }), .5), employeurDeclare: parfois(() => parmi(["collectivite", "parents"])), ...suivi() });
+    annees.push({ annee: a, declaree: r() < .5, regleSmic: parmi(["janvier", "jour"]), smicImpose: parfois(() => entier(1, 1300) as Centimes), forfaitRepas: parfois(() => entier(1, 900) as Centimes), rtt: parfois(() => ({ actif: r() < .6, jours: parfois(() => parmi([0, 10, 2.5, 7.1])), du: date(), au: date() }), .4), montantsDeclares: parfois(() => ({ recu: euros(), abattement: euros(), resteImposable: euros() }), .5), employeurDeclare: parfois(() => parmi(["collectivite", "parents"])), declarantDeclare: parfois(() => parmi([1, 2])), ...suivi() });
     for (let m = 1; m <= 12; m++) {
       if (r() < .15) continue;
       const jours = liste(taille.joursParMois, (i) => jour(`${a}-${P(m)}-${P(i + 1)}` as DateIso));
@@ -68,7 +68,7 @@ const enfantSimple = (id: string, prenom: string): Enfant => ({ id: id as Id, pr
 /** Listes emboîtées : n niveaux. */
 const profond = (n: number): Json => { let x: Json = 1; for (let i = 0; i < n; i++) x = [x]; return x; };
 const moisSimple = (annee: number, mois: number, plus: Partial<Mois> = {}): Mois => ({ annee, mois, netImposable: null, indemnites: null, presencesValidees: false, semainesRelues: [], cloture: false, jours: [], modifieLe: LE, supprimeLe: null, ...plus });
-const anneeSimple = (annee: number, plus: Partial<Annee> = {}): Annee => ({ annee, declaree: false, regleSmic: "jour", smicImpose: null, forfaitRepas: null, rtt: null, montantsDeclares: null, employeurDeclare: null, modifieLe: LE, supprimeLe: null, ...plus });
+const anneeSimple = (annee: number, plus: Partial<Annee> = {}): Annee => ({ annee, declaree: false, regleSmic: "jour", smicImpose: null, forfaitRepas: null, rtt: null, montantsDeclares: null, employeurDeclare: null, declarantDeclare: null, modifieLe: LE, supprimeLe: null, ...plus });
 
 /** Chaque exigence reçoit un stockage neuf. */
 export const EXIGENCES: readonly { readonly nom: string; readonly verifier: (s: Stockage) => Promise<void> }[] = [

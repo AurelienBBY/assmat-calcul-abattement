@@ -3,7 +3,7 @@ import type { Annee, Dossier, Enfant, Jour, Mois, Suivi } from "./modele.ts";
 import type { DateIso } from "./types.ts";
 
 /** Ce que les règles ont besoin de savoir. `{ ...dossier, aujourdhui, maintenant }` convient, éléments supprimés compris : ils sont écartés ici. */
-export interface Contexte extends Pick<Dossier, "enfants" | "absences" | "annees">, Partial<Pick<Dossier, "ficheEmployeur">> {
+export interface Contexte extends Pick<Dossier, "enfants" | "absences" | "annees">, Partial<Pick<Dossier, "ficheEmployeur" | "reglages">> {
   readonly aujourdhui: DateIso;
   /** Date et heure notées dans `modifieLe` des éléments changés. */
   readonly maintenant: string;
@@ -16,7 +16,7 @@ export const moisVide = (annee: number, mois: number, maintenant: string): Mois 
 
 /** Réglages d'une année. Jamais réglés : SMIC du jour. */
 export const reglagesAnnee = (annees: readonly Annee[], annee: number, maintenant: string): Annee =>
-  vivants(annees).find((a) => a.annee === annee) ?? { annee, declaree: false, regleSmic: "jour", smicImpose: null, forfaitRepas: null, rtt: null, montantsDeclares: null, employeurDeclare: null, modifieLe: maintenant, supprimeLe: null };
+  vivants(annees).find((a) => a.annee === annee) ?? { annee, declaree: false, regleSmic: "jour", smicImpose: null, forfaitRepas: null, rtt: null, montantsDeclares: null, employeurDeclare: null, declarantDeclare: null, modifieLe: maintenant, supprimeLe: null };
 export const estDeclaree = (annees: readonly Annee[], annee: number): boolean => vivants(annees).some((a) => a.annee === annee && a.declaree);
 
 /** Montant des indemnités encore à saisir. Jamais si l'employeur les a déjà comprises dans le net imposable ; un montant saisi compte toujours. */
