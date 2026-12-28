@@ -1,6 +1,6 @@
 import { estDeclaree, identique, ModificationRefusee, reglagesAnnee, vivants, type Contexte } from "./contexte.ts";
 import { bilanAnnee, bilanMois, manqueAuBilan, montantsAGarder, type ManqueAnnee } from "./bilan.ts";
-import type { Annee, Dossier, Mois } from "./modele.ts";
+import type { Annee, Dossier, Employeur, Mois } from "./modele.ts";
 import { bareme as baremeDe, type Bareme } from "./smic.ts";
 import { somme, type Centimes } from "./types.ts";
 
@@ -9,10 +9,12 @@ export const manquePourDeclarer = (mois: readonly Mois[], annee: Annee, ctx: Con
 export function declarerAnnee(mois: readonly Mois[], annee: Annee, ctx: Contexte, bareme: Bareme): { readonly etat: "declaree"; readonly annee: Annee } | { readonly etat: "refuse"; readonly manque: readonly ManqueAnnee[] } {
   if (annee.declaree) return { etat: "declaree", annee };
   const b = bilanAnnee(mois, annee, ctx, bareme), manque = manqueAuBilan(b);
-  return manque.length ? { etat: "refuse", manque } : { etat: "declaree", annee: { ...annee, declaree: true, montantsDeclares: montantsAGarder(b), modifieLe: ctx.maintenant } };
+  return manque.length ? { etat: "refuse", manque } : { etat: "declaree", annee: { ...annee, declaree: true, montantsDeclares: montantsAGarder(b), employeurDeclare: ctx.ficheEmployeur?.type ?? "collectivite", modifieLe: ctx.maintenant } };
 }
+/** Employeur dont dépend la case du salaire : celui du jour de la déclaration pour une année déclarée, sinon celui d'aujourd'hui. */
+export const employeurDe = (annee: Annee, actuel: Employeur): Employeur["type"] => (annee.declaree ? annee.employeurDeclare ?? "collectivite" : actuel.type);
 /** Toute correction devra aussi être faite sur la déclaration. */
-export const rouvrirAnnee = (annee: Annee, maintenant: string): Annee => (annee.declaree ? { ...annee, declaree: false, montantsDeclares: null, modifieLe: maintenant } : annee);
+export const rouvrirAnnee = (annee: Annee, maintenant: string): Annee => (annee.declaree ? { ...annee, declaree: false, montantsDeclares: null, employeurDeclare: null, modifieLe: maintenant } : annee);
 
 /** Règle du SMIC, SMIC imposé et forfait repas. Refusé si l'année est déclarée. */
 export function reglerAnnee(annee: Annee, r: Partial<Pick<Annee, "regleSmic" | "smicImpose" | "forfaitRepas">>, maintenant: string): Annee {

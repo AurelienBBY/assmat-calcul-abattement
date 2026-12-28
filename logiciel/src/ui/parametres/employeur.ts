@@ -12,7 +12,7 @@ export function phrasesEmployeur(d: Dossier, apres: Employeur): string[] {
   if (avant.indemnites !== apres.indemnites) l.push(apres.indemnites === "comprises" ? "Salaire du mois : les indemnités ne sont plus demandées. Celles déjà saisies comptent toujours." : "Salaire du mois : les indemnités sont demandées, en plus du net imposable.");
   if (apres.indemnites === "a-part" && motsPaie(avant).indemnites.nom !== mots) l.push(`Salaire du mois : les indemnités s'appellent « ${mots} », comme sur la fiche de paie.`);
   const annees = a === b ? [] : [...new Set(d.annees.map((x) => x.annee))].filter((x) => estDeclaree(d.annees, x)).sort();
-  if (annees.length) l.push(`${annees.length > 1 ? `Les années ${enumerer(annees.map(String))} sont déclarées : leurs montants restent` : `L'année ${annees[0]} est déclarée : ses montants restent`} les mêmes. Seul le nom de la case affichée suit le nouvel employeur.`);
+  if (annees.length) l.push(`${annees.length > 1 ? `Les années ${enumerer(annees.map(String))} sont déclarées : ni leurs montants ni leur case ne changent.` : `L'année ${annees[0]} est déclarée : ni ses montants ni sa case ne changent.`}`);
   return l;
 }
 /** Employeur et modules ensemble. « Annuler » les remet tant que rien d'autre n'y a touché. */

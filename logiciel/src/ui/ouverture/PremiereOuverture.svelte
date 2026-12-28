@@ -105,6 +105,8 @@
   const utiles = MODULES.filter((m) => m.famille !== "situation" && m.famille !== "saisie" && !ecransDe(m.id).ouverture);
   const fiche = $derived(ficheDe(b.employe.choix)), proposes = $derived(fiche !== null && fiche.modules.some((x) => utiles.some((m) => m.id === x.id)));
   const cocher = (id: string, oui: boolean): void => poser({ modules: oui ? [...b.modules.filter((x) => x !== id), id] : b.modules.filter((x) => x !== id) });
+  /** Le samedi et le dimanche se proposent dès que la case est cochée, avant même la fin. */
+  const weekend = $derived(b.modules.some((id) => ecransDe(id).permet?.includes("week-end")));
   const nomsDe = (l: readonly Module[]): string[] => l.filter((m) => b.modules.includes(m.id)).map((m) => m.nom);
   const employeur = $derived.by(() => { const quoi = fiche?.nom ?? (b.employe.choix === null ? "" : b.employe.type === "parents" ? "Des parents" : "Autre employeur"), nom = b.employeur.trim(); return [...new Set([nom, quoi].filter(Boolean))].join(", ") || "Non indiqué"; });
   const TAILLES = { normale: "normale", grande: "grande", "tres-grande": "très grande" } as const;
@@ -176,7 +178,7 @@
         {#if formulaire}
           <div class="enfant" role="group" aria-label={formulaire.rang === null ? "Enfant à ajouter" : "Enfant à modifier"}>
             <h2>{formulaire.rang !== null ? "Modifier" : b.enfants.length ? "Autre enfant" : "Premier enfant"}</h2>
-            <ChampsEnfant weekend={etat.modules.permet("week-end")} valeur={formulaire.enfant} onchange={poserEnfant} repere={aujourdhui} {faute} />
+            <ChampsEnfant {weekend} valeur={formulaire.enfant} onchange={poserEnfant} repere={aujourdhui} {faute} />
             <div class="rangee">
               <Bouton onclick={() => { void ajouter(); }}>{formulaire.rang === null ? "Ajouter cet enfant" : "Enregistrer"}</Bouton>
               {#if b.enCours && b.enfants.length}<Bouton genre="discret" onclick={() => { poser({ enCours: null }); faute = null; void viser(zone, "autre"); }}>Annuler</Bouton>{/if}

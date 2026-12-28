@@ -1,7 +1,7 @@
 <script lang="ts">
   import { untrack } from "svelte";
   import { BORNES } from "../../stockage/contrat.ts";
-  import { Bouton, ChampTexte } from "../composants/index.ts";
+  import { Bouton, ChampTexte, Segment } from "../composants/index.ts";
   import type { Etat } from "../etat.svelte.ts";
   import FenetreAjout from "../saisie/absences/FenetreAjout.svelte";
   import ListeAbsences from "../saisie/absences/ListeAbsences.svelte";
@@ -35,6 +35,8 @@
 <p class="petit doux">Ces informations apparaissent sur les documents imprimés. Chaque champ s'enregistre dès qu'il est rempli.</p>
 <div class="agrement">
   <ChampTexte etiquette="Enfants accueillis en même temps" exemple="Exemple : 4" aide="Nombre écrit sur l'agrément. Une journée qui le dépasse est signalée. Vide : aucun signalement." valeur={d.reglages.enfantsMax === null ? "" : String(d.reglages.enfantsMax)} onchange={changerAgrement} onfrappe={() => { fauteAgrement = undefined; }} longueurMax={3} erreur={fauteAgrement} />
+  <div><Segment legende="Place sur la déclaration d'impôts" legendeVisible valeur={d.reglages.declarant === 2 ? "2" : "1"} onchange={(v) => changerReglages(etat, { declarant: v === "2" ? 2 : 1 })} options={[{ valeur: "1", texte: "Déclarant 1" }, { valeur: "2", texte: "Déclarant 2" }]} />
+    <p class="petit doux">Le premier ou le second nom écrit sur la déclaration.</p></div>
 </div>
 
 <BlocEmployeur {etat} {demande} />
@@ -50,7 +52,7 @@
 
 <style>
   .champs{ display: grid; grid-template-columns: repeat(auto-fit, minmax(min(14rem, 100%), 1fr)); gap: 1rem; align-items: start; }
-  .agrement{ max-width: 24rem; }
+  .agrement{ display: grid; grid-template-columns: repeat(auto-fit, minmax(min(18rem, 100%), 1fr)); gap: 1rem 2rem; align-items: start; }
   .bloc{ display: grid; grid-template-columns: minmax(0, 1fr); gap: .7rem; padding-top: 1rem; border-top: 1px solid var(--trait); }
   .tete{ display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: .4rem 1rem; }
   h3:focus:not(:focus-visible){ outline: none; }

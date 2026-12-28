@@ -5,6 +5,10 @@ ALTER TABLE assistante ADD COLUMN employeur_fiche TEXT CHECK (length(employeur_f
 ALTER TABLE assistante ADD COLUMN employeur_type TEXT CHECK (employeur_type IN ('collectivite', 'parents'));
 ALTER TABLE assistante ADD COLUMN employeur_indemnites TEXT NOT NULL DEFAULT 'a-part' CHECK (employeur_indemnites IN ('a-part', 'comprises'));
 
+-- Employeur au moment de la déclaration : la case reportée ne change plus. Avant, seul un organisme était prévu.
+ALTER TABLE annee ADD COLUMN declare_employeur TEXT CHECK (declare_employeur IN ('collectivite', 'parents'));
+UPDATE annee SET declare_employeur = 'collectivite' WHERE declaree = 1;
+
 -- Refaite : la vue de saisie peut maintenant venir de n'importe quel module.
 CREATE TABLE reglages_v3 (
   id                    INTEGER PRIMARY KEY CHECK (id = 1),

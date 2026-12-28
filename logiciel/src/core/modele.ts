@@ -71,6 +71,8 @@ export interface Annee extends Suivi {
   readonly rtt: { readonly actif: boolean; readonly jours: number | null; readonly du: DateIso; readonly au: DateIso } | null;
   /** Montants au moment de la déclaration : ils font foi, même si le barème ou les calculs changent plus tard. null si l'année n'est pas déclarée. */
   readonly montantsDeclares: { readonly recu: Centimes; readonly abattement: Centimes; readonly resteImposable: Centimes } | null;
+  /** Employeur au moment de la déclaration : la case reportée ne change plus si l'employeur change ensuite. null si l'année n'est pas déclarée. */
+  readonly employeurDeclare: NonNullable<Employeur["type"]> | null;
 }
 
 /** Absence de l'assistante maternelle sur plusieurs jours (la crèche fermée = congés). */

@@ -68,6 +68,13 @@ fn vraie_base_de_la_version_2() {
     let origine: Contenu<Value> =
         serde_json::from_str(include_str!("jeux/version-2.json")).unwrap();
     assert!(attendu.annees.iter().any(|a| a.forfait_repas.is_some()));
+    assert!(attendu.annees.iter().any(|a| a.declaree));
+    for a in &attendu.annees {
+        assert_eq!(
+            a.employeur_declare,
+            a.declaree.then_some(TypeEmployeur::Collectivite)
+        );
+    }
     assert!(!attendu.modules.is_empty() && attendu.reglages.vue_saisie.as_str() == "jour");
     for _ in 0..2 {
         let b = Base::ouvrir(t.path()).unwrap();

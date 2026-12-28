@@ -1,6 +1,7 @@
 <script lang="ts">
   /** La déclaration expliquée : ce qui manque, puis les montants à reporter, puis l'année figée une fois déclarée. */
   import { tick } from "svelte";
+  import { employeurDe } from "../../core/annee.ts";
   import { declaration, estPrete, estProvisoire, type Montants } from "../../core/bilan.ts";
   import { tarifRepas } from "../../core/repas.ts";
   import { BarreAnnee, Bouton, Carte, Etiquette, Fenetre } from "../composants/index.ts";
@@ -17,7 +18,7 @@
   const { etat, annee }: { etat: Etat; annee: number } = $props();
   const manque = $derived(manqueDe(etat, annee)), pret = $derived(estPrete(bilanDe(etat, annee, false)));
   /** Pas prête : seuls les mois clôturés comptent. */
-  const b = $derived(bilanDe(etat, annee, !pret)), d = $derived(declaration(b, etat.dossier.reglages.declarant, etat.dossier.ficheEmployeur.type)), n = $derived(b.clotures.length);
+  const b = $derived(bilanDe(etat, annee, !pret)), d = $derived(declaration(b, etat.dossier.reglages.declarant, employeurDe(reglages(etat, annee), etat.dossier.ficheEmployeur))), n = $derived(b.clotures.length);
   const finie = $derived(annee < anneeEnCours(etat)), avec = $derived(d?.choix === "avec"), provisoire = $derived(estProvisoire(b)), repas = $derived(!b.declaree && b.repas.aVerifier);
   /** Le détail des SMIC ne sert que si l'abattement compte dans la comparaison. */
   const smics = $derived(pret && !b.declaree && b.calcul.abattement > 0);

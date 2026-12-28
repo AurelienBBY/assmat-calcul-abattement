@@ -3,6 +3,7 @@
    * Les montants à reporter, case par case. Sources : brochure pratique 2026 de l'administration, « Assistants maternels », et notice 2041-GJ pour la case selon l'employeur
    * (en ligne, le montant prérempli ne se corrige pas et l'abattement s'indique à part ; sur papier, le revenu s'écrit après abattement).
    */
+  import { employeurDe } from "../../core/annee.ts";
   import type { BilanAnnee, Declaration } from "../../core/bilan.ts";
   import { Bouton, Segment } from "../composants/index.ts";
   import type { Etat } from "../etat.svelte.ts";
@@ -10,7 +11,7 @@
   import { choix } from "./choix.svelte.ts";
   import { changerReglages } from "../parametres/regler.ts";
   import { copier } from "./copier.ts";
-  import { euros, nombre } from "./lecture.ts";
+  import { euros, nombre, reglages } from "./lecture.ts";
   import { Voix } from "./voix.svelte.ts";
 
   const { etat, b, d }: { etat: Etat; b: BilanAnnee; d: Declaration } = $props();
@@ -44,7 +45,7 @@
 
   const declarant = $derived(etat.dossier.reglages.declarant);
   /** Une année peut réunir les deux : chaque revenu va alors dans sa case. */
-  const employeur = $derived(etat.dossier.ficheEmployeur.type === "parents"
+  const employeur = $derived(employeurDe(reglages(etat, b.annee), etat.dossier.ficheEmployeur) === "parents"
     ? `La case ${rev} vaut pour un salaire versé par des parents. Celui d'une crèche, d'une mairie ou d'un CCAS irait en ${declarant === 2 ? "1BJ" : "1AJ"}. L'abattement se note toujours en ${abt}.`
     : `La case ${rev} vaut pour un employeur comme une crèche, une mairie, un CCAS ou une association. Un salaire versé par des parents irait en ${declarant === 2 ? "1BA" : "1AA"}. L'abattement se note toujours en ${abt}.`);
   const voix = new Voix();

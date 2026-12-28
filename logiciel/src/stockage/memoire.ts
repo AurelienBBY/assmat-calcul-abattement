@@ -49,7 +49,7 @@ const verifierAbsence = (a: AbsencePrevue) => { identifiant(a.id); date(a.du); d
 function verifierAnnee(a: Annee): void {
   entier(a.annee, BORNES.annee); parmi(a.regleSmic, ["janvier", "jour"]); siDonne(a.smicImpose, montantSmic); siDonne(a.forfaitRepas, montantSmic); suivi(a);
   siDonne(a.rtt, (r) => { siDonne(r.jours, (n) => exiger(n >= BORNES.rttJours[0] && n <= BORNES.rttJours[1])); date(r.du); date(r.au); });
-  siDonne(a.montantsDeclares, (m) => { montant(m.recu); montant(m.abattement); montant(m.resteImposable); });
+  siDonne(a.montantsDeclares, (m) => { montant(m.recu); montant(m.abattement); montant(m.resteImposable); }); siDonne(a.employeurDeclare, (t) => parmi(t, ["collectivite", "parents"]));
 }
 function verifierMois(m: Mois, enfants: ReadonlySet<string>): void {
   mois1a12(m.annee, m.mois); siDonne(m.netImposable, montant); siDonne(m.indemnites, montant); suivi(m); m.semainesRelues.forEach(date); sansDoublon(m.jours.map((j) => j.date));

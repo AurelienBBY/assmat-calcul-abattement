@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { effetReglage } from "../src/core/annee.ts";
+import { declarerAnnee, effetReglage, employeurDe as employeurDeLAnnee, rouvrirAnnee } from "../src/core/annee.ts";
+import { bareme } from "../src/core/smic.ts";
 import type { Employeur } from "../src/core/modele.ts";
 import { AUTRE, avecModules, demandeIndemnites, employeurDe, modulesProposes, motsPaie, reponseDe, SANS_REPONSE } from "../src/employeurs/choix.ts";
 import { FICHES } from "../src/employeurs/liste.ts";
@@ -38,4 +39,11 @@ test("brouillon : employeur et modules repris ; celui d'une version d'avant se l
   const b = { ...brouillonVide(), etape: "situation" as const, prenom: "Zoé", employe: { choix: "ccas-grenoble", type: null, indemnites: "inconnu" as const }, modules: ["fiches"] }; assert.deepEqual(lireTexte(JSON.stringify(b)), b);
   const { employe: _e, modules: _m, ...ancien } = b; assert.deepEqual(lireTexte(JSON.stringify({ ...ancien, etape: "enfants" })), { ...ancien, etape: "enfants", employe: SANS_REPONSE, modules: [] });
   for (const x of [{ ...b, modules: [3] }, { ...b, employe: { ...b.employe, type: "x" } }, { ...b, employe: null }]) assert.equal(lireTexte(JSON.stringify(x)), null);
+});
+test("année déclarée : la case reste celle de l'employeur du jour de la déclaration", () => {
+  const d = dossierExemple(D("2027-01-05")), declaree = d.annees.find((a) => a.declaree); assert.ok(declaree); assert.equal(declaree.employeurDeclare, "collectivite");
+  const parents: Employeur = { fiche: "parents", type: "parents", indemnites: "a-part" }, ctx = { ...d, ficheEmployeur: parents, aujourdhui: D("2027-01-05"), maintenant: "2027-01-05T10:00:00.000Z" };
+  assert.equal(employeurDeLAnnee(declaree, parents), "collectivite");
+  const ouverte = rouvrirAnnee(declaree, ctx.maintenant); assert.equal(ouverte.employeurDeclare, null); assert.equal(employeurDeLAnnee(ouverte, parents), "parents");
+  const refaite = declarerAnnee(d.mois, ouverte, ctx, bareme([])); assert.ok(refaite.etat === "declaree"); assert.equal(refaite.annee.employeurDeclare, "parents"); assert.equal(employeurDeLAnnee(refaite.annee, d.ficheEmployeur), "parents");
 });

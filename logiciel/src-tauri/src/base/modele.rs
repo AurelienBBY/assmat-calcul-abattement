@@ -411,6 +411,8 @@ pub struct Annee {
     pub rtt: Option<Rtt>,
     #[serde(deserialize_with = "requis")]
     pub montants_declares: Option<MontantsDeclares>,
+    #[serde(deserialize_with = "requis")]
+    pub employeur_declare: Option<TypeEmployeur>,
     pub modifie_le: Horodatage,
     #[serde(deserialize_with = "requis")]
     pub supprime_le: Option<Horodatage>,

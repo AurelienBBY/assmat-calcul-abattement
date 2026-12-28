@@ -62,7 +62,7 @@ export function planifier(copies: readonly FichierChoisi[], propre: Dossier, ava
   // Année réglée ici mais sans aucun mois : la réponse « déjà déclarée » vaut pour elle.
   const annees = dossier.annees.map((a): Annee => {
     const n = reprise.dossier.annees.find((x) => x.annee === a.annee);
-    return n?.declaree && !a.declaree && declarees.includes(a.annee) && !vivants(ici.mois).some((m) => m.annee === a.annee) ? { ...a, declaree: true, regleSmic: n.regleSmic, smicImpose: n.smicImpose, montantsDeclares: n.montantsDeclares, modifieLe: maintenant } : a;
+    return n?.declaree && !a.declaree && declarees.includes(a.annee) && !vivants(ici.mois).some((m) => m.annee === a.annee) ? { ...a, declaree: true, regleSmic: n.regleSmic, smicImpose: n.smicImpose, montantsDeclares: n.montantsDeclares, employeurDeclare: n.employeurDeclare, modifieLe: maintenant } : a;
   });
   return {
     reprise, dossier: { ...dossier, annees }, repris: f.repris, ecarts: ecarts.filter((e) => !(e.type === "annee" && annees.some((a) => a.annee === e.annee && a.declaree))),
