@@ -1,7 +1,7 @@
 /** Essais communs : ils valent pour tout dossier de src/modules, présent ou à venir. Rien à y ajouter pour un nouveau module. */
 import assert from "node:assert/strict";
 import { existsSync, readdirSync, readFileSync, statSync } from "node:fs";
-import { dirname, join, relative, resolve } from "node:path";
+import { dirname, join, relative, resolve, sep } from "node:path";
 import { test } from "node:test";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import { bilanAnnee, declaration } from "../src/core/bilan.ts";
@@ -17,12 +17,14 @@ import { BORNES } from "../src/stockage/contrat.ts";
 import { hasard } from "./ancien.ts";
 import { D, dossierHasard } from "./maquette.ts";
 
+/** Windows écrit les chemins avec « \ » : tout est comparé avec « / ». */
+const chemin = (p: string): string => p.split(sep).join("/");
 const RACINE = fileURLToPath(new URL("../src/", import.meta.url)), DOSSIER = join(RACINE, "modules");
 const dossiers = readdirSync(DOSSIER).filter((n) => statSync(join(DOSSIER, n)).isDirectory()).sort();
 const fichiers = (d: string): string[] => readdirSync(d, { withFileTypes: true }).flatMap((e) => (e.isDirectory() ? fichiers(join(d, e.name)) : /\.(ts|svelte)$/.test(e.name) ? [join(d, e.name)] : []));
 const MODULES: readonly { readonly dossier: string; readonly m: Module }[] = await Promise.all(dossiers.map(async (dossier) => ({ dossier, m: ((await import(pathToFileURL(join(DOSSIER, dossier, "module.ts")).href)) as { default: Module }).default })));
 /** Imports écrits dans un fichier, en chemins depuis src/ ; un paquet garde son nom. */
-const imports = (f: string): string[] => [...readFileSync(f, "utf8").matchAll(/(?:\bfrom|\bimport)\s*\(?\s*["']([^"']+)["']/g)].map(([, x = ""]) => (x.startsWith(".") ? relative(RACINE, resolve(dirname(f), x)) : x));
+const imports = (f: string): string[] => [...readFileSync(f, "utf8").matchAll(/(?:\bfrom|\bimport)\s*\(?\s*["']([^"']+)["']/g)].map(([, x = ""]) => (x.startsWith(".") ? chemin(relative(RACINE, resolve(dirname(f), x))) : x));
 
 test("il y a des modules, chacun avec sa description et ses écrans", () => {
   assert.ok(dossiers.length >= 5);
@@ -74,8 +76,8 @@ const ECRIRE = /\.(enregistrer|changer|changerEnsemble|remplacer|remplacerDossie
 const DEHORS = /\bfetch\b|XMLHttpRequest|WebSocket|EventSource|sendBeacon|localStorage|sessionStorage|indexedDB|document\.cookie|__TAURI|\bimport\s*\(|<iframe|\bsrc="http/;
 for (const { dossier, m } of MODULES) test(`${dossier} : pas de réseau, pas d'autre module, pas d'écriture ailleurs`, () => {
   for (const f of fichiers(join(DOSSIER, dossier))) {
-    if (f.includes(`${dossier}/essais/`)) continue;
-    const ici = relative(DOSSIER, f), texte = readFileSync(f, "utf8"), permis = m.famille === "saisie" || m.famille === "situation" ? ["changer", "changerEnsemble"] : ECRITURES[dossier] ?? [];
+    if (chemin(f).includes(`${dossier}/essais/`)) continue;
+    const ici = chemin(relative(DOSSIER, f)), texte = readFileSync(f, "utf8"), permis = m.famille === "saisie" || m.famille === "situation" ? ["changer", "changerEnsemble"] : ECRITURES[dossier] ?? [];
     for (const x of imports(f)) assert.ok(x === "svelte" || x.startsWith("svelte/") || x === "stockage/contrat.ts" || /^modules\/(?!registre|anciens)[\w-]+\.ts$/.test(x) || ["core/", "ui/", `modules/${dossier}/`, ...(dossier === "ancien-outil" ? ["bascule/"] : [])].some((d) => x.startsWith(d)), `${ici} importe ${x}`);
     assert.doesNotMatch(texte, DEHORS, ici);
     for (const [ecrit, nom, champ] of texte.matchAll(ECRIRE)) assert.ok(permis.includes(nom ?? champ ?? ""), `${ici} écrit : ${ecrit} (${nom ?? champ})`);
@@ -83,7 +85,7 @@ for (const { dossier, m } of MODULES) test(`${dossier} : pas de réseau, pas d'a
 });
 test("la base ne connaît aucun module : elle passe par le registre", () => {
   for (const f of fichiers(RACINE)) {
-    const ici = relative(RACINE, f); if (ici.startsWith("modules/")) continue;
+    const ici = chemin(relative(RACINE, f)); if (ici.startsWith("modules/")) continue;
     for (const x of imports(f)) { assert.ok(!dossiers.some((d) => x.startsWith(`modules/${d}/`)), `${ici} importe ${x}`); if (/^(core|stockage)\//.test(ici)) assert.ok((!x.startsWith("modules/") || x === "modules/anciens.ts" /* une liste, pas un module */) && !x.startsWith("ui/"), `${ici} importe ${x}`); }
   }
   for (const f of fichiers(join(RACINE, "ui"))) for (const d of dossiers) assert.ok(!new RegExp(`(actif|activer|vueSaisie\\s*===?|module:)\\W*["'\`]?${d}["'\`]`).test(readFileSync(f, "utf8")), `${relative(RACINE, f)} nomme ${d}`);
