@@ -56,7 +56,7 @@
   /* Beaucoup d'enfants le même jour : le texte se lit de haut en bas plutôt que d'être coupé. */
   @container barre (max-width: 2.95rem){ .h, b{ font-size: .75rem; letter-spacing: -.05em; } }
   @container barre (max-width: 2.3rem){ .h{ letter-spacing: -.075em; } .gras .h{ font-weight: 700; } }
-  @container barre (max-width: 2.05rem){ .textes{ writing-mode: vertical-rl; flex-direction: row; width: 100%; line-height: 1; } .h, b{ font-size: .825rem; letter-spacing: 0; } b{ max-width: none; max-height: 100%; } .sans-arrivee .h:first-child, .sans-depart .h:last-child{ font-size: .95rem; line-height: 1; } }
+  @container barre (max-width: 2.05rem){ .textes{ writing-mode: vertical-rl; flex-direction: row; width: 100%; line-height: 1; } .h, b{ font-size: .825rem; letter-spacing: 0; } b{ max-width: none; max-height: 100%; } .sans-arrivee .h:first-child, .sans-depart .h:last-child{ font-size: .82rem; line-height: 1; } }
   @container barre (max-height: 4rem) and (min-width: 2.05rem){ b{ display: none; } .reunion b{ display: block; } .reunion .h{ display: none; } .reunion .textes{ justify-content: center; } }
   @container barre (max-height: 7.5rem) and (max-width: 2.05rem){ b{ display: none; } }
   @container barre (max-height: 2.4rem) and (max-width: 2.05rem){ .textes{ display: none; } }

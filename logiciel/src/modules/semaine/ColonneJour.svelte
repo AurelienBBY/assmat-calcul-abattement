@@ -106,6 +106,7 @@
   .a-venir .rien{ color: var(--doux); }
   .place{ position: absolute; z-index: 9; top: clamp(3.4rem, var(--haut), calc(100% - 3.4rem)); transform: translateY(-50%); }
   @container jour (max-width: 6.6rem){ .long{ display: none; } .court{ display: inline; } }
+  @container jour (max-width: 6rem){ .tete{ padding-inline: .45rem .2rem; } em{ font-size: .75rem; letter-spacing: -.03em; } }
   @container jour (max-width: 5.2rem){ .rien{ writing-mode: vertical-rl; } }
   @container semaine (max-width: 47rem){
     .tete{ padding-inline: .3rem; } em{ font-size: .75rem; letter-spacing: -.05em; } .corps{ margin-inline: .2rem; }
