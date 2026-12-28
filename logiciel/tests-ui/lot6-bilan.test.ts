@@ -7,7 +7,7 @@ import { contrastes } from "./contraste.ts";
 import { auFoyer, completer, defauts, essai, euros, net, ouvrir, type Ici } from "./lot6.outils.ts";
 
 const a = atelier(), aller = (o?: Ici) => ouvrir(a, o);
-const NET = "1. Net imposable du mois", IND = "2. Indemnités (entretien et repas)";
+const NET = "1. Net imposable du mois", IND = "2. IRF du mois";
 const champ = (p: Page, nom: string) => p.getByLabel(nom, { exact: true });
 const bouton = (p: Page, nom: string | RegExp) => p.locator("main .contenu, dialog[open]").getByRole("button", { name: nom });
 const part = async (p: Page, k: number) => net(await p.locator("#app .equation .part > b").nth(k).innerText());
@@ -57,7 +57,7 @@ test("exemple de fiche de paie : suit le champ actif", async () => {
   const p = await aller(); const actifs = () => p.locator(".fiche .actif span").allInnerTexts();
   assert.deepEqual(await actifs(), []);
   await champ(p, NET).focus(); assert.deepEqual(await actifs(), ["Net imposable"]);
-  await p.keyboard.press("Tab"); assert.deepEqual(await actifs(), ["Indemnités d'entretien", "Indemnités de repas"]);
+  await p.keyboard.press("Tab"); assert.deepEqual(await actifs(), ["IRF"]);
   await p.getByText(/pas encore reçue/).waitFor(); await p.keyboard.press("Tab"); assert.deepEqual(await actifs(), []);
   await p.close();
 });

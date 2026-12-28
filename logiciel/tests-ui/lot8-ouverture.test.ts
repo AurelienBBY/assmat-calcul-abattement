@@ -14,7 +14,7 @@ const champ = (p: Page, n: string) => p.getByLabel(n, { exact: true });
 test("première ouverture complète : deux enfants, depuis janvier, puis le bon mois", async () => {
   const p = await premiere(a);
   await clic(p, /^Commencer/); await titre(p, "Assistante maternelle"); assert.equal(await foyer(p), "Assistante maternelle");
-  await champ(p, "Prénom").fill("Zoé"); await champ(p, "Employeur").fill("CCAS"); await clic(p, "Continuer"); await titre(p, "Enfants accueillis");
+  await champ(p, "Prénom").fill("Zoé"); await clic(p, "Continuer"); await titre(p, "Employeur"); await champ(p, "Nom de l'employeur").fill("CCAS"); await clic(p, "Continuer"); await titre(p, "Votre situation"); await clic(p, "Continuer"); await titre(p, "Enfants accueillis");
   await champ(p, "Prénom").fill("Léa"); await clic(p, "Continuer"); await p.getByText("Indiquer l'heure d'arrivée et l'heure de départ").waitFor(); await titre(p, "Enfants accueillis");
   await champ(p, "Premier jour d'accueil").fill("2/3/2026"); await p.getByRole("button", { name: "Mercredi", exact: true }).click();
   await champ(p, "Arrivée").fill("8h"); await champ(p, "Départ").fill("17h30"); await clic(p, "Ajouter cet enfant");
@@ -34,11 +34,11 @@ test("première ouverture complète : deux enfants, depuis janvier, puis le bon 
 
 test("interrompue au milieu d'un enfant : on reprend là, avec ce qui était tapé", async () => {
   const p = await premiere(a);
-  await clic(p, /^Commencer/); await champ(p, "Prénom").fill("Zoé"); await clic(p, "Continuer"); await champ(p, "Prénom").fill("Léa"); await champ(p, "Arrivée").fill("8h15");
+  await clic(p, /^Commencer/); await champ(p, "Prénom").fill("Zoé"); for (let i = 0; i < 3; i++) await clic(p, "Continuer"); await champ(p, "Prénom").fill("Léa"); await champ(p, "Arrivée").fill("8h15");
   await p.evaluate(() => (window as unknown as Fenetre).etat.terminer()); await p.reload(); await titre(p, "Enfants accueillis");
   await p.getByText("Reprise là où").waitFor(); assert.equal(await champ(p, "Prénom").inputValue(), "Léa"); assert.equal(await champ(p, "Arrivée").inputValue(), "8h15");
-  await clic(p, "Retour"); assert.equal(await champ(p, "Prénom").inputValue(), "Zoé");
-  await clic(p, "Continuer"); await clic(p, "Passer cette étape"); await clic(p, "Passer cette étape"); await clic(p, "Passer cette étape"); await titre(p, "Vérification"); await p.getByText("Un enfant commencé n'est pas ajouté (Léa)").waitFor();
+  for (let i = 0; i < 3; i++) await clic(p, "Retour"); assert.equal(await champ(p, "Prénom").inputValue(), "Zoé");
+  for (let i = 0; i < 3; i++) await clic(p, "Continuer"); await clic(p, "Passer cette étape"); await clic(p, "Passer cette étape"); await clic(p, "Passer cette étape"); await titre(p, "Vérification"); await p.getByText("Un enfant commencé n'est pas ajouté (Léa)").waitFor();
   await clic(p, "Modifier : Enfants"); await champ(p, "Départ").fill("17h"); await clic(p, "Revenir à la vérification"); await titre(p, "Vérification"); await p.getByText("Léa : du lundi au vendredi, 8h15–17h").waitFor();
   // Panne : rien n'est perdu, on revient à la vérification.
   await p.evaluate(() => { (window as unknown as Fenetre).essai.pannes.push("remplacerDossier"); }); await clic(p, "Terminer"); await p.getByRole("alert").getByText("Non enregistré").waitFor(); await titre(p, "Vérification");
@@ -49,7 +49,7 @@ test("interrompue au milieu d'un enfant : on reprend là, avec ce qui était tap
 test("trois entrées : ancien outil, copie ; prénom seul : l'accueil rappelle ce qui manque", async () => {
   const p = await premiere(a), f = () => p.evaluate(() => (window as unknown as Fenetre).etat.fenetre);
   await clic(p, /^Reprendre/); assert.equal(await f(), "module:ancien-outil"); await p.keyboard.press("Escape"); await clic(p, /^Ouvrir une copie/); assert.equal(await f(), "sauvegarde"); await p.keyboard.press("Escape");
-  await clic(p, /^Commencer/); await champ(p, "Prénom").fill("Zoé"); await p.keyboard.press("Enter"); for (let i = 0; i < 3; i++) await clic(p, "Passer cette étape");
+  await clic(p, /^Commencer/); await champ(p, "Prénom").fill("Zoé"); await p.keyboard.press("Enter"); for (let i = 0; i < 5; i++) await clic(p, "Passer cette étape");
   await clic(p, "Terminer"); await titre(p, "Bienvenue"); await p.getByRole("button", { name: "Ajouter les enfants" }).waitFor(); assert.deepEqual([(await dossier(p)).prenom, (await dossier(p)).mois.length], ["Zoé", 0]);
 });
 
@@ -61,14 +61,15 @@ test("brouillon abîmé : ignoré, le logiciel s'ouvre", async () => {
 
 test("clavier seul, double clic, contrastes, tailles et 720 px", async () => {
   const p = await premiere(a); await p.getByRole("button", { name: /^Commencer/ }).focus(); await p.keyboard.press("Enter"); await titre(p, "Assistante maternelle");
-  await p.keyboard.press("Tab"); await p.keyboard.type("Zoé"); await p.keyboard.press("Enter"); await titre(p, "Enfants accueillis"); assert.equal(await foyer(p), "Enfants accueillis");
+  await p.keyboard.press("Tab"); await p.keyboard.type("Zoé"); await p.keyboard.press("Enter"); await titre(p, "Employeur"); assert.equal(await foyer(p), "Employeur"); await clic(p, "Continuer"); await clic(p, "Continuer"); await titre(p, "Enfants accueillis"); assert.equal(await foyer(p), "Enfants accueillis");
   await p.keyboard.press("Tab"); await p.keyboard.type("Léa"); await p.keyboard.press("Enter"); await p.getByText("Indiquer l'heure d'arrivée").waitFor(); assert.equal(await p.evaluate(() => (document.activeElement as HTMLInputElement).labels?.[0]?.textContent), "Arrivée");
   await p.keyboard.type("8"); await p.keyboard.press("Tab"); await p.keyboard.type("17"); await p.keyboard.press("Enter"); assert.equal(await foyer(p), "Ajouter un autre enfant");
   await p.getByRole("button", { name: "Continuer" }).dblclick(); await titre(p, "Mois de départ"); await souffler(p); await titre(p, "Mois de départ");
   for (const o of [{ sombre: true }, { force: true }, { largeur: 720, taille: "tres-grande" as const }, { largeur: 720, taille: "grande" as const }, { largeur: 720 }, {}]) {
     const q = await premiere(a, o); await clic(q, /^Commencer/); 
-    for (const n of ["Assistante maternelle", "Enfants accueillis", "Mois de départ", "Affichage", "Vérification"]) {
+    for (const n of ["Assistante maternelle", "Employeur", "Votre situation", "Enfants accueillis", "Mois de départ", "Affichage", "Vérification"]) {
       await titre(q, n); if (n === "Assistante maternelle") await champ(q, "Prénom").fill("Zoé"); if (n === "Enfants accueillis") { await champ(q, "Prénom").fill("Maximilienne-Alexandrine"); await champ(q, "Arrivée").fill("8h15"); await champ(q, "Départ").fill("17h45"); await q.getByText("Horaires différents selon les jours").click(); }
+      if (n === "Employeur") await q.getByRole("radio", { name: /^CCAS de Grenoble/ }).check();
       if (n === "Mois de départ") await q.getByRole("radio", { name: /^Un autre mois/ }).check();
       await repos(q); assert.deepEqual(await depasse(q), [], `${n} ${JSON.stringify(o)}`); assert.deepEqual(await petites(q), []); assert.deepEqual((await contrastes(q)).l, [], `${n} ${JSON.stringify(o)}`);
       if (n !== "Vérification") await clic(q, "Continuer");

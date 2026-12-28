@@ -1,0 +1,41 @@
+import assert from "node:assert/strict";
+import { test } from "node:test";
+import { effetReglage } from "../src/core/annee.ts";
+import type { Employeur } from "../src/core/modele.ts";
+import { AUTRE, avecModules, demandeIndemnites, employeurDe, modulesProposes, motsPaie, reponseDe, SANS_REPONSE } from "../src/employeurs/choix.ts";
+import { FICHES } from "../src/employeurs/liste.ts";
+import { dossierExemple } from "../src/exemple/exemple.ts";
+import { brouillonVide, lireTexte } from "../src/ui/ouverture/brouillon.ts";
+import { D } from "./maquette.ts";
+
+test("réponses : la fiche décide de ce qu'elle sait ; « Je ne sais pas » vaut à part", () => {
+  assert.deepEqual(employeurDe(SANS_REPONSE), { fiche: null, type: null, indemnites: "a-part" });
+  for (const f of FICHES) { const r = { choix: f.id, type: null, indemnites: "inconnu" } as const; assert.deepEqual(employeurDe(r), { fiche: f.id, type: f.type, indemnites: f.indemnites ?? "a-part" }); assert.equal(demandeIndemnites(r), f.indemnites === null); }
+  assert.deepEqual(employeurDe({ choix: AUTRE, type: "parents", indemnites: "comprises" }), { fiche: null, type: "parents", indemnites: "comprises" });
+  assert.equal(demandeIndemnites(SANS_REPONSE), false);
+});
+test("rouvrir la fenêtre sans rien toucher ne change rien", () => {
+  const l: Employeur[] = [{ fiche: null, type: null, indemnites: "a-part" }, { fiche: null, type: "parents", indemnites: "comprises" }, { fiche: "ccas-grenoble", type: "collectivite", indemnites: "comprises" }, { fiche: "parents", type: "parents", indemnites: "a-part" }];
+  for (const e of l) assert.deepEqual(employeurDe(reponseDe(e)), e);
+});
+test("mots de la fiche de paie : ceux de l'employeur, sinon les mots courants", () => {
+  assert.equal(motsPaie({ fiche: "ccas-grenoble", type: "collectivite", indemnites: "a-part" }).indemnites.nom, "IRF");
+  for (const fiche of [null, "inconnue", "parents"]) assert.equal(motsPaie({ fiche, type: null, indemnites: "a-part" }).indemnites.nom, "Indemnités");
+});
+test("modules proposés : connus et pas encore actifs ; les réglages déjà faits restent", () => {
+  assert.deepEqual(modulesProposes("ccas-grenoble", ["heures-sup", "fiches"], ["fiches"]), ["heures-sup"]); assert.deepEqual(modulesProposes(null, ["fiches"], []), []);
+  const depart = () => ({ regle: null }), regle = (l: Parameters<typeof avecModules>[0]) => avecModules(l, ["heures-sup"], "ccas-grenoble", depart).find((m) => m.id === "heures-sup");
+  assert.deepEqual(regle([]), { id: "heures-sup", actif: true, reglages: { regle: "ccas-grenoble" } });
+  assert.deepEqual(regle([{ id: "heures-sup", actif: false, reglages: { regle: null } }])?.reglages, { regle: "ccas-grenoble" });
+  assert.deepEqual(regle([{ id: "heures-sup", actif: false, reglages: { regle: "ma-regle" } }])?.reglages, { regle: "ma-regle" });
+  assert.deepEqual(avecModules([{ id: "futur", actif: true, reglages: 3 }], ["fiches"], null, () => null).map((m) => m.id), ["futur", "fiches"], "un module inconnu reste");
+});
+test("aucun employeur ne touche un montant, clôturé ou déclaré", () => {
+  const d = dossierExemple(D("2027-01-05")); assert.ok(d.annees.some((a) => a.declaree));
+  for (const f of [...FICHES.map((x) => x.id), AUTRE]) for (const indemnites of ["a-part", "comprises"] as const) assert.deepEqual(effetReglage(d, { ...d, ficheEmployeur: employeurDe({ choix: f, type: "parents", indemnites }) }, "2027-01-05T10:00:00.000Z"), { etat: "libre" });
+});
+test("brouillon : employeur et modules repris ; celui d'une version d'avant se lit encore ; abîmé, il est refusé", () => {
+  const b = { ...brouillonVide(), etape: "situation" as const, prenom: "Zoé", employe: { choix: "ccas-grenoble", type: null, indemnites: "inconnu" as const }, modules: ["fiches"] }; assert.deepEqual(lireTexte(JSON.stringify(b)), b);
+  const { employe: _e, modules: _m, ...ancien } = b; assert.deepEqual(lireTexte(JSON.stringify({ ...ancien, etape: "enfants" })), { ...ancien, etape: "enfants", employe: SANS_REPONSE, modules: [] });
+  for (const x of [{ ...b, modules: [3] }, { ...b, employe: { ...b.employe, type: "x" } }, { ...b, employe: null }]) assert.equal(lireTexte(JSON.stringify(x)), null);
+});

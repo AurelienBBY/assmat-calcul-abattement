@@ -68,8 +68,8 @@ test("sans relecture par semaine : le mois se valide en une fois, depuis le tabl
 
 test("nouvelle personne : base seule, la reprise proposée une fois, puis aucune trace", async () => {
   const p = await ouvrir({ vide: true }); await p.getByRole("button", { name: /^Reprendre les données de l'ancien outil/ }).click(); await p.locator("dialog[open]").getByRole("heading", { name: "Reprendre l'ancien outil" }).first().waitFor(); await p.keyboard.press("Escape"); await p.locator("dialog[open]").waitFor({ state: "detached" });
-  await p.getByRole("button", { name: /^Commencer/ }).click(); await p.getByLabel("Prénom").fill("Ana"); await p.getByRole("button", { name: "Continuer" }).click(); await p.getByLabel("Prénom").fill("Zoé");
-  const vus: string[] = []; for (let i = 0; i < 8; i++) { vus.push(await lire(p)); if (await ici(p, (w) => w.etat.dossier.prenom)) break; const passer = p.getByRole("button", { name: "Passer cette étape" }); if (await passer.count()) await passer.click(); else await p.getByRole("button", { name: "Terminer" }).click(); await p.waitForTimeout(600); }
+  await p.getByRole("button", { name: /^Commencer/ }).click(); await p.getByLabel("Prénom").fill("Ana"); await p.getByRole("button", { name: "Continuer" }).click();
+  const vus: string[] = []; for (let i = 0; i < 10; i++) { vus.push(await lire(p)); if (await ici(p, (w) => w.etat.dossier.prenom)) break; const passer = p.getByRole("button", { name: "Passer cette étape" }); if (await passer.count()) await passer.click(); else await p.getByRole("button", { name: "Terminer" }).click(); await p.waitForTimeout(600); }
   assert.deepEqual(await ici(p, (w) => [w.etat.dossier.prenom, w.etat.dossier.modules, w.etat.dossier.reglages.vueSaisie]), ["Ana", [], "tableau"]);
   for (const page of ["accueil", "saisie", "annees", "parametres"]) { await ici(p, (w, x) => { w.etat.aller(x); }, page); await repos(p); vus.push(await lire(p)); }
   const texte = vus.join("\n"); for (const m of await nonSituations(p)) assert.deepEqual(restes(texte, m.mots.filter((x) => x !== "données de l'ancien outil")), [], m.id); await p.close();
@@ -102,7 +102,7 @@ test("règle des heures : à choisir, prête, puis la sienne ; aucun chiffre san
   await m.getByLabel("Seuil par jour").fill("9h30"); await p.keyboard.press("Enter"); await m.getByLabel("Seuil par semaine").fill(""); await p.keyboard.press("Enter"); await m.getByText("30 min", { exact: true }).click(); await m.getByText("Compter les réunions").click();
   await m.getByLabel("Seuil par jour").fill("trop"); await p.keyboard.press("Enter"); await m.getByText(/Écrire une durée/).first().waitFor();
   assert.deepEqual(await ici(p, (w) => w.etat.dossier.modules.find((x) => x.id === "heures-sup")?.reglages), { regle: "ma-regle", mienne: { seuilJour: 570, seuilSemaine: null, arrondi: { minutes: 30, sens: "plein" }, reunions: true, duree: "amplitude", par: "ensemble" } });
-  await m.getByText("CCAS de Grenoble", { exact: true }).click(); await ici(p, (w) => { w.etat.versMois(2026, 12, "bilan"); }); await p.getByText(/Règle : CCAS de Grenoble/).waitFor();
+  await m.getByText("CCAS de Grenoble", { exact: true }).click(); await p.keyboard.press("Escape"); await p.locator("dialog[open]").waitFor({ state: "detached" }); await ici(p, (w) => { w.etat.versMois(2026, 12, "bilan"); }); await p.getByText(/Règle : CCAS de Grenoble/).waitFor();
   await p.getByRole("button", { name: "Détail des heures supplémentaires" }).click(); assert.match(net(await p.locator("dialog[open]").innerText()), /Au-delà de 10 h dans la journée, toute demi-heure commencée compte/); await p.close();
 });
 test("réunion incomplète : signalée par le module, elle ne retient plus la validation", async () => {

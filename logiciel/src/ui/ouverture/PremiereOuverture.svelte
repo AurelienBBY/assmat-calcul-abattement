@@ -154,7 +154,7 @@
         <ChoixEmployeur valeur={b.employe} onchange={(r) => poser(choisirEmployeur(b, r, MODULES))} />
         <div class="nom"><ChampTexte etiquette="Nom de l'employeur" aide="Il apparaît sur les documents imprimés. Facultatif." valeur={b.employeur} onchange={(v) => poser({ employeur: v })} longueurMax={100} /></div>
       {:else if etape === "situation"}
-        <p>Tout est facultatif. Ces choix se changent à tout moment dans les Paramètres, « Bibliothèque ».</p>
+        <p>Tout est facultatif. Ces choix se changent à tout moment dans la Bibliothèque, depuis les Paramètres.</p>
         <div class="groupes" data-partie="modules">
           {#if situations.length}
             <section aria-labelledby="titre-situations"><h2 id="titre-situations">Une de ces situations vous concerne ?</h2><p class="petit doux">Elles changent le montant à déclarer.</p>
@@ -225,7 +225,7 @@
 {/if}
 
 <style>
-  .colonne{ display: grid; grid-template-columns: minmax(0, 1fr); gap: .9rem; max-width: 44rem; }
+  .colonne{ display: grid; grid-template-columns: minmax(0, 1fr); gap: .9rem; max-width: 44rem; padding-bottom: 4rem; /* un message affiché en bas laisse voir les boutons */ }
   .chemin{ display: flex; align-items: center; gap: 1.2rem; min-height: 5rem; padding: .9rem 1.2rem; border: 1px solid var(--trait-champ); border-radius: var(--r-moyen); background: var(--surface); text-align: left; transition: background-color .18s; }
   .chemin:hover{ background: var(--survol); }
   .chemin > span{ flex: 1; display: grid; min-width: 0; font-size: var(--t-petit); }
