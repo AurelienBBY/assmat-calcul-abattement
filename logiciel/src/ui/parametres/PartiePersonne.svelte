@@ -29,9 +29,11 @@
   <ChampTexte etiquette="Prénom" valeur={d.prenom} onchange={changerPrenom} longueurMax={100} />
   <ChampTexte etiquette="Nom" valeur={d.nom} onchange={(v) => changerIdentite(etat, { nom: v })} longueurMax={100} />
   <ChampTexte etiquette="Employeur" exemple="Exemple : CCAS" valeur={d.employeur} onchange={(v) => changerIdentite(etat, { employeur: v })} longueurMax={100} />
-  <ChampTexte etiquette="Enfants accueillis en même temps" exemple="Exemple : 4" aide="Nombre écrit sur l'agrément. Une journée qui le dépasse est signalée. Vide : aucun signalement." valeur={d.reglages.enfantsMax === null ? "" : String(d.reglages.enfantsMax)} onchange={changerAgrement} onfrappe={() => { fauteAgrement = undefined; }} longueurMax={3} erreur={fauteAgrement} />
 </div>
 <p class="petit doux">Ces informations apparaissent sur les documents imprimés. Chaque champ s'enregistre dès qu'il est rempli.</p>
+<div class="agrement">
+  <ChampTexte etiquette="Enfants accueillis en même temps" exemple="Exemple : 4" aide="Nombre écrit sur l'agrément. Une journée qui le dépasse est signalée. Vide : aucun signalement." valeur={d.reglages.enfantsMax === null ? "" : String(d.reglages.enfantsMax)} onchange={changerAgrement} onfrappe={() => { fauteAgrement = undefined; }} longueurMax={3} erreur={fauteAgrement} />
+</div>
 
 <section class="bloc" aria-labelledby="titre-absences" data-partie="absences">
   <div class="tete">
@@ -45,6 +47,7 @@
 
 <style>
   .champs{ display: grid; grid-template-columns: repeat(auto-fit, minmax(min(14rem, 100%), 1fr)); gap: 1rem; align-items: start; }
+  .agrement{ max-width: 24rem; }
   .bloc{ display: grid; grid-template-columns: minmax(0, 1fr); gap: .7rem; padding-top: 1rem; border-top: 1px solid var(--trait); }
   .tete{ display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: .4rem 1rem; }
   h3:focus:not(:focus-visible){ outline: none; }
