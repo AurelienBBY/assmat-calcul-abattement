@@ -14,7 +14,7 @@ export default decrire({
     exemple: "Une copie de 2026 avec 12 mois : les 12 mois arrivent ici, et l'ancien outil ne change pas.",
     ou: ["Première ouverture", "Paramètres, « Sauvegarde et reprise »"],
     captures: [
-      { nom: "reprise", legende: "Le choix des fichiers", page: "parametres", gestes: ["Reprendre l'ancien outil"], cadre: "dialog[open]" }
+      { nom: "reprise", legende: "Le choix des fichiers", page: "parametres", gestes: ["Logiciel", "Reprendre l'ancien outil"], cadre: "dialog[open]" }
     ],
     sources: []
   },

@@ -15,7 +15,7 @@ export default decrire<Reglages>({
     exemple: "Avec la règle du CCAS de Grenoble : accueil de 7h30 à 18h10, soit 10 h 40. Au-delà de 10 h, chaque demi-heure commencée compte : 1 h due.",
     ou: ["Sous les présences", "Bilan du mois", "Page Années"],
     captures: [
-      { nom: "total", legende: "Le total du mois, sous les présences.", page: "saisie", etape: "presences", vue: "tableau", cadre: "[data-module=\"heures-sup\"]" },
+      { nom: "total", legende: "Dans le tableau, une ligne à part. Le total est en dessous.", page: "saisie", etape: "presences", vue: "tableau", cadre: ".pile" },
       { nom: "detail", legende: "Le détail, jour par jour.", page: "saisie", etape: "bilan", gestes: ["Détail des heures supplémentaires"], cadre: "dialog[open]" }
     ],
     sources: REGLES.map((r) => r.source)

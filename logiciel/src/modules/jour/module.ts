@@ -14,7 +14,7 @@ export default decrire({
     exemple: null,
     ou: ["Choix de vue de la saisie"],
     captures: [
-      { nom: "jour", legende: "Une journée, avec le calendrier du mois", page: "saisie", etape: "presences", vue: "jour" }
+      { nom: "jour", legende: "Une journée, avec le calendrier du mois", page: "saisie", etape: "presences", vue: "jour", cadre: ".pile > .carte" }
     ],
     sources: []
   },
