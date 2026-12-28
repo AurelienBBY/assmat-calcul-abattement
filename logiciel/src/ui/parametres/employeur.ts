@@ -14,7 +14,7 @@ export async function changerEmployeur(etat: Etat, ficheEmployeur: Employeur, mo
   const ecrites = etat.dossier.annees;
   etat.message = { texte: "Employeur enregistré.", action: { texte: "Annuler", faire: () => {
     if (etat.dossier.ficheEmployeur !== ficheEmployeur || etat.dossier.modules !== modules || etat.dossier.annees !== ecrites) { etat.message = { texte: "Un autre réglage a été changé depuis : à corriger à la main." }; return; }
-    void ecrire(avant.ficheEmployeur, avant.modules, neuves.map((a) => ({ ...a, employeurDeclare: null }))).then((ok) => { if (ok) etat.message = { texte: "Annulé." }; });
+    void ecrire(avant.ficheEmployeur, avant.modules, neuves.map((a) => avant.annees.find((x) => x.annee === a.annee) ?? { ...a, employeurDeclare: null })).then((ok) => { if (ok) etat.message = { texte: "Annulé." }; });
   } } };
   return true;
 }
