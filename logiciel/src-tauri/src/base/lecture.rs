@@ -1,6 +1,8 @@
 use std::collections::HashMap;
 use std::hash::Hash;
 
+use rusqlite::types::Type;
+use rusqlite::Error::FromSqlConversionFailure;
 use rusqlite::{Connection, OptionalExtension, Row};
 use serde::Deserialize;
 use serde_json::Value;
@@ -168,10 +170,19 @@ pub(super) fn dossier(cx: &Connection) -> Resultat<Dossier> {
             cx,
             "SELECT module, cle, valeur, modifie_le FROM module_donnee ORDER BY rang",
             |l| {
+                let valeur: Json = l.get(2)?;
+                // La contrainte de la table compare le texte : « null » entouré d'espaces lui échappe, et bloquerait la réécriture.
+                if valeur.est_vide() {
+                    return Err(FromSqlConversionFailure(
+                        2,
+                        Type::Text,
+                        "donnée de module vide".into(),
+                    ));
+                }
                 Ok(DonneeModule {
                     module: l.get(0)?,
                     cle: l.get(1)?,
-                    valeur: l.get(2)?,
+                    valeur,
                     modifie_le: l.get(3)?,
                 })
             },

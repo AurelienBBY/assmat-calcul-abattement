@@ -264,12 +264,19 @@ pub(super) fn mettre_les_restes_de_cote(dossier: &Path, fichier: &Path) -> Resul
 /// toujours une base abîmée, jamais une base à créer.
 fn creer(dossier: &Path, fichier: &Path, montees: &[&str]) -> Resultat<()> {
     let neuf = dossier.join("donnees-nouvelles.partiel");
-    effacer(&neuf)?;
-    effacer(&a_cote(&neuf, "-journal"))?;
+    for suffixe in ["", "-journal", "-wal", "-shm"] {
+        effacer(&a_cote(&neuf, suffixe))?;
+    }
     let mut cx = Connection::open(&neuf)?;
-    cx.pragma_update(None, "synchronous", "FULL")?;
+    // Avant le changement de nom : coupé pendant ce passage, un fichier déjà nommé resterait avec un journal que `controler` ne peut pas rejouer.
+    regler(&cx)?;
     monter(&mut cx, 0, montees)?;
+    // Tout revient dans un seul fichier, le seul à changer de nom.
     cx.close().map_err(|(_, e)| e)?;
+    if longueur(&a_cote(&neuf, "-wal"))? > 0 {
+        return Err(Erreur::autre("base neuve : journal encore présent"));
+    }
+    File::options().write(true).open(&neuf)?.sync_all()?;
     insister(|| fs::rename(&neuf, fichier))?;
     graver(dossier)
 }
